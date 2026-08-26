@@ -78,7 +78,8 @@ Single source of truth: `convex/schema.ts`. All tables use Convex IDs.
   content: string,         // markdown body (English) with [[wiki links]]
   // type-specific metadata (only relevant fields populated)
   location?: string,       // items only (e.g. "Kitchen Cabinet 3")
-  photoId?: Id<"_storage">, // items only — Convex file storage ref
+  photoId?: Id<"_storage">, // items only — original Convex file storage ref
+  thumbnailPhotoId?: Id<"_storage">, // items only — resized catalog derivative; falls back to photoId
   pinnedToToday?: boolean,  // rules only — surfaces as a callout on Today
   createdBy: Id<"users">,
   updatedBy: Id<"users">,
@@ -289,7 +290,7 @@ Today's checklist                  ← label-caps, tertiary
 - Title input (label above)
 - The create route fixes the type to Note or Rule from its entry point; recipes use their own structured import/editor flow rather than the generic page editor.
 - Conditional fields based on type:
-  - **Note:** Photo with explicit Upload photo and Take photo actions (uses Convex upload URL flow). Local-language name and location are not authored in the V1 form; legacy stored values remain readable.
+  - **Note:** Photo with explicit Upload photo and Take photo actions (uses the shared `src/lib/photo-upload.ts` Convex upload flow, storing the original plus a resized catalog thumbnail). Local-language name and location are not authored in the V1 form; legacy stored values remain readable.
   - **Rule:** a `pinToToday` toggle ("Show as reminder on Today")
 - Markdown editor: a `<textarea>` with a hint banner showing `Use [[Page Name]] to link another page`. Live preview toggle.
 - Link autocomplete: typing `[[` opens a dropdown of existing page titles; selecting inserts `[[Selected Title]]`.
@@ -626,10 +627,10 @@ Each phase ends with something you can open and tap. No phase ships a half-featu
 26. **Shopping detail mirrors task detail.** Bought state uses the same leading check control as tasks. A shopping row can be hard-deleted by the member who added it or by a family admin/owner, with matching UI visibility and server enforcement.
 27. **Versioning and releases use Release Please.** Conventional commits on `main` maintain a release pull request that updates the Node package version and changelog; merging it creates the corresponding Git tag and GitHub release.
 28. **Reopened family invites are navigation, not another join prompt.** If the authenticated person already belongs to the invited family, opening its invite switches that family to active and redirects directly to the app. New members still see the explicit join screen.
-29. **Recipes are structured first-class records, not generic markdown pages.** Import creates a persistent draft, preserves the source, and requires a review of extracted ingredients + ordered steps before publish. Social sources use caption/description + transcript; websites prefer Recipe schema and fall back to LLM extraction.
+29. **Recipes are structured first-class records, not generic markdown pages.** Import creates a persistent draft, preserves the source, and requires a review of extracted ingredients + ordered steps before publish. Social sources first use caption/description, then follow a bounded set of public non-social recipe links from that text when it lacks a usable recipe, and only then fall back to transcript/media evidence. Websites prefer Recipe schema and fall back to LLM extraction. A linked-page import retains the original social post as its source provenance.
 30. **Recipe permissions follow authorship.** Both roles can import and view; the importer, a family admin, or the owner can edit/delete. Convex mutations enforce the same rules the UI presents.
 31. **Recipes participate in stable wiki references without becoming generic pages.** Authors type `[[Recipe Title]]`; selection canonicalizes the target to recipe identity and renders `/recipes/:id`. Recipe ingredients and steps also support the same references.
-32. **Recipe media processing runs on Railway in the Indiego Lab workspace.** Convex remains the authenticated durable queue and system of record; a Dockerized Python worker claims jobs and runs `yt-dlp`, `gallery-dl`, FFmpeg/FFprobe, Deno, transcription, and structured extraction. Caption metadata is assessed before media; `gallery-dl` is the bounded Instagram carousel-image fallback. See ADR 002.
+32. **Recipe media processing runs on Railway in the Indiego Lab workspace.** Convex remains the authenticated durable queue and system of record; a Dockerized Python worker claims jobs and runs `yt-dlp`, `gallery-dl`, FFmpeg/FFprobe, Deno, transcription, and structured extraction. Caption metadata and any bounded public linked-recipe pages are assessed before media; `gallery-dl` is the bounded Instagram carousel-image fallback. See ADR 002.
 33. **Recipe identity stays in the source language while content translates per viewer.** The worker keeps the extracted source-language title as the canonical recipe name and translates only the fixed ingredient and step fields into the importing profile's locale without changing quantities or structure. Detail always leads with the original title and, when available, shows the viewer-localized title beneath it. Other viewer-localized content uses the existing lazy cache and feature gate; Edit modifies the authoritative original title and reviewed ingredient/step text.
 
 ## 11. Still Open
