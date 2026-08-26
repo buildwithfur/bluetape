@@ -26,6 +26,8 @@ export default defineApp({
     OPENROUTER_TRANSLATION_REASONING_EFFORT: v.optional(v.string()),
     /** Rotatable bearer secret used only by the external recipe worker. */
     RECIPE_WORKER_SECRET: v.optional(v.string()),
+    /** Public Railway URL that accepts on-demand recipe-import dispatches. */
+    RECIPE_WORKER_URL: v.optional(v.string()),
     /** Resend API key used for auth verification and password-reset emails. */
     AUTH_RESEND_KEY: v.optional(v.string()),
     /** Verified Resend sender, for example "Bluetape <auth@example.com>". */

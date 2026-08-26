@@ -34,6 +34,7 @@ type Env = {
   readonly OPENROUTER_TRANSLATION_MODEL: string | undefined;
   readonly OPENROUTER_TRANSLATION_REASONING_EFFORT: string | undefined;
   readonly RECIPE_WORKER_SECRET: string | undefined;
+  readonly RECIPE_WORKER_URL: string | undefined;
 };
 
 /**

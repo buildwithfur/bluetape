@@ -22,6 +22,7 @@ import type * as lib_sha256 from "../lib/sha256.js";
 import type * as pages from "../pages.js";
 import type * as permissions from "../permissions.js";
 import type * as publicConfig from "../publicConfig.js";
+import type * as recipeDispatch from "../recipeDispatch.js";
 import type * as recipes from "../recipes.js";
 import type * as routineCompletions from "../routineCompletions.js";
 import type * as routines from "../routines.js";
@@ -59,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   pages: typeof pages;
   permissions: typeof permissions;
   publicConfig: typeof publicConfig;
+  recipeDispatch: typeof recipeDispatch;
   recipes: typeof recipes;
   routineCompletions: typeof routineCompletions;
   routines: typeof routines;
