@@ -23,7 +23,6 @@ class Settings:
     transcription_api_url: str
     transcription_model: str
     worker_id: str
-    poll_seconds: float
     max_video_seconds: int
     max_download_bytes: int
     max_source_image_bytes: int
@@ -55,7 +54,6 @@ class Settings:
                 "TRANSCRIPTION_MODEL", "openai/whisper-large-v3-turbo"
             ).strip(),
             worker_id=os.environ.get("RAILWAY_REPLICA_ID", os.uname().nodename),
-            poll_seconds=float(os.environ.get("WORKER_POLL_SECONDS", "5")),
             max_video_seconds=int(os.environ.get("MAX_VIDEO_SECONDS", "1800")),
             max_download_bytes=int(os.environ.get("MAX_DOWNLOAD_BYTES", str(150 * 1024 * 1024))),
             max_source_image_bytes=int(

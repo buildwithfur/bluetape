@@ -32,8 +32,8 @@ class ConvexWorkerClient:
             raise RuntimeError(str(data["error"]))
         return data
 
-    def claim(self, worker_id: str) -> ClaimedJob | None:
-        data = self._post("/recipe-worker/claim", {"workerId": worker_id})
+    def claim(self, job_id: str, worker_id: str) -> ClaimedJob | None:
+        data = self._post("/recipe-worker/claim", {"jobId": job_id, "workerId": worker_id})
         if data is None:
             return None
         return ClaimedJob(

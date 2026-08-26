@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
 import {
   internalMutation,
   mutation,
@@ -304,6 +305,7 @@ export const createImport = mutation({
           lastErrorMessage: undefined,
           updatedAt: Date.now(),
         });
+        await ctx.scheduler.runAfter(0, internal.recipeDispatch.dispatch, { jobId: job._id });
       }
       return {
         kind: existing.status === "published" ? "recipe" as const : "import" as const,
@@ -339,6 +341,7 @@ export const createImport = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    await ctx.scheduler.runAfter(0, internal.recipeDispatch.dispatch, { jobId });
     return { kind: "import" as const, recipeId, jobId };
   },
 });
@@ -364,6 +367,7 @@ export const retryImport = mutation({
       lastErrorMessage: undefined,
       updatedAt: Date.now(),
     });
+    await ctx.scheduler.runAfter(0, internal.recipeDispatch.dispatch, { jobId: args.jobId });
     return null;
   },
 });
@@ -534,6 +538,36 @@ export const claimNext = internalMutation({
       .take(1);
     const job = queued[0] ?? expired[0];
     if (!job) return null;
+    const leaseToken = `${args.workerId}:${crypto.randomUUID()}`;
+    await ctx.db.patch(job._id, {
+      status: "processing",
+      stage: "reading_source",
+      leaseToken,
+      leaseExpiresAt: now + LEASE_MS,
+      attemptCount: job.attemptCount + 1,
+      updatedAt: now,
+    });
+    return {
+      jobId: job._id,
+      recipeId: job.recipeId,
+      sourceUrl: job.sourceUrl,
+      sourceType: job.sourceType,
+      targetLocale: job.targetLocale ?? "en",
+      leaseToken,
+    };
+  },
+});
+
+/** Claim one specific job after Railway receives its on-demand dispatch. */
+export const claimJob = internalMutation({
+  args: { jobId: v.id("recipeImportJobs"), workerId: v.string() },
+  handler: async (ctx, args) => {
+    const job = await ctx.db.get(args.jobId);
+    if (!job) return null;
+    const now = Date.now();
+    if (job.status !== "queued" && !(job.status === "processing" && (job.leaseExpiresAt ?? 0) < now)) {
+      return null;
+    }
     const leaseToken = `${args.workerId}:${crypto.randomUUID()}`;
     await ctx.db.patch(job._id, {
       status: "processing",

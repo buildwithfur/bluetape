@@ -17,7 +17,7 @@ Run media acquisition and extraction in a separate Linux Docker worker. Keep Con
 ### Job lifecycle
 
 1. An authenticated Convex mutation validates the family, normalizes the URL, checks for an existing source, and inserts a `recipeImportJobs` row with status `queued`.
-2. The worker polls an authenticated Convex HTTP claim endpoint. Claiming is transactional and gives the worker a time-limited lease so an abandoned job can be retried.
+2. A Convex internal action dispatches the specific job ID to an authenticated Railway HTTP endpoint. The worker transactionally claims that job and receives a time-limited lease; the dispatch action retries cold-start failures and rechecks an expired lease once.
 3. The worker posts coarse stages back to Convex: `reading_source`, `reading_caption`, `transcribing`, `extracting_recipe`, `needs_review`, `failed`, or `complete`.
 4. The worker submits a validated structured draft. Convex verifies the job lease and writes the family-scoped recipe/import records.
 5. The UI observes the Convex job record reactively; it never connects to the media worker directly.

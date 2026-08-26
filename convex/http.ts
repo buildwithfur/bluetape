@@ -129,7 +129,10 @@ http.route({
 });
 
 recipeWorkerRoute("/recipe-worker/claim", async (ctx, body) =>
-  ctx.runMutation(internal.recipes.claimNext, { workerId: String(body.workerId || "worker") }));
+  ctx.runMutation(internal.recipes.claimJob, {
+    jobId: body.jobId,
+    workerId: String(body.workerId || "worker"),
+  }));
 
 recipeWorkerRoute("/recipe-worker/stage", async (ctx, body) =>
   ctx.runMutation(internal.recipes.updateWorkerStage, {

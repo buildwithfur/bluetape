@@ -56,6 +56,8 @@ export default defineSchema({
     location: v.optional(v.string()),
     locationLocale: v.optional(v.string()),
     photoId: v.optional(v.id("_storage")),
+    // Present on existing production note rows; retained for schema compatibility.
+    thumbnailPhotoId: v.optional(v.id("_storage")),
     pinnedToToday: v.optional(v.boolean()),
     createdBy: v.id("users"),
     updatedBy: v.id("users"),
