@@ -1,5 +1,5 @@
 import AlarmKit
-import ExpoModulesCore
+public import ExpoModulesCore
 
 public final class FamilyAlarmModule: Module {
   public func definition() -> ModuleDefinition {
