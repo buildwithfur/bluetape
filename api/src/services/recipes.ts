@@ -56,7 +56,7 @@ type DbExecutor = Pick<
  * Cache/identity version of the extraction pipeline. A draft imported with an
  * older version is re-queued when the same URL is imported again.
  */
-export const CURRENT_RECIPE_PIPELINE_VERSION = 4;
+export const CURRENT_RECIPE_PIPELINE_VERSION = 5;
 
 const RECIPE_LIST_LIMIT = 100;
 const IMPORT_LIST_LIMIT = 50;
@@ -360,6 +360,7 @@ async function buildDetail(
   const children = await childrenFor(db, recipe.id);
   return {
     recipe: toRecipeDto(recipe),
+    original: recipe.original,
     ...children,
     canManage: canManage(recipe, member),
   };
@@ -501,7 +502,8 @@ async function deleteTranslations(
 }
 
 /**
- * Replaces every ingredient and step row for a recipe in one transaction.
+ * Replaces every ingredient and step row for a recipe in one transaction. A
+ * line the editor left alone keeps its language; `editorLocale` is for the rest.
  * Translation-cache rows for the removed children are invalidated so stale
  * text cannot be served for a deleted row.
  */
@@ -509,7 +511,7 @@ async function replaceChildren(
   executor: DbExecutor,
   recipe: Pick<RecipeRow, 'id' | 'familyId'>,
   sections: RecipeSectionInput[],
-  sourceLocale: string,
+  editorLocale: string,
 ): Promise<{ ingredients: string[]; steps: string[] }> {
   const existing = await childrenFor(executor, recipe.id);
 
@@ -535,6 +537,8 @@ async function replaceChildren(
   let stepSortOrder = 0;
   const ingredientRows: Array<typeof recipeIngredients.$inferInsert> = [];
   const stepRows: Array<typeof recipeSteps.$inferInsert> = [];
+  const localeOf = (rows: Array<RecipeIngredient | RecipeStep>, text: string) =>
+    rows.find((row) => row.text === text)?.sourceLocale ?? editorLocale;
 
   for (const section of sections) {
     for (const text of section.ingredients) {
@@ -544,7 +548,7 @@ async function replaceChildren(
         recipeId: recipe.id,
         section: section.name || null,
         text,
-        sourceLocale,
+        sourceLocale: localeOf(existing.ingredients, text),
         sortOrder: ingredientSortOrder++,
       });
     }
@@ -555,7 +559,7 @@ async function replaceChildren(
         recipeId: recipe.id,
         section: section.name || null,
         text,
-        sourceLocale,
+        sourceLocale: localeOf(existing.steps, text),
         sortOrder: stepSortOrder++,
       });
     }
@@ -611,12 +615,15 @@ export async function getRecipe(
   return buildDetail(db, recipe, access.member);
 }
 
-/** Import jobs for the active family, newest first; published jobs drop out. */
+/**
+ * Unfinished imports the caller may open, newest first: their own, or everyone's
+ * for an admin or the owner.
+ */
 export async function listRecipeImports(
   db: Database,
   userId: string,
 ): Promise<RecipeImportJob[]> {
-  const { familyId } = await requireActiveFamily(db, userId);
+  const { familyId, member } = await requireActiveFamily(db, userId);
   const jobs = await db
     .select()
     .from(recipeImportJobs)
@@ -624,6 +631,7 @@ export async function listRecipeImports(
       and(
         eq(recipeImportJobs.familyId, familyId),
         ne(recipeImportJobs.status, 'published'),
+        member.role === 'user' ? eq(recipeImportJobs.createdBy, userId) : undefined,
       ),
     )
     .orderBy(desc(recipeImportJobs.createdAt))
@@ -966,7 +974,7 @@ export async function publishRecipeImport(
       .update(recipes)
       .set({
         title,
-        titleLocale: recipe.sourceLanguage,
+        titleLocale: title === recipe.title ? recipe.titleLocale : access.locale,
         notes,
         notesLocale: notes === null ? null : access.locale,
         status: 'published',
@@ -1036,9 +1044,9 @@ export async function updateRecipe(
       .update(recipes)
       .set({
         title,
-        titleLocale: access.locale,
+        titleLocale: title === recipe.title ? recipe.titleLocale : access.locale,
         notes,
-        notesLocale: notes === null ? null : access.locale,
+        notesLocale: notes === recipe.notes ? recipe.notesLocale : notes && access.locale,
         searchText: searchTextFor(title, flattened.ingredients, notes),
         ingredientCount: flattened.ingredients.length,
         stepCount: flattened.steps.length,

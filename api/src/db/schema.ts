@@ -1,3 +1,4 @@
+import type { RecipeOriginal } from '@bluetape/core/contracts/recipes';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -5,6 +6,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   uniqueIndex,
@@ -349,6 +351,7 @@ export const recipes = pgTable(
       { onDelete: 'set null' },
     ),
     sourceLanguage: text('source_language'),
+    original: jsonb('original').$type<RecipeOriginal>(),
     notes: text('notes'),
     notesLocale: text('notes_locale'),
     searchText: text('search_text').notNull(),

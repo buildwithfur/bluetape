@@ -628,6 +628,25 @@ describe('POST /recipe-worker/complete', () => {
     expect(anonymous.status).toBe(401);
   });
 
+  it('stores the original beside a translated recipe', async () => {
+    await seedJob();
+    const { leaseToken } = await claim();
+    const original = {
+      locale: 'zh',
+      title: '鸡饭',
+      ingredients: ['米', '鸡'],
+      steps: ['拌辣椒', '上桌'],
+    };
+
+    const res = await postJson('/complete', { ...(await completeBody(leaseToken)), original });
+    expect(res.status).toBe(200);
+
+    const recipe = await recipeRow();
+    expect(recipe.original).toEqual(original);
+    expect(recipe.titleLocale).toBe('en');
+    expect(recipe.sourceLanguage).toBe('zh');
+  });
+
   it('rejects a stale lease without writing anything', async () => {
     await seedJob();
     const { leaseToken } = await claim();
