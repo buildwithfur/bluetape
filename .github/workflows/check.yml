@@ -1,0 +1,42 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bluetape
+          POSTGRES_PASSWORD: bluetape
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U bluetape"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Phone app text informs, never explains
+        run: npm run check:copy
+      - name: Web text is translated
+        run: npm run check:i18n
+      - run: npm run lint
+      - name: Build the web app
+        run: npm run build
+      - run: npm run typecheck -w api
+      - run: npm run typecheck -w mobile
+      - run: npm test
+      - run: npm test -w api

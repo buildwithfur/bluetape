@@ -13,8 +13,6 @@ import {
   validateUsername,
   validateUsernamePassword,
 } from "./usernameAuth";
-import { resolveOAuthRedirect } from "./lib/nativeRedirect";
-import { env } from "./_generated/server";
 
 const AUTH_CODE_MAX_AGE_SECONDS = 15 * 60;
 
@@ -94,17 +92,6 @@ const resetPassword = emailSettings
 const googleCredentials = getGoogleAuthCredentials();
 
 export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
-  callbacks: {
-    // Lets the native Android app receive the OAuth verification code
-    // via its deep link; all other destinations keep default validation.
-    async redirect({ redirectTo }) {
-      // SITE_URL is set on the deployment (Convex Auth requires it); the
-      // codegen Env type only lists vars seen at codegen time.
-      const siteUrl =
-        (env as unknown as Record<string, string | undefined>).SITE_URL ?? "";
-      return resolveOAuthRedirect(redirectTo, siteUrl);
-    },
-  },
   providers: [
     ...(googleCredentials
       ? [Google(googleCredentials)]
