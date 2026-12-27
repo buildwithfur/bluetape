@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { requestId } from 'hono/request-id';
 import type { AuthProvider } from './auth/provider.js';
-import type { DeleteClerkUser } from './auth/clerkAdmin.js';
+import type { ClerkLogins, DeleteClerkUser } from './auth/clerkAdmin.js';
 import { authMiddleware, type AppEnv } from './auth/middleware.js';
 import type { Database } from './db/client.js';
 import { AppError } from './lib/errors.js';
@@ -48,6 +48,9 @@ const MEAL_PLAN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
 /** An import can download a video and pay for several AI calls. */
 const RECIPE_IMPORT_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
 
+/** Making logins could otherwise be used to look for taken usernames. */
+const LOGIN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
+
 export interface AppOptions {
   checkDb: CheckDb;
   db: Database;
@@ -59,6 +62,8 @@ export interface AppOptions {
    * tests never call Clerk; omitted when Clerk admin is not configured.
    */
   deleteClerkUser?: DeleteClerkUser;
+  /** Makes and resets username logins; omitted when Clerk admin is not configured. */
+  clerkLogins?: ClerkLogins;
   /**
    * Svix signing secret for the Clerk webhook. Falls back to
    * `CLERK_WEBHOOK_SIGNING_SECRET` at request time when omitted.
@@ -143,6 +148,7 @@ export function createApp({
   authProvider,
   fileStorage,
   deleteClerkUser,
+  clerkLogins,
   clerkWebhookSigningSecret,
   webRoot,
   version = APP_VERSION,
@@ -207,7 +213,12 @@ export function createApp({
   app.route('/api/v1/profile', createProfileRoutes(db));
   app.route('/api/v1/account', createAccountRoutes(db, { deleteClerkUser, fileStorage }));
   app.route('/api/v1/families', createFamilyRoutes(db, fileStorage));
-  app.route('/api/v1/families', createMemberRoutes(db));
+  app.on(
+    ['POST', 'PUT'],
+    ['/api/v1/families/:id/logins', '/api/v1/families/:id/members/:userId/password'],
+    limitPerUser(LOGIN_LIMIT),
+  );
+  app.route('/api/v1/families', createMemberRoutes(db, clerkLogins));
   app.route('/api/v1/invites', createInviteRoutes(db));
   app.route('/api/v1', createApiKeyRoutes(db));
   app.route('/api/v1', createSyncRoutes(db));

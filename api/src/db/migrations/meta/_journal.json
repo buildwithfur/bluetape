@@ -50,6 +50,13 @@
       "when": 1798381156204,
       "tag": "0007_ai_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798383419675,
+      "tag": "0008_family_logins",
+      "breakpoints": true
     }
   ]
 }

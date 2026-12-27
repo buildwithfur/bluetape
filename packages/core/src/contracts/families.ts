@@ -46,6 +46,8 @@ export const familyMemberSchema = z.object({
   joinedAt: unixMsSchema,
   invitedBy: idSchema.nullable(),
   username: z.string().nullable(),
+  /** Whether the caller may give this person a new password. */
+  canResetPassword: z.boolean(),
   isOwner: z.boolean(),
   you: z.boolean(),
 });

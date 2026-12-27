@@ -591,6 +591,10 @@ export const userProfiles = pgTable(
     aiConsentAt: ms('ai_consent_at'),
     /** Present only for accounts that sign in with username/password. */
     username: text('username'),
+    /** The family that made this login. Only its admins may reset the password. */
+    loginFamilyId: text('login_family_id').references(() => families.id, {
+      onDelete: 'set null',
+    }),
   },
   (table) => [
     uniqueIndex('user_profiles_user_id_unique').on(table.userId),

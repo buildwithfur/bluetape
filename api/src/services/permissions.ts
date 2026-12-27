@@ -13,7 +13,7 @@ export type ProfileRow = typeof userProfiles.$inferSelect;
  * FK target. Clerk owns the identity; this row carries no credentials.
  */
 export async function ensureUserRow(
-  db: Database,
+  db: Pick<Database, 'insert'>,
   userId: string,
 ): Promise<void> {
   await db
@@ -170,6 +170,15 @@ export async function requireOwner(
     throw new AppError(403, 'forbidden', 'Only the family owner can perform this action');
   }
   return context;
+}
+
+/** The owner may reset anyone else's password; an admin only a plain member's. */
+export function canResetPassword(
+  caller: FamilyRoleWithOwner,
+  target: FamilyRoleWithOwner,
+): boolean {
+  if (caller === 'owner') return target !== 'owner';
+  return caller === 'admin' && target === 'user';
 }
 
 export function roleFor(

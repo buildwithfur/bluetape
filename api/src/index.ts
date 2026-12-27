@@ -34,7 +34,7 @@ const app = createApp({
   db,
   authProvider,
   ...(fileStorage ? { fileStorage } : {}),
-  ...(clerkAdmin ? { deleteClerkUser: clerkAdmin.deleteClerkUser } : {}),
+  ...(clerkAdmin ? { deleteClerkUser: clerkAdmin.deleteClerkUser, clerkLogins: clerkAdmin } : {}),
   clerkWebhookSigningSecret: env.CLERK_WEBHOOK_SIGNING_SECRET,
   // The web build is copied next to the API in the production image; tests
   // and API-only runs call createApp without it.

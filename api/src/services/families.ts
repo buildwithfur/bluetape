@@ -33,7 +33,10 @@ import {
   requireMember,
   requireOwner,
   requireProfile,
+  canResetPassword,
   roleFor,
+  type MemberContext,
+  type ProfileRow,
   type FamilyRow,
   type MembershipRow,
 } from './permissions.js';
@@ -111,7 +114,7 @@ async function loadFamilyByToken(
   return family;
 }
 
-async function loadMembership(
+export async function loadMembership(
   db: Database,
   familyId: string,
   userId: string,
@@ -457,37 +460,39 @@ export async function listMembers(
   familyId: string,
   userId: string,
 ): Promise<FamilyMember[]> {
-  const { family } = await requireMember(db, familyId, userId);
+  const caller = await requireMember(db, familyId, userId);
 
   const rows = await db
-    .select({ membership: familyMembers, username: userProfiles.username })
+    .select({ membership: familyMembers, profile: userProfiles })
     .from(familyMembers)
     .leftJoin(userProfiles, eq(userProfiles.userId, familyMembers.userId))
     .where(eq(familyMembers.familyId, familyId));
 
   return rows
-    .map(({ membership, username }) => toMember(family, membership, userId, username))
+    .map(({ membership, profile }) => toMember(caller, membership, profile))
     .sort((a, b) =>
       a.isOwner === b.isOwner ? a.joinedAt - b.joinedAt : a.isOwner ? -1 : 1,
     );
 }
 
-function toMember(
-  family: FamilyRow,
+export function toMember(
+  { family, userId, role: callerRole }: MemberContext,
   membership: MembershipRow,
-  userId: string,
-  username: string | null,
+  profile: ProfileRow | null,
 ): FamilyMember {
-  const isOwner = family.ownerUserId === membership.userId;
+  const role = roleFor(family, membership, membership.userId);
+  const isOwner = role === 'owner';
   return {
     id: membership.id,
     familyId: membership.familyId,
     userId: membership.userId,
-    role: isOwner ? 'owner' : (membership.role as FamilyRole),
+    role,
     displayName: membership.displayName,
     joinedAt: membership.joinedAt,
     invitedBy: membership.invitedBy,
-    username,
+    username: profile?.username ?? null,
+    canResetPassword:
+      profile?.loginFamilyId === family.id && canResetPassword(callerRole, role),
     isOwner,
     you: membership.userId === userId,
   };
@@ -500,8 +505,8 @@ export async function setMemberRole(
   targetUserId: string,
   role: FamilyRole,
 ): Promise<FamilyMember> {
-  const { family } = await requireOwner(db, familyId, callerUserId);
-  if (family.ownerUserId === targetUserId) {
+  const caller = await requireOwner(db, familyId, callerUserId);
+  if (caller.family.ownerUserId === targetUserId) {
     throw new AppError(409, 'conflict', "Cannot change the owner's role");
   }
 
@@ -511,9 +516,7 @@ export async function setMemberRole(
     .set({ role })
     .where(eq(familyMembers.id, membership.id))
     .returning();
-  const profile = await getProfile(db, targetUserId);
-
-  return toMember(family, updated, callerUserId, profile?.username ?? null);
+  return toMember(caller, updated, await getProfile(db, targetUserId));
 }
 
 export async function removeMember(
