@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { dietGuide, knownBreak, type DietBreak } from './dietRules.js';
+import { dietGuide, forbiddenNames, knownBreak, type DietBreak } from './dietRules.js';
 import {
   completeJson,
   ProviderError,
@@ -26,6 +26,7 @@ Rules
 - For a food that is forbidden, when you are not sure, the dish breaks the entry.
 - For halal, assume the meat and sauces bought are halal. Pork, lard, alcohol and blood break it.
 - For small children or "not spicy", a dish breaks it only when chilli is cooked into it as a rule. Chilli served on the side, or added only by some cooks, does not.${dietGuide(diet)}
+- Dishes in "forbidden", and dishes like them, break the diet.
 
 Reply with JSON only, with one entry for every dish:
 {"dishes":[{"dish":number,"contains":[string],"breaks":string|null,"because":string|null}]}`;
@@ -65,6 +66,7 @@ export async function brokenDietEntries(
     system: systemPrompt(diet),
     input: {
       diet,
+      forbidden: forbiddenNames(diet),
       dishes: dishes.map(({ name, ingredients }, index) => ({
         dish: index + 1,
         name,

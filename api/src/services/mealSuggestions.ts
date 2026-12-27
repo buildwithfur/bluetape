@@ -20,7 +20,7 @@ import {
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
 import { brokenDietEntries } from './dietCheck.js';
-import { dietGuide, type DietBreak } from './dietRules.js';
+import { dietGuide, forbiddenNames, type DietBreak } from './dietRules.js';
 import { requireAdmin, requireAiConsent, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
@@ -47,6 +47,7 @@ Dishes
 - Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as garlic kailan. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
 - Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. Never offer an adapted version either, such as "kung pao without nuts".${dietGuide(diet)}
+- "forbidden" lists dishes this diet rules out, whole names or parts of names. Compare every name you are about to give with it, and swap any that match for another dish.
 - A slot's "cuisine" is the kind of main to plan there, with a side that suits it. Only when "diet" leaves nothing suitable, use another.
 - A slot's "useUp" lists food to use in that slot, unless "diet" rules it out. Do not use that food in any other slot.
 - Never suggest a dish in "rejected" or a variation of it.
@@ -271,7 +272,11 @@ interface PlanDish {
  */
 export async function planWithinDiet(
   { locale, planned, saved, model = mealsModel(), ...request }: PlanInput,
-  { complete, signal }: { complete: Complete; signal?: AbortSignal },
+  {
+    complete,
+    signal,
+    onFailedTry,
+  }: { complete: Complete; signal?: AbortSignal; onFailedTry?: (code: string) => void },
 ): Promise<{ dishes: PlanDish[]; broken: Array<PlanDish & { breaks: DietBreak }> }> {
   const deadline = AbortSignal.timeout(DEADLINE_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
@@ -297,6 +302,7 @@ export async function planWithinDiet(
         {
           slots: asked,
           diet: request.diet,
+          forbidden: forbiddenNames(request.diet),
           planned,
           kept: [...request.kept, ...dishes.map(({ name }) => name)],
           rejected: [...request.rejected, ...unsafe.keys()],
@@ -347,9 +353,11 @@ export async function planWithinDiet(
     try {
       await attempt(again);
     } catch (error) {
-      // The meals that passed are still good; the unsafe ones stay empty.
+      // The meals that passed are still good, so one bad reply only costs a try.
       if (!(error instanceof ProviderError) || signal?.aborted) throw error;
-      break;
+      onFailedTry?.(error.code);
+      if (deadline.aborted) break;
+      continue;
     }
     repeats.clear();
   }

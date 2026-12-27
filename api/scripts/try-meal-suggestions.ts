@@ -41,6 +41,7 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
   try {
     let calls = 0;
     let dollars = 0;
+    const failedTries: string[] = [];
     const counting: typeof fetch = async (...args) => {
       const response = await fetch(...args);
       const reply = (await response.clone().json()) as { usage?: { cost?: number } };
@@ -54,6 +55,7 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
           calls += 1;
           return completeJson(request, { ...options, fetchImpl: counting });
         },
+        onFailedTry: (code) => failedTries.push(code),
       },
     );
 
@@ -65,6 +67,7 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
       seconds: (Date.now() - started) / 1000,
       calls,
       dollars,
+      failedTries,
       brokeDiet: broken.map(({ slot, name, breaks }) => `${slot}: ${name} (${breaks.entry}: ${breaks.because})`),
       nutDishesLeft: namesOf(dishes.filter((dish) => NUT_DISHES.test(JSON.stringify(dish)))),
       emptyMeals: meals.filter((_, index) => inSlot(index + 1).length === 0).length,

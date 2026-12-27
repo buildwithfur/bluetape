@@ -421,6 +421,22 @@ describe('meal suggestions', () => {
       expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual(['Fish soup']);
     });
 
+    it('tries an empty meal again after a bad reply', async () => {
+      const inputs: unknown[] = [];
+      const replies = [
+        JSON.stringify({ dishes: plan }),
+        verdicts(null, 'No nuts', null),
+        'Sorry, here it is',
+        JSON.stringify({ dishes: [{ slot: 2, name: 'Omelette' }] }),
+        verdicts(null),
+      ];
+      complete = async ({ input }) => replies[inputs.push(input) - 1]!;
+      expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual([
+        'Fish soup', 'Omelette',
+      ]);
+      expect((inputs[0] as { forbidden: string[] }).forbidden).toContain('gado gado');
+    });
+
     it('treats a dish without a verdict as unsafe', async () => {
       planThenCheck(plan, () => verdicts(null));
       expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual(['Fish soup']);

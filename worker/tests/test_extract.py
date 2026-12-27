@@ -606,6 +606,34 @@ def test_a_model_without_a_known_host_is_never_called(monkeypatch: pytest.Monkey
     assert error.value.code == "model_host_unknown"
 
 
+def test_pictures_go_to_gemini_with_a_little_reasoning(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    picture = tmp_path / "frame.jpg"
+    picture.write_bytes(b"picture")
+    sent: dict = {}
+
+    def fake_post(*_args, **kwargs):
+        sent.update(kwargs["json"])
+        content = json.dumps({"title": "Soup", "ingredients": [], "steps": [], "sufficient": False})
+        return SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {"choices": [{"message": {"content": content}}]},
+        )
+
+    monkeypatch.setattr(extract.httpx, "post", fake_post)
+    settings = SimpleNamespace(
+        openrouter_api_key="key",
+        openrouter_model="deepseek/deepseek-v4-flash",
+        openrouter_vision_model="google/gemini-3.6-flash",
+    )
+
+    extract._parse_llm(settings, source="Dinner!", images=[picture])
+    assert sent["reasoning"] == {"effort": "minimal"}
+    extract._parse_llm(settings, source="Dinner!")
+    assert sent["reasoning"] == {"effort": "none"}
+
+
 def test_audio_goes_only_to_its_own_host(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     audio = tmp_path / "audio.mp3"
     audio.write_bytes(b"sound")
