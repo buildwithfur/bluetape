@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { uploadImage, useCreateNote } from '../../../src/api';
+import { uploadImage, useSavePage } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { Field, FormError, PillButton } from '../../../src/components/form';
 import { ui } from '../../../src/components/ui';
@@ -45,7 +45,7 @@ function PhotoButton({ label, onPress }: { label: string; onPress: () => void })
 export default function NewNoteScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const createNote = useCreateNote();
+  const savePage = useSavePage();
   const [title, setTitle] = useState('');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [photoIds, setPhotoIds] = useState<{ photoId: string; thumbnailPhotoId: string } | null>(null);
@@ -103,8 +103,10 @@ export default function NewNoteScreen() {
     if (!trimmed || uploadingPhoto) return;
     setError(null);
     try {
-      await createNote.mutateAsync({
+      await savePage.mutateAsync({
         title: trimmed,
+        type: 'item',
+        content: '',
         photoId: photoIds?.photoId ?? null,
         thumbnailPhotoId: photoIds?.thumbnailPhotoId ?? null,
       });
@@ -167,7 +169,7 @@ export default function NewNoteScreen() {
             tone="accent"
             label={t('action.save')}
             disabled={!canSave}
-            busy={createNote.isPending}
+            busy={savePage.isPending}
             onPress={() => void save()}
           />
         </View>

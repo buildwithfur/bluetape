@@ -234,26 +234,18 @@ describe('notes (item pages)', () => {
     expect(ownerEdit.status).toBe(200);
   });
 
-  it('never deletes a note, even for the owner', async () => {
+  it('lets only an admin or owner delete a note', async () => {
     const { ownerId, memberId } = await seedFamily();
     const note = await createPage(memberId, {
       title: 'Emergency numbers',
       type: 'item',
       content: '999',
     });
+    const path = `/api/v1/pages/${note.id}`;
 
-    for (const userId of [memberId, ownerId]) {
-      const response = await request(
-        'DELETE',
-        `/api/v1/pages/${note.id}`,
-        userId,
-      );
-      expect([404, 405]).toContain(response.status);
-    }
-
-    await expect(getPage(ownerId, note.id)).resolves.toMatchObject({
-      id: note.id,
-    });
+    expect((await request('DELETE', path, memberId)).status).toBe(403);
+    expect((await request('DELETE', path, ownerId)).status).toBe(204);
+    expect((await request('GET', path, ownerId)).status).toBe(404);
   });
 
   it('persists plain photo IDs and clears pinnedToToday for items', async () => {

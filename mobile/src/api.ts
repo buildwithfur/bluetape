@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/expo';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createApiClient, type ApiClient } from '@bluetape/core/api';
 import type {
   DateRange,
@@ -11,16 +11,19 @@ import type {
 import type {
   FamilyDetail,
   FamilyMember,
+  FamilyRole,
   FamilySummary,
   GroceryItem,
   Page,
   Recipe,
   RecipeDetail,
   Routine,
+  SearchResponse,
   SyncResponse,
   Task,
   UploadedFile,
 } from '@bluetape/core/contracts';
+import type { SavePageInput } from '@bluetape/core/contracts/pages';
 import type { Schedule } from '@bluetape/core/schedule';
 import { todayInSingapore } from './dates';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
@@ -103,6 +106,7 @@ export const qk = {
   recipe: (id: string) => ['recipe', id] as const,
   plannedDishes: (range: DateRange) => ['planned-dishes', range.from, range.to] as const,
   recentlyBought: () => ['recently-bought'] as const,
+  search: (query: string) => ['search', query] as const,
   members: (familyId: string) => ['members', familyId] as const,
   families: () => ['families'] as const,
   family: (familyId: string) => ['families', familyId] as const,
@@ -233,6 +237,57 @@ export function useMembers(familyId: string | undefined) {
         { signal },
       ),
     enabled: Boolean(familyId),
+  });
+}
+
+/** What changes when the family's name, code or people change. */
+function useChangeFamily<TInput, TResult>(change: (input: TInput) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: () =>
+      Promise.all(
+        // Work too: tasks of someone who goes are handed back.
+        ['families', 'members', 'sync', 'work'].map((root) =>
+          queryClient.invalidateQueries({ queryKey: [root] }),
+        ),
+      ),
+  });
+}
+
+const familyPath = (familyId: string, rest = '') =>
+  `/api/v1/families/${encodeURIComponent(familyId)}${rest}`;
+
+export const useRenameFamily = (familyId: string) =>
+  useChangeFamily((name: string) => apiClient.patch<FamilyDetail>(familyPath(familyId), { name }));
+
+export const useNewInviteCode = (familyId: string) =>
+  useChangeFamily((_: void) => apiClient.post<FamilyDetail>(familyPath(familyId, '/invite-token')));
+
+export const useSetMemberRole = (familyId: string) =>
+  useChangeFamily(({ userId, role }: { userId: string; role: FamilyRole }) =>
+    apiClient.patch<FamilyMember>(
+      familyPath(familyId, `/members/${encodeURIComponent(userId)}`),
+      { role },
+    ),
+  );
+
+export const useRemoveMember = (familyId: string) =>
+  useChangeFamily((userId: string) =>
+    apiClient.delete<void>(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
+  );
+
+export const useLeaveFamily = (familyId: string) =>
+  useChangeFamily((_: void) => apiClient.post<void>(familyPath(familyId, '/leave')));
+
+export function useSearch(query: string) {
+  const q = query.trim();
+  return useQuery({
+    queryKey: qk.search(q),
+    queryFn: ({ signal }) =>
+      apiClient.get<SearchResponse>('/api/v1/search', { signal, query: { q } }),
+    enabled: q.length > 0,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -481,27 +536,43 @@ export function useToggleGroceryBought() {
   });
 }
 
-// ─── Notes ─────────────────────────────────────────────────────────────
-
-export interface CreateNoteInput {
-  title: string;
-  content?: string;
-  photoId?: string | null;
-  thumbnailPhotoId?: string | null;
-}
-
-export function useCreateNote() {
+export function useRemoveGroceryItem() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateNoteInput) =>
-      apiClient.post<Page>('/api/v1/pages', {
-        title: input.title,
-        type: 'item',
-        content: input.content ?? '',
-        photoId: input.photoId ?? null,
-        thumbnailPhotoId: input.thumbnailPhotoId ?? null,
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['pages'] }),
+    mutationFn: (itemId: string) =>
+      apiClient.delete<void>(`/api/v1/grocery-items/${encodeURIComponent(itemId)}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['shopping'] });
+      void queryClient.invalidateQueries({ queryKey: ['sync'] });
+    },
+  });
+}
+
+// ─── Notes ─────────────────────────────────────────────────────────────
+
+/** Adds a note or rule, or saves changes to `pageId`. */
+export function useSavePage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SavePageInput) => apiClient.post<Page>('/api/v1/pages', input),
+    onSuccess: (page) => {
+      queryClient.setQueryData(qk.page(page.id), page);
+      // Pinned rules show on Today.
+      void queryClient.invalidateQueries({ queryKey: ['sync'] });
+      return queryClient.invalidateQueries({ queryKey: ['pages'] });
+    },
+  });
+}
+
+export function useRemovePage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pageId: string) =>
+      apiClient.delete<void>(`/api/v1/pages/${encodeURIComponent(pageId)}`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['sync'] });
+      return queryClient.invalidateQueries({ queryKey: ['pages'] });
+    },
   });
 }
 

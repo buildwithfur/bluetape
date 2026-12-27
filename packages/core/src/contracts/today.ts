@@ -271,6 +271,7 @@ export const searchResponseSchema = z.object({
   rules: z.array(pageSchema),
   recipes: z.array(recipeSearchResultSchema),
   tasks: z.array(taskSchema),
+  routines: z.array(routineSchema),
 });
 
 export type SearchResponse = z.infer<typeof searchResponseSchema>;
