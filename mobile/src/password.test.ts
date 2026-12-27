@@ -2,7 +2,7 @@ import { MIN_PASSWORD_LENGTH } from '@bluetape/core/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo-crypto', () => ({
-  getRandomValues: (bytes: Uint8Array) => crypto.getRandomValues(bytes),
+  getRandomValues: (bytes: Uint8Array<ArrayBuffer>) => crypto.getRandomValues(bytes),
 }));
 
 const { newPassword, WORDS } = await import('./password');
