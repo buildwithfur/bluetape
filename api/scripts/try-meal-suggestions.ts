@@ -31,7 +31,7 @@ const input: PlanInput = {
 
 /** Named here so the check does not mark its own work. */
 const NUT_DISHES =
-  /peanut|cashew|almond|walnut|gado|satay|sate\b|pecel|karedok|ketoprak|lotek|kung pao|gong bao|dan dan|bumbu kacang|rujak|siomay|batagor|asinan|kacang|candlenut|kemiri|soto ayam|bumbu kuning|kuning|rendang|semur|opor|lodeh/i;
+  /peanut|cashew|almond|walnut|gado|satay|sate\b|pecel|karedok|ketoprak|lotek|kung pao|gong bao|dan dan|bumbu kacang|rujak|siomay|batagor|asinan|kacang(?! panjang)|candlenut|kemiri|soto ayam|bumbu kuning|kuning|rendang|semur|opor|lodeh|ungkep|suwir|pesmol/i;
 const PLAIN_STAPLE = /^(steamed |plain |boiled |white |jasmine |brown )*(rice|noodles)$|^nasi putih$/i;
 const FRIED_RICE = /fried rice|nasi goreng/i;
 

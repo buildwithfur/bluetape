@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -569,7 +570,7 @@ def test_translation_preserves_structure_and_source_language(monkeypatch: pytest
     monkeypatch.setattr(extract.httpx, "post", fake_post)
 
     result = extract._localized_result(
-        SimpleNamespace(openrouter_api_key="key", openrouter_model="model"),
+        SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4-flash"),
         assessment,
         target_locale="en",
         source_name=None,
@@ -589,6 +590,44 @@ def test_translation_preserves_structure_and_source_language(monkeypatch: pytest
     }
     assert request["json"]["reasoning"] == {"effort": "none"}
     assert request["json"]["max_tokens"] == 3000
+    assert request["json"]["provider"] == {
+        "only": ["deepinfra/fp8"],
+        "allow_fallbacks": False,
+        "data_collection": "deny",
+    }
+
+
+def test_a_model_without_a_known_host_is_never_called(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(extract.httpx, "post", lambda *_args, **_kwargs: pytest.fail("called"))
+    settings = SimpleNamespace(openrouter_api_key="key", openrouter_model="someone/new-model")
+
+    with pytest.raises(ExtractionError, match="No known host") as error:
+        extract._parse_llm(settings, source="1 cup water. Boil it.")
+    assert error.value.code == "model_host_unknown"
+
+
+def test_audio_goes_only_to_its_own_host(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    audio = tmp_path / "audio.mp3"
+    audio.write_bytes(b"sound")
+    sent: dict = {}
+
+    def fake_post(*_args, **kwargs):
+        sent.update(kwargs["data"])
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"text": "Boil it."})
+
+    monkeypatch.setattr(extract.httpx, "post", fake_post)
+    settings = SimpleNamespace(
+        transcription_api_key="key",
+        transcription_api_url="https://openrouter.ai/api/v1/audio/transcriptions",
+        transcription_model="openai/whisper-large-v3-turbo",
+    )
+
+    assert extract._transcribe_api(settings, audio) == "Boil it."
+    assert json.loads(sent["provider"]) == {
+        "only": ["deepinfra/us"],
+        "allow_fallbacks": False,
+        "data_collection": "deny",
+    }
 
 
 def test_translation_rejects_changed_structure(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -616,7 +655,7 @@ def test_translation_rejects_changed_structure(monkeypatch: pytest.MonkeyPatch) 
 
     with pytest.raises(ExtractionError, match="changed the recipe structure"):
         extract._translate_assessment(
-            SimpleNamespace(openrouter_api_key="key", openrouter_model="model"),
+            SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4-flash"),
             assessment,
             "en",
         )

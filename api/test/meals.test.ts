@@ -12,8 +12,8 @@ import { completeJson, ProviderError, type Complete } from '../src/lib/openroute
 import { createGroceryRoutes } from '../src/routes/grocery.js';
 import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
 import { createPlannedDishRoutes } from '../src/routes/plannedDishes.js';
-import { knownBreak } from '../src/services/dietRules.js';
-import { withCuisine, withUseUp } from '../src/services/mealSuggestions.js';
+import { dietGuide, knownBreak } from '../src/services/dietRules.js';
+import { dishKey, withCuisine, withUseUp } from '../src/services/mealSuggestions.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
   bodyOf,
@@ -516,6 +516,18 @@ describe('meal suggestions', () => {
     expect(breaks('Gado-gado', 'Halal')).toBeNull();
   });
 
+  it('never calls a dish fine for one entry when another forbids it', () => {
+    expect(dietGuide(['No nuts'])).toContain('otherwise: sop ayam, sayur bening, tumis kangkung');
+    expect(dietGuide(['No nuts', 'Not spicy'])).toContain(
+      'otherwise: sop ayam, sayur bening, ayam kecap',
+    );
+  });
+
+  it('counts every fried rice as the same dish', () => {
+    expect(dishKey('Nasi goreng mentega')).toBe(dishKey('Egg fried rice'));
+    expect(dishKey('Potato and chicken stew')).toBe(dishKey('Chicken stew with potato'));
+  });
+
   it('shares the cuisines out, so none gets every lunch', () => {
     const cuisines = (count: number, start = 0) =>
       withCuisine(Array.from({ length: count }, () => ({})), ['Indonesian', 'Chinese'], start).map(
@@ -595,7 +607,7 @@ describe('meal suggestions', () => {
 
 describe('OpenRouter call', () => {
   const call = {
-    model: 'm',
+    model: 'google/gemini-3.6-flash',
     reasoningEffort: 'none',
     temperature: 0,
     maxTokens: 1,
@@ -605,6 +617,24 @@ describe('OpenRouter call', () => {
   } as const;
   const reply = (finish_reason: string, content: string) =>
     Response.json({ choices: [{ finish_reason, message: { content } }] });
+
+  it('goes to one named company, or not at all', async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      return reply('stop', '{}');
+    };
+    await completeJson(call, { apiKey: 'k', fetchImpl });
+    expect(sent[0]?.provider).toEqual({
+      only: ['google-vertex/global'],
+      allow_fallbacks: false,
+      data_collection: 'deny',
+    });
+    await expect(
+      completeJson({ ...call, model: 'someone/new-model' }, { apiKey: 'k', fetchImpl }),
+    ).rejects.toMatchObject({ code: 'provider_host_unknown' });
+    expect(sent).toHaveLength(1);
+  });
 
   it('returns only a finished reply', async () => {
     const run = (response: Response) =>

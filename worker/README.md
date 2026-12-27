@@ -13,3 +13,5 @@ docker compose -f docker-compose.recipe.yml up --build
 ```
 
 Downloaded audio, video, sampled frames, and other working media live only in a per-job temporary directory and are removed after each attempt. A source thumbnail, when available and no larger than `MAX_SOURCE_IMAGE_BYTES` (default 8 MiB), is uploaded to Convex file storage so recipe cards do not depend on expiring provider URLs.
+
+Each model runs only at the company listed in `bluetape_recipe_worker/openrouter.py`, because the app names who receives the text. A model that isn't listed fails with `model_host_unknown`. After changing `OPENROUTER_VISION_MODEL`, run `scripts/try_image.py`.

@@ -20,7 +20,7 @@ const RULES: DietRule[] = [
     never: [
       'gado gado', 'satay', 'sate', 'pecel', 'karedok', 'ketoprak', 'lotek', 'rujak', 'siomay',
       'batagor', 'asinan', 'tahu telur', 'soto ayam', 'soto betawi', 'bumbu kuning', 'rendang',
-      'semur', 'opor', 'sayur lodeh', 'sayur asem', 'pepes', 'ayam goreng kalasan', 'kung pao',
+      'semur', 'opor', 'ungkep', 'ayam suwir', 'pesmol', 'sayur lodeh', 'sayur asem', 'pepes', 'ayam goreng kalasan', 'kung pao',
       'gong bao', 'dan dan', 'massaman', 'pad thai', 'peanut', 'peanuts', 'candlenut',
       'candlenuts', 'kemiri', 'cashew', 'cashews', 'almond', 'almonds', 'walnut', 'walnuts',
       'hazelnut', 'hazelnuts', 'pistachio', 'pistachios', 'bumbu kacang', 'saus kacang',
@@ -39,7 +39,7 @@ const RULES: DietRule[] = [
     never: [
       'sambal', 'rica rica', 'balado', 'dabu dabu', 'rendang', 'penyet', 'geprek', 'betutu',
       'woku', 'mapo', 'kung pao', 'gong bao', 'dan dan', 'mala', 'twice cooked pork',
-      'hot and sour', 'laksa', 'tom yum', 'vindaloo',
+      'tumis kangkung', 'tumis buncis', 'hot and sour', 'laksa', 'tom yum', 'vindaloo',
     ],
     fine: [],
   },
@@ -73,14 +73,19 @@ export function knownBreak(
   return null;
 }
 
-/** The lists for this diet, as prompt lines. */
-export const dietGuide = (diet: string[]): string =>
-  rulesFor(diet)
-    .map(
-      ({ entry, about, never, fine }) =>
+/** The lists for this diet, as prompt lines. What one entry forbids, no other calls fine. */
+export function dietGuide(diet: string[]): string {
+  const rules = rulesFor(diet);
+  const forbidden = rules.flatMap(({ never }) => never);
+  return rules
+    .map(({ entry, about, never, fine }) => {
+      const safe = fine.filter((name) => !forbidden.includes(name));
+      return (
         `\n- "${entry}": ${about} Always breaks it: ${never.join(', ')}.` +
-        (fine.length > 0
-          ? ` Usually made without it, so fine unless the listed ingredients say otherwise: ${fine.join(', ')}.`
-          : ''),
-    )
+        (safe.length > 0
+          ? ` Usually made without it, so fine unless the listed ingredients say otherwise: ${safe.join(', ')}.`
+          : '')
+      );
+    })
     .join('');
+}
