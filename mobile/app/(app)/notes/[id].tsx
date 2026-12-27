@@ -6,11 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMembers, usePage, useRemovePage, useSavePage, useSync } from '../../../src/api';
 import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { FormError } from '../../../src/components/form';
+import { FormError, SmallButton } from '../../../src/components/form';
 import { NoteText } from '../../../src/components/NoteText';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { Tape } from '../../../src/components/Tape';
-import { SmallButton, StateView, ui } from '../../../src/components/ui';
+import { StateView, ui } from '../../../src/components/ui';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 

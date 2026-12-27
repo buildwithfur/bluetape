@@ -7,8 +7,8 @@ import { uploadImage } from '../api';
 import { colors, spacing } from '../theme';
 import { AuthedImage } from './AuthedImage';
 import { Group } from './Choices';
-import { FormError } from './form';
-import { SmallButton } from './ui';
+import { FormError, SmallButton } from './form';
+import { LineIcon } from './LineIcon';
 
 export interface NotePhoto {
   photoId: string;
@@ -86,17 +86,16 @@ export function PhotoField({
         </View>
       ) : (
         <View style={styles.row}>
-          <SmallButton
-            icon="camera"
-            label={t('page.photo.take')}
-            style={styles.fill}
-            onPress={() => void take()}
-          />
-          <SmallButton
-            label={t('page.photo.choose')}
-            style={styles.fill}
-            onPress={() => void choose()}
-          />
+          <View style={styles.fill}>
+            <SmallButton
+              icon={<LineIcon name="camera" />}
+              label={t('page.photo.take')}
+              onPress={() => void take()}
+            />
+          </View>
+          <View style={styles.fill}>
+            <SmallButton label={t('page.photo.choose')} onPress={() => void choose()} />
+          </View>
         </View>
       )}
       <FormError message={failed ? t('page.photo.uploadFailed') : null} />
@@ -111,7 +110,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  fill: { flex: 1, paddingHorizontal: spacing.sm },
+  fill: { flex: 1 },
   photo: { width: 120, height: 84, borderRadius: 14, overflow: 'hidden' },
   busy: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.backgroundAlt },
   faded: { opacity: 0.4 },

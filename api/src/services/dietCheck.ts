@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { dietGuide, knownBreak, type DietBreak } from './dietRules.js';
 import {
   completeJson,
-  reasoningFor,
   ProviderError,
   type Complete,
   type CompletionOptions,
@@ -59,7 +58,7 @@ export async function brokenDietEntries(
 
   const request: CompletionRequest = {
     model: DIET_CHECK_MODEL,
-    reasoningEffort: reasoningFor(DIET_CHECK_MODEL),
+    reasoningEffort: 'low',
     temperature: 0,
     maxTokens: 16_000,
     timeoutMs: TIMEOUT_MS,

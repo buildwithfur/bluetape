@@ -23,8 +23,8 @@ import {
   useToggleGroceryBought,
 } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
-import { LIT_COLOR, LitView, type Lit } from '../../../src/components/Lit';
-import { Confirm } from '../../../src/components/rows';
+import { Ask } from '../../../src/components/form';
+import { LitView, type Lit } from '../../../src/components/Lit';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { countOf, inListOrder, quantityOf } from '../../../src/shopping';
 import { plainText, tallText } from '../../../src/text';
@@ -95,9 +95,9 @@ function ItemRow({
       </View>
       {isOpen && asking ? (
         <View style={styles.more}>
-          <Confirm
+          <Ask
             question={t('task.deleteConfirm', { title: name })}
-            action={t('action.delete')}
+            confirm={t('action.delete')}
             busy={remove.isPending}
             onKeep={() => setAsking(false)}
             onConfirm={() => remove.mutate(item.id)}
@@ -245,7 +245,7 @@ export default function ShoppingScreen() {
               lit={
                 item.id === litId
                   ? {
-                      color: LIT_COLOR,
+                      color: colors.accentGlow,
                       onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
                       onEnd: () => setLitId(null),
                     }

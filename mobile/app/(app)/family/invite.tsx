@@ -61,7 +61,7 @@ function Invite({ family }: { family: FamilyDetail }) {
               danger={false}
               question={t('invite.replaceConfirm')}
               detail={t('invite.replaceWarning')}
-              action={t('invite.replaceAction')}
+              confirm={t('invite.replaceAction')}
               busy={replace.isPending}
               onConfirm={() => replace.mutate()}
             />

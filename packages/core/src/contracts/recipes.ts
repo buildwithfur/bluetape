@@ -192,6 +192,14 @@ export const recipeImportJobSchema = z.object({
 
 export type RecipeImportJob = z.infer<typeof recipeImportJobSchema>;
 
+/** One row of `GET /recipe-imports`. */
+export const recipeImportRowSchema = recipeImportJobSchema.extend({
+  /** Empty until the recipe has been read. */
+  title: z.string(),
+});
+
+export type RecipeImportRow = z.infer<typeof recipeImportRowSchema>;
+
 /**
  * `GET /recipe-imports/:id` — everything the review editor needs. Lease
  * columns are intentionally absent: worker callback tokens never reach clients.

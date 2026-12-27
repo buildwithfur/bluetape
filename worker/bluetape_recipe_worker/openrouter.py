@@ -1,0 +1,24 @@
+"""Which company may run each model.
+
+The app names these companies to the people whose text is sent, so a model that
+isn't here is refused. Before adding a host, update the consent screen and the
+privacy policy. The API keeps the same list in `api/src/lib/openrouter.ts`.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+HOSTS = {
+    "google/gemini-3.6-flash": "google-vertex/global",
+    "deepseek/deepseek-v4-flash": "deepinfra/fp8",
+    "openai/whisper-large-v3-turbo": "deepinfra/us",
+}
+
+
+def provider_for(model: str) -> dict[str, Any] | None:
+    """OpenRouter's provider setting for this model, or None when it has no known host."""
+    host = HOSTS.get(model)
+    if host is None:
+        return None
+    return {"only": [host], "allow_fallbacks": False, "data_collection": "deny"}

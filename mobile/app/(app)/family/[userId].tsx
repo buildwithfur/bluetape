@@ -85,7 +85,7 @@ function Member({
           label={t('family.remove')}
           question={t('family.removeConfirm', { name: displayName, family: data.family.name })}
           detail={tasks ? t('family.tasksConfirm', { count: tasks }) : undefined}
-          action={t('action.remove')}
+          confirm={t('action.remove')}
           busy={remove.isPending}
           onConfirm={() => void removeNow()}
         />

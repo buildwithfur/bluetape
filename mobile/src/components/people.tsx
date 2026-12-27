@@ -12,7 +12,7 @@ export interface Tape {
 }
 
 const TAPES: Tape[] = [
-  { color: colors.tapeBlue, on: colors.textOnAccent, glow: '#1565E02E' },
+  { color: colors.tapeBlue, on: colors.textOnAccent, glow: colors.accentGlow },
   { color: colors.tapeYellow, on: colors.ink, glow: '#FFC93359' },
   { color: colors.tapeCoral, on: colors.ink, glow: '#FF846644' },
   { color: colors.tapeTeal, on: colors.textOnAccent, glow: '#0B766C33' },

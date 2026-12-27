@@ -19,11 +19,11 @@ import {
 } from '../../../src/api';
 import { useSignOut } from '../../../src/auth';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { FormError, PillButton } from '../../../src/components/form';
+import { FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RollAvatar, toPeople } from '../../../src/components/people';
 import { AskRow, SwitchRow } from '../../../src/components/rows';
-import { LinkRow, RoundButton, SmallButton, StateView, ui } from '../../../src/components/ui';
+import { LinkRow, RoundButton, StateView, ui } from '../../../src/components/ui';
 import {
   isSupportedLocale,
   languageOptions,
@@ -218,6 +218,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
         {others.map((other) => (
           <LinkRow
             key={other.id}
+            plain
             label={t('family.switchTo', { family: other.name })}
             onPress={() => void open(other.id)}
           />
@@ -269,7 +270,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
                   myTasks > 0 ? t('family.leaveTasksConfirm', { count: myTasks }) : undefined
                 }
                 keep={t('action.stay')}
-                action={t('action.leave')}
+                confirm={t('action.leave')}
                 busy={leave.isPending}
                 onConfirm={() => void leaveNow()}
               />

@@ -14,11 +14,11 @@ import {
 } from '../../../src/api';
 import { WeekdayCircles } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { FormError, PillButton } from '../../../src/components/form';
+import { FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
-import { SmallButton, StateView, ui } from '../../../src/components/ui';
+import { StateView, ui } from '../../../src/components/ui';
 import {
   dayAndDate,
   formatTimeInSingapore,

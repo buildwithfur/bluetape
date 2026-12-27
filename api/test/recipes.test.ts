@@ -7,6 +7,7 @@ import type {
   RecipeDetail,
   RecipeImportDetail,
   RecipeImportJob,
+  RecipeImportRow,
   RecipeImportsForRecipe,
 } from '@bluetape/core/contracts/recipes';
 import { createRecipeRoutes } from '../src/routes/recipes.js';
@@ -410,8 +411,10 @@ describe('recipe imports', () => {
 
     const response = await request('GET', '/api/v1/recipe-imports', 'u_owner');
     expect(response.status).toBe(200);
-    const jobs = await bodyOf<RecipeImportJob[]>(response);
+    const jobs = await bodyOf<RecipeImportRow[]>(response);
     expect(jobs.map((job) => job.id)).toEqual([second.jobId, first.jobId]);
+    // Nothing has been read yet, so there is no title.
+    expect(jobs.map((job) => job.title)).toEqual(['', '']);
 
     // Another member can't open them, so they aren't listed.
     const member = await request('GET', '/api/v1/recipe-imports', 'u_member2');

@@ -5,9 +5,10 @@ import { AiPermissionProvider } from '../../src/aiPermission';
 import { useFamilies } from '../../src/api';
 import { DayViewProvider } from '../../src/dayView';
 import { NotesViewProvider } from '../../src/notesView';
+import { RecipeLandingProvider } from '../../src/recipeLanding';
 import { colors } from '../../src/theme';
 
-/** Closes by its own button only: that asks before losing changes. */
+/** A form that asks before it drops changes, so it can't be swiped away. */
 const FORM = { presentation: 'modal', gestureEnabled: false } as const;
 
 export default function AppLayout() {
@@ -36,34 +37,38 @@ export default function AppLayout() {
     <AiPermissionProvider>
       <DayViewProvider>
         <NotesViewProvider>
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          >
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="tasks/[id]" />
-            <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="tasks/index" />
-            <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="search" />
-            <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="family/index" />
-            <Stack.Screen name="family/[userId]" />
-            <Stack.Screen name="family/invite" />
-            <Stack.Screen name="family/delete" />
-            <Stack.Screen name="notes/[id]" />
-            <Stack.Screen name="notes/new" options={FORM} />
-            <Stack.Screen name="notes/edit" options={FORM} />
-            <Stack.Screen name="rules/new" options={FORM} />
-            <Stack.Screen name="recipes/[id]" />
-            <Stack.Screen name="rules/[id]" />
-            <Stack.Screen name="privacy" />
-            <Stack.Screen name="account/delete" />
-          </Stack>
+          <RecipeLandingProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="tasks/[id]" />
+              <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="tasks/index" />
+              <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="search" />
+              <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="family/index" />
+              <Stack.Screen name="family/[userId]" />
+              <Stack.Screen name="family/invite" />
+              <Stack.Screen name="family/delete" />
+              <Stack.Screen name="notes/[id]" />
+              <Stack.Screen name="notes/new" options={FORM} />
+              <Stack.Screen name="notes/edit" options={FORM} />
+              <Stack.Screen name="rules/new" options={FORM} />
+              <Stack.Screen name="recipes/[id]" />
+              <Stack.Screen name="recipes/edit" options={FORM} />
+              <Stack.Screen name="recipes/import/[id]" options={FORM} />
+              <Stack.Screen name="rules/[id]" />
+              <Stack.Screen name="privacy" />
+              <Stack.Screen name="account/delete" />
+            </Stack>
+          </RecipeLandingProvider>
         </NotesViewProvider>
       </DayViewProvider>
     </AiPermissionProvider>

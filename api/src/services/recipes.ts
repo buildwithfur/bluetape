@@ -7,6 +7,7 @@ import type {
   RecipeDetail,
   RecipeImportDetail,
   RecipeImportJob,
+  RecipeImportRow,
   RecipeImportsForRecipe,
   RecipeIngredient,
   RecipeSection,
@@ -630,11 +631,12 @@ export async function getRecipe(
 export async function listRecipeImports(
   db: Database,
   userId: string,
-): Promise<RecipeImportJob[]> {
+): Promise<RecipeImportRow[]> {
   const { familyId, member } = await requireActiveFamily(db, userId);
-  const jobs = await db
-    .select()
+  const rows = await db
+    .select({ job: recipeImportJobs, title: recipes.title })
     .from(recipeImportJobs)
+    .innerJoin(recipes, eq(recipes.id, recipeImportJobs.recipeId))
     .where(
       and(
         eq(recipeImportJobs.familyId, familyId),
@@ -645,7 +647,7 @@ export async function listRecipeImports(
     .orderBy(desc(recipeImportJobs.createdAt))
     .limit(IMPORT_LIST_LIMIT);
 
-  return jobs.map(toJobDto);
+  return rows.map(({ job, title }) => ({ ...toJobDto(job), title }));
 }
 
 /** One import for the review editor: job + draft recipe + grouped sections. */

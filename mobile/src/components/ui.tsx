@@ -53,34 +53,6 @@ export function RoundButton({
   );
 }
 
-/** A quiet button beside a title or under a field. */
-export function SmallButton({
-  label,
-  icon,
-  style,
-  onPress,
-}: {
-  label: string;
-  icon?: LineIconName;
-  style?: StyleProp<ViewStyle>;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.small,
-        pressed && { backgroundColor: colors.border },
-        style,
-      ]}
-    >
-      {icon ? <LineIcon name={icon} /> : null}
-      <Text style={styles.smallText}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export function SectionLabel({ title, aside }: { title: string; aside?: string }) {
   return (
     <View style={styles.section}>
@@ -279,17 +251,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.backgroundAlt,
   },
-  small: {
-    minHeight: 44,
-    paddingHorizontal: 20,
-    borderRadius: 22,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    backgroundColor: colors.backgroundAlt,
-  },
-  smallText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   section: {
     flexDirection: 'row',
     alignItems: 'baseline',

@@ -34,6 +34,7 @@ import type {
   PublishRecipeImportInput,
   RecipeImportDetail,
   RecipeImportJob,
+  RecipeImportRow,
 } from '@bluetape/core/contracts/recipes';
 import {
   MAX_TRANSLATION_FIELDS,
@@ -46,6 +47,7 @@ import type { Schedule } from '@bluetape/core/schedule';
 import { todayInSingapore } from './dates';
 import { countOf } from './shopping';
 import { fieldKey } from './recipeLanguage';
+import { shoppingName } from './shopping';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 
 /**
@@ -640,7 +642,11 @@ export function useRemoveGroceryItem() {
   return useMutation({
     mutationFn: (itemId: string) =>
       apiClient.delete<void>(`/api/v1/grocery-items/${encodeURIComponent(itemId)}`),
-    onSuccess: () => {
+    onSuccess: (_done, itemId) => {
+      queryClient.setQueriesData<GroceryItem[]>(
+        { queryKey: ['shopping'] },
+        (items) => items?.filter(({ id }) => id !== itemId),
+      );
       void queryClient.invalidateQueries({ queryKey: ['shopping'] });
       void queryClient.invalidateQueries({ queryKey: ['sync'] });
     },
@@ -678,35 +684,30 @@ export function useRemovePage() {
 // ─── Recipes ───────────────────────────────────────────────────────────
 
 /** Adds the lines that are not already waiting to be bought. Gives back the new ones. */
-function useAddToShopping<T>(linesOf: (from: T) => string[]) {
+export function useAddLinesToShopping() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (from: T) => {
-      const names = linesOf(from)
-        .map((line) => line.trim().slice(0, 200))
-        .filter((name) => name.length > 0)
-        .slice(0, 300);
-      if (names.length === 0) throw new Error('This recipe has no ingredients');
-      return apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', { names });
-    },
-    onSuccess: () => {
+    mutationFn: (lines: string[]) =>
+      apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', {
+        names: lines.map(shoppingName).filter(Boolean).slice(0, 300),
+      }),
+    onSuccess: (added) => {
+      queryClient.setQueriesData<GroceryItem[]>(
+        { queryKey: ['shopping'] },
+        (items) => items && [...items, ...added],
+      );
       void queryClient.invalidateQueries({ queryKey: ['shopping'] });
       void queryClient.invalidateQueries({ queryKey: ['sync'] });
     },
   });
 }
 
-export const useAddRecipeToShopping = () =>
-  useAddToShopping((detail: RecipeDetail) => detail.ingredients.map(({ text }) => text));
-
-export const useAddLinesToShopping = () => useAddToShopping((lines: string[]) => lines);
-
 /** Imports still being read, waiting for a check, or failed. */
 export function useRecipeImports() {
   return useQuery({
     queryKey: qk.recipeImports(),
-    queryFn: ({ signal }) => apiClient.get<RecipeImportJob[]>('/api/v1/recipe-imports', { signal }),
-    refetchInterval: 5_000,
+    queryFn: ({ signal }) => apiClient.get<RecipeImportRow[]>('/api/v1/recipe-imports', { signal }),
+    refetchInterval: ({ state }) => (state.data?.some(isImporting) ? 2_000 : 10_000),
   });
 }
 

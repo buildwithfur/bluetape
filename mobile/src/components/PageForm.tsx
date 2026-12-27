@@ -19,10 +19,10 @@ import { tidyNote, toggleMark } from '../notes';
 import { useNotesView } from '../notesView';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
-import { FormError, ModalHeader, PillButton } from './form';
+import { Ask, FormError, ModalHeader, PillButton, SmallButton } from './form';
 import { PhotoField, type NotePhoto } from './PhotoField';
-import { Confirm, Rows, SwitchRow } from './rows';
-import { SmallButton, ui } from './ui';
+import { Rows, SwitchRow } from './rows';
+import { ui } from './ui';
 
 /** Which kind already has the title, when that is why saving failed. */
 function takenBy(error: unknown): PageType | null {
@@ -121,7 +121,7 @@ export function PageForm({
         style={ui.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <ModalHeader title={t(heading)} onClose={close} />
+        <ModalHeader title={t(heading)} leading onClose={close} />
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <Group label={t('page.title')}>
             <TextInput
@@ -188,9 +188,9 @@ export function PageForm({
 
         {leaving ? (
           <View style={[styles.footer, styles.leaving]}>
-            <Confirm
+            <Ask
               question={t('page.discardConfirm')}
-              action={t('action.discard')}
+              confirm={t('action.discard')}
               onKeep={() => setLeaving(false)}
               onConfirm={() => router.back()}
             />

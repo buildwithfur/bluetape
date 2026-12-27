@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .client import ClaimedJob, ConvexWorkerClient
 from .config import Settings
+from .openrouter import provider_for
 from .security import UnsafeSourceUrl, validate_public_url
 
 
@@ -441,6 +442,13 @@ def _json_object(content: str) -> dict[str, Any]:
     return payload
 
 
+def _provider(model: str) -> dict[str, Any]:
+    provider = provider_for(model)
+    if provider is None:
+        raise ExtractionError("model_host_unknown", f"No known host runs {model}")
+    return provider
+
+
 def _parse_llm(
     settings: Settings,
     *,
@@ -470,6 +478,7 @@ def _parse_llm(
         headers={"Authorization": f"Bearer {settings.openrouter_api_key}", "Content-Type": "application/json"},
         json={
             "model": model,
+            "provider": _provider(model),
             "reasoning": {"effort": "none"},
             "temperature": 0.1,
             "max_tokens": 4000,
@@ -526,6 +535,7 @@ def _translate_assessment(
         headers={"Authorization": f"Bearer {settings.openrouter_api_key}", "Content-Type": "application/json"},
         json={
             "model": settings.openrouter_model,
+            "provider": _provider(settings.openrouter_model),
             "reasoning": {"effort": "none"},
             "temperature": 0,
             "max_tokens": 3000,
@@ -697,7 +707,12 @@ def _transcribe_api(settings: Settings, audio: Path) -> str:
             settings.transcription_api_url,
             timeout=180,
             headers={"Authorization": f"Bearer {settings.transcription_api_key}"},
-            data={"model": settings.transcription_model, "response_format": "json"},
+            data={
+                "model": settings.transcription_model,
+                "response_format": "json",
+                # A form field holds text, so this one is JSON.
+                "provider": json.dumps(_provider(settings.transcription_model)),
+            },
             files={"file": (audio.name, handle, "audio/mpeg")},
         )
     response.raise_for_status()

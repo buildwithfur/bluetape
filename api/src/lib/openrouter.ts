@@ -5,6 +5,17 @@
 export const OPENROUTER_ENDPOINT =
   'https://openrouter.ai/api/v1/chat/completions';
 
+/**
+ * The one company allowed to run each model. The app names these companies to the
+ * people whose text is sent, so a model that isn't here is refused. Before adding
+ * a host, update the consent screen and privacy policy. The worker keeps the same
+ * list in `openrouter.py`.
+ */
+const HOSTS: Record<string, string> = {
+  'google/gemini-3.6-flash': 'google-vertex/global',
+  'google/gemini-3.5-flash-lite': 'google-vertex/global',
+};
+
 export type ReasoningEffort =
   | 'none'
   | 'minimal'
@@ -13,13 +24,6 @@ export type ReasoningEffort =
   | 'high'
   | 'xhigh'
   | 'max';
-
-/**
- * DeepSeek's flash model spends the whole reply budget thinking about a week of
- * meals, so it answers without. Others think a little.
- */
-export const reasoningFor = (model: string): ReasoningEffort =>
-  model.startsWith('deepseek/') ? 'none' : 'low';
 
 /** `code` is safe to log and store: it never carries the reply or the key. */
 export class ProviderError extends Error {
@@ -75,6 +79,9 @@ export async function completeJson(
   const apiKey = options.apiKey ?? envValue('OPENROUTER_API_KEY');
   if (!apiKey) throw new ProviderError('provider_not_configured');
 
+  const host = HOSTS[request.model];
+  if (!host) throw new ProviderError('provider_host_unknown');
+
   const timeout = AbortSignal.timeout(request.timeoutMs);
   const signal = options.signal
     ? AbortSignal.any([timeout, options.signal])
@@ -90,6 +97,7 @@ export async function completeJson(
       },
       body: JSON.stringify({
         model: request.model,
+        provider: { only: [host], allow_fallbacks: false, data_collection: 'deny' },
         reasoning: { effort: request.reasoningEffort },
         temperature: request.temperature,
         max_tokens: request.maxTokens,

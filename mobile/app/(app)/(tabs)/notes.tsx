@@ -6,7 +6,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotes, useRules, useSync } from '../../../src/api';
 import { Segments } from '../../../src/components/Choices';
-import { LIT_COLOR, LitView, type Lit } from '../../../src/components/Lit';
+import { LitView, type Lit } from '../../../src/components/Lit';
 import { NoteThumb } from '../../../src/components/NoteThumb';
 import { RuleTape } from '../../../src/components/Tape';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
@@ -139,7 +139,7 @@ export default function NotesScreen() {
               lit={
                 page.id === lit
                   ? {
-                      color: LIT_COLOR,
+                      color: colors.accentGlow,
                       onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
                       onEnd: dim,
                     }

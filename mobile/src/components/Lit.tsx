@@ -1,12 +1,18 @@
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from '../theme';
+import {
+  Animated,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollView,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 const LIT_MS = 3000;
 const FADE_MS = 900;
-
-/** For rows that are nobody's in particular. */
-export const LIT_COLOR = `${colors.accent}2E`;
 
 /** Colour behind a row that was just saved. It stays a moment, then fades. */
 function Glow({ color, onEnd }: { color: string; onEnd: () => void }) {
@@ -68,4 +74,32 @@ export function LitView({
       {children}
     </View>
   );
+}
+
+/** Lets a scrolling page bring a lit row on screen. `list` goes on the ScrollView, `content` on the view in it. */
+export function useBringIntoView() {
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
+  const seen = useRef({ top: 0, height: 0 });
+  return {
+    content,
+    list: {
+      ref: list,
+      scrollEventThrottle: 32,
+      onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        seen.current.top = event.nativeEvent.contentOffset.y;
+      },
+      onLayout: (event: LayoutChangeEvent) => {
+        seen.current.height = event.nativeEvent.layout.height;
+      },
+    },
+    bringIntoView: (row: ComponentRef<typeof View>) => {
+      if (!content.current) return;
+      row.measureLayout(content.current, (_x, top, _width, height) => {
+        const { top: from, height: tall } = seen.current;
+        if (top >= from && top + height <= from + tall) return;
+        list.current?.scrollTo({ y: Math.max(0, top - tall / 3), animated: true });
+      });
+    },
+  };
 }
