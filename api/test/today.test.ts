@@ -173,6 +173,7 @@ async function insertRoutine(
     title: seed.title,
     frequency: seed.frequency,
     dayOfWeek: seed.dayOfWeek ?? null,
+    daysOfWeek: seed.dayOfWeek == null ? null : [seed.dayOfWeek],
     dayOfMonth: seed.dayOfMonth ?? null,
     sortOrder: seed.sortOrder ?? 0,
     isActive: seed.isActive ?? true,
@@ -529,7 +530,7 @@ describe('sync', () => {
       familyId,
       title: 'Done before day',
       status: 'done',
-      dueDate: DATE,
+      dueDate: '2026-11-05',
       completedAt: SG_START - 1,
       createdAt: 50,
     });
@@ -538,7 +539,7 @@ describe('sync', () => {
       familyId,
       title: 'Done at end',
       status: 'done',
-      dueDate: DATE,
+      dueDate: '2026-11-05',
       completedAt: end,
       createdAt: 60,
     });
@@ -618,6 +619,25 @@ describe('sync', () => {
     expect(result.shopping.map((item) => item.id)).toEqual([
       'g_bought_view_date',
     ]);
+  });
+
+  it('keeps a finished task on its own day', async () => {
+    const db = testDb.db;
+    const { familyId, ownerId } = await seedFamily(db, 'a');
+    await insertTask(db, {
+      id: 't_done_last_week',
+      familyId,
+      title: 'Return library books',
+      status: 'done',
+      dueDate: '2026-11-01',
+      completedAt: singaporeDayBounds('2026-11-01').start,
+      createdAt: 10,
+    });
+
+    const itsDay = await sync(`/api/v1/sync?date=2026-11-01&currentDate=${DATE}`, ownerId);
+    const today = await sync(`/api/v1/sync?date=${DATE}&includeUndated=true`, ownerId);
+    expect(itsDay.tasks.map((task) => task.id)).toEqual(['t_done_last_week']);
+    expect(today.tasks).toEqual([]);
   });
 
   it('returns pinned rules only and pending plus bought-today shopping', async () => {

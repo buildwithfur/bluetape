@@ -26,8 +26,15 @@
     {
       "idx": 4,
       "version": "7",
-      "when": 1798340418215,
-      "tag": "0004_planned_dishes",
+      "when": 1798377681774,
+      "tag": "0004_days_of_week",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798378486530,
+      "tag": "0005_planned_dishes",
       "breakpoints": true
     }
   ]

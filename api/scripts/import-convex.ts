@@ -143,6 +143,7 @@ export const TABLE_SPECS: Record<TableName, TableSpec> = {
       'description_locale',
       'frequency',
       'day_of_week',
+      'days_of_week',
       'day_of_month',
       'page_id',
       'sort_order',
@@ -357,7 +358,7 @@ const STORAGE_TABLE = '_storage';
 
 // ─── Types ───────────────────────────────────────────────────────────
 
-export type SqlValue = string | number | boolean | null;
+export type SqlValue = string | number | boolean | number[] | null;
 export type RawDoc = Record<string, unknown> & { _id: string };
 
 export interface StorageObject {
@@ -1256,6 +1257,7 @@ export function buildPlan(
             description_locale: asString(routine.descriptionLocale),
             frequency: requiredString(routine.frequency, `routines/${routine._id}.frequency`),
             day_of_week: asNumber(routine.dayOfWeek),
+            days_of_week: typeof routine.dayOfWeek === 'number' ? [routine.dayOfWeek] : null,
             day_of_month: asNumber(routine.dayOfMonth),
             page_id: asString(routine.pageId),
             sort_order: asNumber(routine.sortOrder) ?? 0,
@@ -1530,6 +1532,7 @@ const sqlLiteral = (value: SqlValue): string => {
     }
     return String(value);
   }
+  if (Array.isArray(value)) return `'{${value.join(',')}}'`;
   if (value.includes('\u0000')) {
     throw new MigrationError('Postgres text cannot contain NUL bytes');
   }

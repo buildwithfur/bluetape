@@ -4,8 +4,8 @@ import { calendarDateSchema, taskStatusSchema, timeOfDaySchema } from './today.j
 
 /**
  * One-off task request/response contracts. Task read models are shared with
- * `/sync`; due dates stay fixed after creation; title, note, person and
- * time are editable (admin/owner).
+ * `/sync`; everything set when creating a task can be changed later
+ * (admin/owner).
  */
 
 export { taskSchema, taskStatusSchema } from './today.js';
@@ -30,8 +30,11 @@ export const taskListQuerySchema = z.object({
 
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;
 
+const taskNoteSchema = z.string().max(4000);
+
 export const createTaskSchema = z.object({
   title: z.string().trim().min(1).max(200),
+  note: taskNoteSchema.nullable().optional(),
   dueDate: calendarDateSchema.nullable().optional(),
   assigneeId: idSchema.nullable().optional(),
   timeOfDay: timeOfDaySchema.nullable().optional(),
@@ -39,11 +42,12 @@ export const createTaskSchema = z.object({
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 
-/** Title, note, person and time are editable, and only by admins/owners. */
+/** Only admins and owners may edit. */
 export const updateTaskDetailsSchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
-    note: z.string().max(4000).nullable().optional(),
+    note: taskNoteSchema.nullable().optional(),
+    dueDate: calendarDateSchema.nullable().optional(),
     assigneeId: idSchema.nullable().optional(),
     timeOfDay: timeOfDaySchema.nullable().optional(),
   })

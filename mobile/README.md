@@ -48,16 +48,12 @@ cd mobile && npx expo-doctor
 
 - `app/(auth)/sign-in.tsx` — email/username + password, Google SSO, official
   Apple button on iOS only.
-- `app/(app)/(tabs)/index.tsx` — Today (`GET /api/v1/sync`): pinned rule,
-  progress, routines, one-offs, inline add.
-- `app/(app)/(tabs)/shopping.tsx` — pending / bought-today, inline add,
-  optimistic check-off and count stepper.
-- `app/(app)/(tabs)/notes.tsx` — 2-column photo grid (3/4 columns on wider
-  screens); notes are pages with `type: item`.
-- `app/(app)/(tabs)/recipes.tsx` — read-only recipe list with source
-  provenance; detail adds ingredients to Shopping.
-- `app/(app)/(tabs)/more.tsx` — household, members, rules, routines, language,
-  privacy, account deletion entry, sign out.
+- `app/(app)/(tabs)/` — Today (one day, by person), Shopping, Recipes, Notes.
+- `app/(app)/tasks/` — add, edit, one task, and every task by person. One-off
+  tasks and repeating routines are one kind of work here (`WorkItem`).
+- `app/(app)/family.tsx` — members, all tasks, language, invite, account.
+- `src/dayView.tsx` — the day and person Today shows; saving a task moves it.
+- `src/day.ts`, `src/dates.ts` — grouping, ordering and calendar maths, tested.
 - `src/api.ts` — bearer API client, TanStack Query hooks, optimistic mutations.
 - `src/theme.ts` — DESIGN.md tokens adapted for native.
 
@@ -66,6 +62,6 @@ cd mobile && npx expo-doctor
 - Search is not wired to a screen yet (the API supports `/api/v1/search`).
 - Recipe import/review is out of MVP scope.
 - Account deletion is an explanatory entry; the server endpoint is not shipped.
-- Note detail renders plain text; wiki links and full markdown are not rendered.
+- Notes show headings and bullets; links in them are not tappable.
 - Locale switching updates i18n and PATCHes `/api/v1/profile`; `id`/`my`
   strings come from the shared locale JSON.

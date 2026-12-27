@@ -13,11 +13,12 @@ import {
   useResetPlan,
   useSync,
 } from '../../../src/api';
+import { WeekStrip } from '../../../src/components/Calendar';
 import { FormError, PillButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { DishPhoto, RecipeList } from '../../../src/components/RecipeList';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
-import { addDays, shortDate, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
+import { addDays, shortDate, shortWeekday, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
 import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
 import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
 
@@ -77,21 +78,17 @@ function WeekBar({ week, onMove }: { week: string[]; onMove: (days: number) => v
 }
 
 function DayView({
-  week,
   date,
   dishes,
   me,
   hasRecipes,
-  onPickDate,
 }: {
-  week: string[];
   date: string;
   dishes: PlannedDish[];
   me: Me;
   hasRecipes: boolean;
-  onPickDate: (date: string) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const router = useRouter();
   const remove = useRemoveDish();
   const add = (slot: Slot) => router.push({ pathname: '/meals/dish', params: { ...slot } });
@@ -142,27 +139,6 @@ function DayView({
 
   return (
     <>
-      <View style={styles.days}>
-        {week.map((day) => {
-          const selected = day === date;
-          const color = selected ? colors.ink : colors.textSecondary;
-          return (
-            <Pressable
-              key={day}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`${weekdayName(day, i18n.language)} ${shortDate(day, i18n.language)}`}
-              onPress={() => onPickDate(day)}
-              style={[styles.day, selected && { backgroundColor: colors.tapeYellow }]}
-            >
-              <Text numberOfLines={1} style={[styles.dayName, { color }]}>
-                {weekdayName(day, i18n.language, 'short')}
-              </Text>
-              <Text style={[styles.dayNumber, { color }]}>{Number(day.slice(8))}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
       <FormError message={remove.isError ? t('meals.removeFailed') : null} />
       {MEALS.map((meal) => (
         <View key={meal}>
@@ -245,7 +221,7 @@ function WeekView({
             adjustsFontSizeToFit
             style={[styles.gridDay, date === today && { color: colors.accent }]}
           >
-            {weekdayName(date, i18n.language, 'short')}
+            {shortWeekday(date, i18n.language)}
           </Text>
           {MEALS.map((meal) => {
             const planned = dishesAt(dishes, { date, meal });
@@ -329,12 +305,10 @@ export default function MealsScreen() {
     if (!dishes.data || !me) return null;
     return view === 'day' ? (
       <DayView
-        week={week}
         date={date}
         dishes={dishes.data}
         me={me}
         hasRecipes={Boolean(recipes.data?.length)}
-        onPickDate={setDate}
       />
     ) : (
       <WeekView
@@ -363,6 +337,7 @@ export default function MealsScreen() {
       {view === 'recipes' ? null : (
         <WeekBar week={week} onMove={(days) => setDate(addDays(date, days))} />
       )}
+      {view === 'day' ? <WeekStrip selected={date} today={today} onPick={setDate} /> : null}
       <ScrollView
         style={styles.fill}
         contentContainerStyle={[styles.content, view === 'recipes' && { paddingTop: spacing.sm }]}
@@ -423,10 +398,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.page, paddingBottom: spacing.lg },
   footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 
-  days: { flexDirection: 'row', gap: 4, marginBottom: spacing.sm },
-  day: { flex: 1, height: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  dayName: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 17 },
-  dayNumber: { fontFamily: fonts.display, fontSize: 20, lineHeight: 24 },
   meal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dish: { minHeight: 60, flexDirection: 'row', alignItems: 'center' },
   dishMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },

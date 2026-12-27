@@ -229,7 +229,9 @@ export const routines = pgTable(
     description: text('description'),
     descriptionLocale: text('description_locale'),
     frequency: text('frequency').notNull(),
+    /** First of `daysOfWeek`; the release before several days reads only this. */
     dayOfWeek: integer('day_of_week'),
+    daysOfWeek: integer('days_of_week').array(),
     dayOfMonth: integer('day_of_month'),
     pageId: text('page_id').references(() => pages.id, {
       onDelete: 'set null',

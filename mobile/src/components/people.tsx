@@ -7,18 +7,24 @@ export interface Tape {
   color: string;
   /** Text colour that stays readable on the tape. */
   on: string;
+  /** The tape thinned out, to light up a row. */
+  glow: string;
 }
 
 const TAPES: Tape[] = [
-  { color: colors.tapeBlue, on: colors.textOnAccent },
-  { color: colors.tapeYellow, on: colors.ink },
-  { color: colors.tapeCoral, on: colors.ink },
-  { color: colors.tapeTeal, on: colors.textOnAccent },
-  { color: colors.kraft, on: colors.ink },
+  { color: colors.tapeBlue, on: colors.textOnAccent, glow: '#1565E02E' },
+  { color: colors.tapeYellow, on: colors.ink, glow: '#FFC93359' },
+  { color: colors.tapeCoral, on: colors.ink, glow: '#FF846644' },
+  { color: colors.tapeTeal, on: colors.textOnAccent, glow: '#0B766C33' },
+  { color: colors.kraft, on: colors.ink, glow: '#D9B27C55' },
 ];
 
 /** Work that belongs to nobody in particular. */
-export const PLAIN_TAPE: Tape = { color: colors.ink, on: colors.textOnAccent };
+export const PLAIN_TAPE: Tape = {
+  color: colors.ink,
+  on: colors.textOnAccent,
+  glow: '#0C1A301F',
+};
 
 export interface Person {
   userId: string;
@@ -37,6 +43,12 @@ export function toPeople(members: FamilyMember[]): Person[] {
     tape: TAPES[index % TAPES.length] ?? PLAIN_TAPE,
   }));
 }
+
+/** You last: work is mostly set for the others. */
+export const othersFirst = (people: Person[]): Person[] => [
+  ...people.filter((person) => !person.you),
+  ...people.filter((person) => person.you),
+];
 
 /** A person drawn as a roll of their own tape. */
 export function RollAvatar({ label, tape, size }: { label: string; tape: Tape; size: number }) {

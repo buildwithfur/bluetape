@@ -191,80 +191,6 @@ export function Field({
   );
 }
 
-/** A named part of a form. */
-export function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={styles.group}>
-      <Text style={styles.groupLabel}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-/** Any number of options, wrapping onto new lines. */
-export function Chips<T extends string>({
-  options,
-  selected,
-  onToggle,
-}: {
-  options: Array<{ value: T; label: string }>;
-  selected: readonly T[];
-  onToggle: (value: T) => void;
-}) {
-  return (
-    <View style={styles.chips}>
-      {options.map(({ value, label }) => {
-        const checked = selected.includes(value);
-        return (
-          <Pressable
-            key={value}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked }}
-            onPress={() => onToggle(value)}
-            style={[styles.choice, styles.chip, checked && styles.choiceSelected]}
-          >
-            <Text style={[styles.choiceText, checked && { color: colors.textOnAccent }]}>
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-/** One of a few options, side by side. */
-export function Choices<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: Array<{ value: T; label: string }>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <View style={styles.choices}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(option.value)}
-            style={[styles.choice, selected && styles.choiceSelected]}
-          >
-            <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
@@ -332,29 +258,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   modalTitle: { ...type.largeTitle, flex: 1, fontSize: 30, lineHeight: 36 },
-  group: { gap: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 15 },
-  groupLabel: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
-  choices: { flexDirection: 'row', gap: spacing.sm },
-  choice: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  choiceSelected: { borderColor: colors.ink, backgroundColor: colors.ink },
-  choiceText: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.ink,
-    textAlign: 'center',
-  },
   error: { ...type.body, color: colors.errorText },
 });
 

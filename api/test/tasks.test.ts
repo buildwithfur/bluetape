@@ -69,6 +69,16 @@ describe('task creation and reading', () => {
     expect(badDate.status).toBe(400);
   });
 
+  it('keeps a note given when adding, and treats a blank one as none', async () => {
+    const noted = await addTask(seed.memberId, {
+      title: 'Change the bedsheets',
+      note: ' Kids’ room first\nWhite sheets alone ',
+    });
+    const blank = await addTask(seed.memberId, { title: 'Mop', note: '  ' });
+    expect(noted.note).toBe('Kids’ room first\nWhite sheets alone');
+    expect(blank.note).toBeNull();
+  });
+
   it('filters by status, and by due-date scope', async () => {
     const dueToday = await addTask(seed.memberId, {
       title: 'Due today',
@@ -136,7 +146,7 @@ describe('task completion', () => {
 });
 
 describe('task edit and delete permissions', () => {
-  it('limits title/note edits to admins/owners and keeps the due date fixed', async () => {
+  it('lets only admins and owners edit a task, its day included', async () => {
     const task = await addTask(seed.memberId, {
       title: 'Original',
       dueDate: '2026-11-08',
@@ -156,13 +166,13 @@ describe('task edit and delete permissions', () => {
       'PATCH',
       `/tasks/${task.id}`,
       seed.adminId,
-      { title: 'Refined', note: 'Use the blue cloth' },
+      { title: 'Refined', note: 'Use the blue cloth', dueDate: '2026-11-09' },
     );
     expect(adminEdit.status).toBe(200);
     const edited = await bodyOf<Task>(adminEdit);
     expect(edited.title).toBe('Refined');
     expect(edited.note).toBe('Use the blue cloth');
-    expect(edited.dueDate).toBe('2026-11-08');
+    expect(edited.dueDate).toBe('2026-11-09');
   });
 
   it('lets the creator delete, blocks non-creator members, and admits admins/owners', async () => {

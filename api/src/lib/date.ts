@@ -49,33 +49,6 @@ export function singaporeDayBounds(date: string): {
   return { start, end: start + DAY_MS };
 }
 
-export interface CalendarParts {
-  year: number;
-  month: number;
-  day: number;
-  /** 0 = Sunday, matching `Date.getUTCDay`. */
-  dayOfWeek: number;
-  dayOfMonth: number;
-}
-
-/**
- * Calendar fields for a `YYYY-MM-DD` date. Parsed as UTC so the calendar date
- * is not shifted by the server's local timezone.
- */
-export function calendarParts(date: string): CalendarParts {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  if (!Number.isFinite(parsed.getTime())) {
-    throw new Error(`Invalid calendar date: ${date}`);
-  }
-  return {
-    year: parsed.getUTCFullYear(),
-    month: parsed.getUTCMonth() + 1,
-    day: parsed.getUTCDate(),
-    dayOfWeek: parsed.getUTCDay(),
-    dayOfMonth: parsed.getUTCDate(),
-  };
-}
-
 /** Adds (or subtracts) whole calendar days to a `YYYY-MM-DD` date. */
 export function addCalendarDays(date: string, days: number): string {
   const parsed = new Date(`${date}T00:00:00Z`);

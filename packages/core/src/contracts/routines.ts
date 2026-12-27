@@ -31,11 +31,15 @@ export type RoutineListQuery = z.infer<typeof routineListQuerySchema>;
 const routineTitleSchema = z.string().trim().min(1).max(200);
 const routineDescriptionSchema = z.string().max(4000).nullable().optional();
 
+const dayOfWeekSchema = z.number().int().min(0).max(6);
+
 const routineCreateFields = {
   title: routineTitleSchema,
   description: routineDescriptionSchema,
   frequency: routineFrequencySchema,
-  dayOfWeek: z.number().int().min(0).max(6).nullable().optional(),
+  /** One day, from clients that know only one. `daysOfWeek` wins over it. */
+  dayOfWeek: dayOfWeekSchema.nullable().optional(),
+  daysOfWeek: z.array(dayOfWeekSchema).min(1).max(7).nullable().optional(),
   dayOfMonth: z.number().int().min(1).max(31).nullable().optional(),
   pageId: idSchema.nullable().optional(),
   sortOrder: z.number().int().optional(),
@@ -45,18 +49,18 @@ const routineCreateFields = {
 };
 
 /**
- * Body for `POST /routines`. Weekly routines require `dayOfWeek` (0 = Sunday)
+ * Body for `POST /routines`. Weekly routines require `daysOfWeek` (0 = Sunday)
  * and monthly routines require `dayOfMonth`; services re-check the merged
  * schedule so PATCH can change frequency without silently keeping a stale day.
  */
 export const createRoutineSchema = z
   .object(routineCreateFields)
   .superRefine((value, ctx) => {
-    if (value.frequency === 'weekly' && value.dayOfWeek == null) {
+    if (value.frequency === 'weekly' && value.daysOfWeek == null && value.dayOfWeek == null) {
       ctx.addIssue({
         code: 'custom',
-        path: ['dayOfWeek'],
-        message: 'dayOfWeek is required for weekly routines',
+        path: ['daysOfWeek'],
+        message: 'daysOfWeek is required for weekly routines',
       });
     }
     if (value.frequency === 'monthly' && value.dayOfMonth == null) {

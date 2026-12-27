@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { withTag } from '../meals';
 import { colors, fonts, spacing } from '../theme';
-import { Chips, Group } from './form';
+import { Chips, Group } from './Choices';
 import { LineIcon } from './LineIcon';
 
 export interface Tags {

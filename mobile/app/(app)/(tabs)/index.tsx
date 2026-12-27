@@ -1,216 +1,324 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
-import { useMembers, useSync, useToggleRoutine, useToggleTask } from '../../../src/api';
-import { DayRow, TapeStrip } from '../../../src/components/day';
-import { PLAIN_TAPE, RollAvatar, toPeople, type Person } from '../../../src/components/people';
+import { useMembers, useSync, useToggleWork } from '../../../src/api';
+import { MonthCalendar, WeekStrip } from '../../../src/components/Calendar';
+import { DayRow, PersonSection, TapeStrip, type Lit } from '../../../src/components/day';
+import {
+  othersFirst,
+  PLAIN_TAPE,
+  RollAvatar,
+  toPeople,
+  type Person,
+} from '../../../src/components/people';
+import { PeopleFilter } from '../../../src/components/PeopleFilter';
 import { RuleTape } from '../../../src/components/Tape';
-import { PageHeader, SectionLabel, StateView, ui } from '../../../src/components/ui';
-import { todayInSingapore, weekdayName } from '../../../src/dates';
-import { buildDay, type DayItem } from '../../../src/day';
+import { SectionLabel, StateView, ui } from '../../../src/components/ui';
+import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
+import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
+import { EVERYONE, useDayView } from '../../../src/dayView';
 import { plainText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
-const EVERYONE = 'everyone';
-
-function PeopleFilter({
-  people,
-  selected,
-  onSelect,
-}: {
+interface ListProps {
+  items: WorkItem[];
   people: Person[];
-  selected: string;
-  onSelect: (id: string) => void;
-}) {
-  const { t } = useTranslation();
-  const options = [
-    { id: EVERYONE, name: t('today.everyone'), label: String(people.length), tape: PLAIN_TAPE },
-    ...people.map((person) => ({
-      id: person.userId,
-      name: person.name,
-      label: person.name,
-      tape: person.tape,
-    })),
-  ];
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={styles.peopleRow}
-      contentContainerStyle={styles.people}
-    >
-      {options.map((option) => (
-        <Pressable
-          key={option.id}
-          accessibilityRole="button"
-          accessibilityLabel={option.name}
-          accessibilityState={{ selected: option.id === selected }}
-          onPress={() => onSelect(option.id)}
-          style={[styles.person, option.id === selected && styles.personSelected]}
-        >
-          <RollAvatar label={option.label} tape={option.tape} size={40} />
-          <Text numberOfLines={1} style={styles.personName}>
-            {option.name}
-          </Text>
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
+  day: string;
+  litFor: (item: WorkItem) => Lit | undefined;
+  onToggle: (item: WorkItem) => void;
+  onOpen: (item: WorkItem) => void;
 }
 
-function DayScreen({
-  data,
-  refreshing,
-  onRefresh,
-}: {
-  data: SyncResponse;
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  const { t, i18n } = useTranslation();
-  const router = useRouter();
-  const members = useMembers(data.family.id);
-  const toggleRoutine = useToggleRoutine(data.date);
-  const toggleTask = useToggleTask();
-  const [selected, setSelected] = useState(EVERYONE);
+/** The day under each person's tape. */
+function FamilyDay({ items, people, day, litFor, onToggle, onOpen }: ListProps) {
+  const { t } = useTranslation();
+  const { lit } = useDayView();
+  const [folded, setFolded] = useState<string[]>([]);
+  const today = day === todayInSingapore();
+  const groups = groupByPerson(items, people);
 
-  const people = useMemo(() => toPeople(members.data ?? []), [members.data]);
-  const personFor = (item: DayItem) => people.find((person) => person.userId === item.assigneeId);
-  const me = people.find((person) => person.you);
+  // A folded group opens for work that was just saved into it.
+  const litGroup = groups.find((group) => group.items.some((item) => item.key === lit));
+  const litId = litGroup ? (litGroup.person?.userId ?? '') : null;
+  useEffect(() => {
+    if (litId !== null) setFolded((ids) => ids.filter((id) => id !== litId));
+  }, [litId]);
 
-  // Owners and admins run the household; everyone else sees their own day.
-  const ownDay = data.role === 'user';
-  const day = buildDay(data, (item) => {
-    if (ownDay) return item.assigneeId === null || item.assigneeId === data.profile.userId;
-    return selected === EVERYONE || item.assigneeId === selected;
-  });
-  const left = day.anyTime.filter((item) => !item.done).length;
-  const nextUp = day.setTime.find((item) => !item.done);
-  const empty = day.anyTime.length === 0 && day.setTime.length === 0;
-
-  const toggle = (item: DayItem) => {
-    if (item.kind === 'routine') toggleRoutine.mutate(item.id);
-    else toggleTask.mutate(item.id);
+  const aside = (work: WorkItem[]) => {
+    const count = work.filter((item) => !item.done).length;
+    if (count === 0) return t('today.done');
+    return today ? t('today.left', { count }) : t('today.tasks', { count });
   };
-  const open = (item: DayItem) => router.push(`/tasks/${item.id}`);
 
   return (
-    <>
-      <PageHeader
-        title={
-          ownDay
-            ? t('today.greeting', { name: data.profile.displayName })
-            : weekdayName(data.date, i18n.language)
-        }
-        right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('family.title')}
-            onPress={() => router.push('/family')}
-            hitSlop={4}
-            style={ownDay ? undefined : styles.family}
+    <View style={styles.groups}>
+      {groups.map(({ person, items: work }) => {
+        const id = person?.userId ?? '';
+        const isFolded = folded.includes(id);
+        return (
+          <PersonSection
+            key={id}
+            person={person}
+            aside={aside(work)}
+            folded={isFolded}
+            onFold={() =>
+              setFolded(isFolded ? folded.filter((other) => other !== id) : [...folded, id])
+            }
           >
-            {ownDay ? (
-              <RollAvatar
-                label={data.profile.displayName}
-                tape={me?.tape ?? PLAIN_TAPE}
-                size={44}
-              />
-            ) : (
-              <Text style={styles.familyText}>{t('family.title')}</Text>
-            )}
-          </Pressable>
-        }
-      />
-
-      {!ownDay && people.length > 1 ? (
-        <PeopleFilter people={people} selected={selected} onSelect={setSelected} />
-      ) : null}
-
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textTertiary} />
-        }
-      >
-        {data.pinnedRules.map((rule) => (
-          <Pressable
-            key={rule.id}
-            accessibilityRole="button"
-            onPress={() => router.push(`/rules/${rule.id}`)}
-            style={styles.rule}
-          >
-            <RuleTape title={plainText(rule.title)} label={t('rule.house')} />
-          </Pressable>
-        ))}
-
-        {empty ? <Text style={styles.empty}>{t('today.nothingPlanned')}</Text> : null}
-
-        {day.anyTime.length > 0 ? (
-          <>
-            <SectionLabel
-              title={t('today.anyTime')}
-              aside={left > 0 ? t('today.left', { count: left }) : undefined}
-            />
-            {day.anyTime.map((item) => (
+            {work.map((item) => (
               <DayRow
                 key={item.key}
                 item={item}
-                person={ownDay ? undefined : personFor(item)}
-                onToggle={toggle}
-                onOpen={item.kind === 'task' ? open : undefined}
+                day={day}
+                lit={litFor(item)}
+                onToggle={onToggle}
+                onOpen={onOpen}
               />
             ))}
-          </>
-        ) : null}
+          </PersonSection>
+        );
+      })}
+    </View>
+  );
+}
 
-        {day.setTime.length > 0 ? (
-          <>
-            <SectionLabel title={t('today.setTime')} />
-            {day.setTime.map((item) =>
-              ownDay ? (
-                <TapeStrip
-                  key={item.key}
-                  item={item}
-                  person={personFor(item)}
-                  next={item === nextUp}
-                  onToggle={toggle}
-                />
+/** One member's own day: set times stand out as strips of their tape. */
+function OwnDay({ items, people, day, litFor, onToggle, onOpen }: ListProps) {
+  const { t } = useTranslation();
+  const anyTime = items.filter((item) => !item.time);
+  const setTime = items.filter((item) => item.time);
+  const left = anyTime.filter((item) => !item.done).length;
+  const nextUp = setTime.find((item) => !item.done);
+  const me = people.find((person) => person.you);
+
+  return (
+    <>
+      {anyTime.length > 0 ? (
+        <SectionLabel
+          title={t('today.anyTime')}
+          aside={left > 0 ? t('today.left', { count: left }) : undefined}
+        />
+      ) : null}
+      {anyTime.map((item) => (
+        <DayRow
+          key={item.key}
+          item={item}
+          day={day}
+          lit={litFor(item)}
+          onToggle={onToggle}
+          onOpen={onOpen}
+        />
+      ))}
+      {setTime.length > 0 ? <SectionLabel title={t('today.setTime')} /> : null}
+      {setTime.map((item) => (
+        <TapeStrip
+          key={item.key}
+          item={item}
+          day={day}
+          person={item.assigneeId ? me : undefined}
+          next={item === nextUp}
+          lit={litFor(item)}
+          onToggle={onToggle}
+          onOpen={onOpen}
+        />
+      ))}
+    </>
+  );
+}
+
+function DayScreen({ base }: { base: SyncResponse }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const view = useDayView();
+  const today = todayInSingapore();
+  const day = view.day ?? today;
+  const sync = useSync(day);
+  const members = useMembers(base.family.id);
+  const toggleWork = useToggleWork();
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const people = othersFirst(toPeople(members.data ?? []));
+  const me = people.find((person) => person.you);
+
+  // Owners and admins run the household; everyone else starts on their own day.
+  const own = base.role === 'user';
+  const who = view.who ?? (own ? base.profile.userId : EVERYONE);
+  const ownDay = own && who === base.profile.userId;
+  const shows = (item: WorkItem) =>
+    who === EVERYONE || item.assigneeId === who || (ownDay && item.assigneeId === null);
+
+  const all = sync.data ? dayItems(sync.data) : [];
+  const items = all.filter(shows);
+
+  // Saved work must be on show, so a filter that hides it gives way.
+  const litItem = all.find((item) => item.key === view.lit);
+  const litHidden = Boolean(litItem && !shows(litItem));
+  const { showWho } = view;
+  useEffect(() => {
+    if (litHidden) showWho(EVERYONE);
+  }, [litHidden, showWho]);
+
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
+  const seen = useRef({ top: 0, height: 0 });
+  const bringIntoView = (row: ComponentRef<typeof View>) => {
+    if (!content.current) return;
+    row.measureLayout(content.current, (_x, top, _width, height) => {
+      const { top: from, height: tall } = seen.current;
+      if (top >= from && top + height <= from + tall) return;
+      list.current?.scrollTo({ y: Math.max(0, top - tall / 3), animated: true });
+    });
+  };
+  const litFor = (item: WorkItem): Lit | undefined => {
+    if (item.key !== view.lit) return undefined;
+    const person = people.find((row) => row.userId === item.assigneeId);
+    return {
+      color: (person?.tape ?? PLAIN_TAPE).glow,
+      onShow: bringIntoView,
+      onEnd: view.dim,
+    };
+  };
+
+  const pick = (date: string) => {
+    setCalendarOpen(false);
+    view.showDay(date === today ? null : date);
+  };
+  const refresh = async () => {
+    setRefreshing(true);
+    await sync.refetch();
+    setRefreshing(false);
+  };
+
+  const Day = ownDay ? OwnDay : FamilyDay;
+  const dayName = weekdayName(day, i18n.language);
+  const date = longDate(day, i18n.language);
+  const greeting = ownDay && day === today;
+
+  return (
+    <>
+      <View style={styles.header}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${dayName}, ${date}`}
+          accessibilityState={{ expanded: calendarOpen }}
+          onPress={() => setCalendarOpen(!calendarOpen)}
+          style={styles.date}
+        >
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.dayName}>
+            {greeting ? t('today.greeting', { name: base.profile.displayName }) : dayName}
+          </Text>
+          <Text numberOfLines={1} style={styles.dateText}>
+            {greeting ? `${dayName}, ${date}` : date}
+          </Text>
+        </Pressable>
+        {day === today ? null : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => pick(today)}
+            style={[styles.pill, styles.todayPill]}
+          >
+            <Text style={[styles.pillText, { color: colors.accent }]}>{t('nav.today')}</Text>
+          </Pressable>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('family.title')}
+          onPress={() => router.push('/family')}
+          style={own ? undefined : styles.pill}
+        >
+          {own ? (
+            <RollAvatar
+              label={base.profile.displayName}
+              tape={me?.tape ?? PLAIN_TAPE}
+              size={44}
+            />
+          ) : (
+            <Text style={styles.pillText}>{t('family.title')}</Text>
+          )}
+        </Pressable>
+      </View>
+
+      {calendarOpen ? (
+        <View style={styles.calendar}>
+          <MonthCalendar selected={day} today={today} onPick={pick} />
+        </View>
+      ) : (
+        <WeekStrip selected={day} today={today} onPick={pick} />
+      )}
+
+      {people.length > 1 ? (
+        <PeopleFilter people={people} selected={who} onSelect={view.showWho} />
+      ) : null}
+
+      <ScrollView
+        ref={list}
+        style={styles.list}
+        scrollEventThrottle={32}
+        onScroll={(event) => {
+          seen.current.top = event.nativeEvent.contentOffset.y;
+        }}
+        onLayout={(event) => {
+          seen.current.height = event.nativeEvent.layout.height;
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
+            tintColor={colors.textTertiary}
+          />
+        }
+      >
+        <View ref={content} collapsable={false} style={styles.content}>
+          {!sync.data ? (
+            <StateView
+              kind={sync.isPending ? 'loading' : 'error'}
+              onRetry={() => void sync.refetch()}
+            />
+          ) : (
+            <>
+              {items.length === 0 ? (
+                <Text style={styles.empty}>{t('today.nothingPlanned')}</Text>
               ) : (
-                <DayRow
-                  key={item.key}
-                  item={item}
-                  person={personFor(item)}
-                  onToggle={toggle}
-                  onOpen={item.kind === 'task' ? open : undefined}
+                <Day
+                  items={items}
+                  people={people}
+                  day={day}
+                  litFor={litFor}
+                  onToggle={({ kind, id }) => toggleWork.mutate({ kind, id, day })}
+                  onOpen={({ kind, id }) =>
+                    router.push({ pathname: '/tasks/[id]', params: { id, kind, day } })
+                  }
                 />
-              ),
-            )}
-          </>
-        ) : null}
+              )}
+              {sync.data.pinnedRules.map((rule) => (
+                <Pressable
+                  key={rule.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/rules/${rule.id}`)}
+                  style={styles.rule}
+                >
+                  <RuleTape title={plainText(rule.title)} label={t('rule.house')} />
+                </Pressable>
+              ))}
+            </>
+          )}
+        </View>
       </ScrollView>
     </>
   );
 }
 
 export default function TodayScreen() {
-  const sync = useSync(todayInSingapore());
-  const [refreshing, setRefreshing] = useState(false);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    await sync.refetch();
-    setRefreshing(false);
-  };
+  const sync = useSync();
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
       {sync.data ? (
-        <DayScreen data={sync.data} refreshing={refreshing} onRefresh={() => void onRefresh()} />
+        <DayScreen base={sync.data} />
       ) : (
         <StateView
           kind={sync.isPending ? 'loading' : 'error'}
@@ -223,26 +331,41 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  family: {
+  header: {
+    minHeight: 80,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.page,
+    paddingTop: 14,
+    paddingBottom: spacing.sm,
+  },
+  date: { flex: 1, minWidth: 0 },
+  dayName: { ...type.largeTitle, fontSize: 32, lineHeight: 36, letterSpacing: -0.64 },
+  dateText: { ...type.meta, fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
+  pill: {
     height: 44,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 18,
     borderRadius: radius.full,
     backgroundColor: colors.backgroundAlt,
     justifyContent: 'center',
   },
-  familyText: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
-  peopleRow: { flexGrow: 0 },
-  people: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 16, gap: 4 },
-  person: { width: 64, paddingVertical: 6, borderRadius: 16, alignItems: 'center', gap: 4 },
-  personSelected: { backgroundColor: colors.surfaceActive },
-  personName: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  todayPill: {
+    paddingHorizontal: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.accent,
+    backgroundColor: colors.background,
+  },
+  pillText: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
+  calendar: { paddingHorizontal: spacing.page, paddingBottom: 14 },
   list: { flex: 1 },
-  listContent: { paddingBottom: spacing.xl },
-  rule: { marginTop: spacing.sm },
+  content: { paddingBottom: spacing.page },
+  groups: { gap: 12 },
+  rule: { marginTop: spacing.md },
   empty: {
     ...type.body,
     color: colors.textSecondary,
     textAlign: 'center',
-    marginTop: spacing.xxl,
+    marginVertical: spacing.xxl,
   },
 });

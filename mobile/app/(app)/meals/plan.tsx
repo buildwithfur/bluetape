@@ -30,11 +30,9 @@ import {
   useRecentlyBought,
   useSaveDishes,
 } from '../../../src/api';
+import { Chips, Choices, Group } from '../../../src/components/Choices';
 import {
-  Chips,
-  Choices,
   FormError,
-  Group,
   LinkButton,
   ModalHeader,
   PillButton,

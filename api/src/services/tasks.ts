@@ -16,25 +16,17 @@ import {
   requireMember,
   requireProfile,
 } from './permissions.js';
+import { toTaskDto } from './today.js';
 
 type TaskRow = typeof tasks.$inferSelect;
 
-function toTask(row: TaskRow): Task {
-  return {
-    id: row.id,
-    familyId: row.familyId,
-    title: row.title,
-    titleLocale: row.titleLocale,
-    note: row.note,
-    noteLocale: row.noteLocale,
-    status: row.status as Task['status'],
-    dueDate: row.dueDate,
-    assigneeId: row.assigneeId,
-    timeOfDay: row.timeOfDay,
-    createdBy: row.createdBy,
-    completedAt: row.completedAt,
-    createdAt: row.createdAt,
-  };
+/** A blank note is no note. */
+function noteColumns(
+  note: string | null | undefined,
+  locale: string,
+): Pick<TaskRow, 'note' | 'noteLocale'> {
+  const text = note?.trim();
+  return text ? { note: text, noteLocale: locale } : { note: null, noteLocale: null };
 }
 
 async function loadTask(
@@ -83,7 +75,7 @@ export async function listTasks(
     .where(and(...conditions))
     .orderBy(desc(tasks.createdAt));
 
-  return rows.map(toTask);
+  return rows.map(toTaskDto);
 }
 
 export async function getTask(
@@ -94,7 +86,7 @@ export async function getTask(
 ): Promise<Task> {
   const row = await loadTask(db, familyId, taskId);
   await requireMember(db, familyId, userId);
-  return toTask(row);
+  return toTaskDto(row);
 }
 
 export async function addTask(
@@ -119,6 +111,7 @@ export async function addTask(
       familyId,
       title,
       titleLocale: profile.locale,
+      ...noteColumns(input.note, profile.locale),
       status: 'pending',
       dueDate: input.dueDate ?? null,
       assigneeId: input.assigneeId ?? null,
@@ -129,7 +122,7 @@ export async function addTask(
     })
     .returning();
 
-  return toTask(created);
+  return toTaskDto(created);
 }
 
 /** Any member may toggle completion; toggling back clears `completedAt`. */
@@ -152,10 +145,10 @@ export async function toggleTaskDone(
     .where(eq(tasks.id, taskId))
     .returning();
 
-  return toTask(updated);
+  return toTaskDto(updated);
 }
 
-/** Title, note, person and time are admin-owner editable; due date stays fixed after creation. */
+/** Only admins and owners may edit a task. */
 export async function updateTaskDetails(
   db: Database,
   userId: string,
@@ -177,11 +170,11 @@ export async function updateTaskDetails(
     patch.titleLocale = profile.locale;
   }
   if (input.note !== undefined) {
-    const note = input.note?.trim() ?? '';
-    patch.note = note === '' ? null : note;
-    patch.noteLocale = note === '' ? null : profile.locale;
+    Object.assign(patch, noteColumns(input.note, profile.locale));
   }
-
+  if (input.dueDate !== undefined) {
+    patch.dueDate = input.dueDate;
+  }
   if (input.assigneeId !== undefined) {
     await requireAssignee(db, familyId, input.assigneeId);
     patch.assigneeId = input.assigneeId;
@@ -196,7 +189,7 @@ export async function updateTaskDetails(
     .where(eq(tasks.id, taskId))
     .returning();
 
-  return toTask(updated);
+  return toTaskDto(updated);
 }
 
 /** Hard delete: the creator or a family admin/owner. */
