@@ -6,6 +6,7 @@ import type {
 } from '@bluetape/core/contracts/meals';
 import type { GroceryItem } from '@bluetape/core/contracts/grocery';
 import { recipeIngredients, recipes } from '../src/db/schema.js';
+import { featuresFor } from '../src/lib/features.js';
 import { completeJson, ProviderError, type Complete } from '../src/lib/openrouter.js';
 import { createGroceryRoutes } from '../src/routes/grocery.js';
 import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
@@ -30,6 +31,7 @@ let seed: FamilySetup;
 let complete: Complete;
 
 beforeAll(async () => {
+  process.env.FEATURE_MEAL_PLANS = 'everyone';
   testDb = await createTestDatabase();
   app = createTestApp((routes) => {
     routes.route('/planned-dishes', createPlannedDishRoutes(testDb.db));
@@ -465,6 +467,27 @@ describe('meal suggestions', () => {
       throw new ProviderError('provider_not_configured');
     };
     expect((await suggest()).status).toBe(501);
+  });
+
+  it('is off unless switched on for the person, and then never reaches the provider', async () => {
+    let calls = 0;
+    complete = async () => {
+      calls += 1;
+      return JSON.stringify({ dishes: [{ slot: 1, name: 'Satay' }] });
+    };
+    try {
+      for (const people of ['', `someone,${seed.adminId}`]) {
+        process.env.FEATURE_MEAL_PLANS = people;
+        expect((await suggest()).status).toBe(403);
+        expect(featuresFor(seed.ownerId)).toEqual([]);
+      }
+      expect(calls).toBe(0);
+      process.env.FEATURE_MEAL_PLANS = `someone, ${seed.ownerId}`;
+      expect((await suggest()).status).toBe(200);
+      expect(featuresFor(seed.ownerId)).toEqual(['mealPlans']);
+    } finally {
+      process.env.FEATURE_MEAL_PLANS = 'everyone';
+    }
   });
 
   it('is for admins, and never reaches the provider for anyone else', async () => {

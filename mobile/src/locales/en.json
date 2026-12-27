@@ -119,6 +119,7 @@
   "settings.language": "Language",
   "settings.languageFailed": "Language not saved",
   "account.privacy": "Privacy",
+  "account.privacyPolicy": "Privacy policy",
   "account.delete": "Delete account",
   "account.signOutConfirm": "Sign out?",
   "action.cancel": "Cancel",

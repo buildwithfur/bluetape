@@ -17,7 +17,7 @@ For each dish:
 
 Rules
 - A dish breaks an entry even if the forbidden food is only a garnish, or could be left out or swapped.
-- "Nuts" includes peanuts and candlenuts (kemiri). Gado-gado, satay with peanut sauce, pecel, karedok and kung pao dishes contain peanuts. Soto ayam, bumbu kuning, rendang, opor and sayur lodeh are usually made with candlenuts.
+- "Nuts" includes peanuts and candlenuts (kemiri). Gado-gado, satay with peanut sauce, pecel, karedok and kung pao dishes contain peanuts. Soto ayam, bumbu kuning, rendang, semur, opor and sayur lodeh are usually made with candlenuts.
 - For a food that is forbidden, when you are not sure, the dish breaks the entry.
 - For halal, assume the meat and sauces bought are halal. Pork, lard, alcohol and blood break it.
 - For small children or "not spicy", a dish breaks it only when chilli is cooked into it as a rule. Chilli served on the side, or added only by some cooks, does not.

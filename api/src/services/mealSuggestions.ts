@@ -10,6 +10,7 @@ import type { Database } from '../db/client.js';
 import { plannedDishes, recipes } from '../db/schema.js';
 import { addCalendarDays } from '../lib/date.js';
 import { AppError } from '../lib/errors.js';
+import { requireFeature } from '../lib/features.js';
 import {
   completeJson,
   envValue,
@@ -22,7 +23,7 @@ import { brokenDietEntries } from './dietCheck.js';
 import { requireAdmin, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
-export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
+export const DEFAULT_MEALS_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 const TIMEOUT_MS = 40_000;
 /** Below the 60 seconds after which iOS drops a request with no reply. */
 const DEADLINE_MS = 55_000;
@@ -43,7 +44,7 @@ Dishes
 - Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
 - Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. Never offer an adapted version either, such as "kung pao without nuts".
-- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, opor or sayur lodeh.
+- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, semur, opor or sayur lodeh.
 - When "diet" names small children or "not spicy", suggest only dishes that are mild as traditionally cooked: no rica-rica, balado, sambal goreng, dabu-dabu, rendang, mapo tofu or kung pao.
 - Prefer "cuisines" when any are given.
 - A slot's "useUp" lists food to use in that slot, unless "diet" rules it out. Do not use that food in any other slot.
@@ -165,6 +166,7 @@ async function planMeals(
   { complete = completeJson, signal }: { complete?: Complete; signal?: AbortSignal } = {},
 ): Promise<SuggestedDish[]> {
   await requireAdmin(db, familyId, userId);
+  requireFeature('mealPlans', userId);
   const { locale } = await requireProfile(db, userId);
 
   const dates = request.meals.map((slot) => slot.date).sort();

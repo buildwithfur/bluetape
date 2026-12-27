@@ -366,7 +366,7 @@ export default function MealsScreen() {
           />
         )}
       </ScrollView>
-      {canPlan && view !== 'recipes' && range.to >= today ? (
+      {canPlan && sync.data?.features?.includes('mealPlans') && view !== 'recipes' && range.to >= today ? (
         <View style={styles.footer}>
           <PillButton
             tone="accent"

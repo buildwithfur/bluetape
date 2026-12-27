@@ -119,6 +119,7 @@
   "settings.language": "ဘာသာစကား",
   "settings.languageFailed": "ဘာသာစကားကို မသိမ်းနိုင်ပါ",
   "account.privacy": "ကိုယ်ရေးအချက်အလက်",
+  "account.privacyPolicy": "ကိုယ်ရေးအချက်အလက် မူဝါဒ",
   "account.delete": "အကောင့် ဖျက်ရန်",
   "account.signOutConfirm": "ထွက်မလား။",
   "action.cancel": "ပယ်ဖျက်ရန်",

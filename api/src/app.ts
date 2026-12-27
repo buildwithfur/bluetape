@@ -7,6 +7,7 @@ import type { DeleteClerkUser } from './auth/clerkAdmin.js';
 import { authMiddleware, type AppEnv } from './auth/middleware.js';
 import type { Database } from './db/client.js';
 import { AppError } from './lib/errors.js';
+import { limitPerUser } from './lib/rateLimit.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createApiKeyRoutes } from './routes/apiKeys.js';
 import { createClerkWebhookRoutes } from './routes/clerkWebhook.js';
@@ -40,6 +41,9 @@ import { APP_VERSION } from './version.js';
 
 /** Resolves when the database answers; rejects when it does not. */
 export type CheckDb = () => Promise<void>;
+
+/** Each plan is two to four paid AI calls. */
+const MEAL_PLAN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
 
 export interface AppOptions {
   checkDb: CheckDb;
@@ -212,6 +216,7 @@ export function createApp({
   app.route('/api/v1/tasks', createTaskRoutes(db));
   app.route('/api/v1/grocery-items', createGroceryRoutes(db));
   app.route('/api/v1/planned-dishes', createPlannedDishRoutes(db));
+  app.use('/api/v1/meal-suggestions', limitPerUser(MEAL_PLAN_LIMIT));
   app.route('/api/v1/meal-suggestions', createMealSuggestionRoutes(db));
   app.route('/api/v1/wiki', createWikiRoutes(db));
   app.route('/api/v1/search', createSearchRoutes(db));

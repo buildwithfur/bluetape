@@ -9,6 +9,7 @@ export * from './common.js';
 export * from './families.js';
 export * from './profile.js';
 export * from './apiKeys.js';
+export * from './features.js';
 
 export * from './today.js';
 

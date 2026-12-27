@@ -1,6 +1,9 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { apiBaseUrl } from '../../src/api';
 import { DetailBar } from '../../src/components/DetailBar';
+import { LinkRow } from '../../src/components/ui';
 import { colors, spacing, type } from '../../src/theme';
 
 // copy-ok-file: the privacy statement has to spell these out.
@@ -15,7 +18,11 @@ const SECTIONS = [
   },
   {
     title: 'Where it lives',
-    body: 'Application data lives in the Bluetape API database. Photos live in private object storage and are read through the API after a family-membership check. Sessions are stored in the device keychain / Keystore and cleared on sign out.',
+    body: 'Household data is kept in a database hosted by Railway, and photos in private storage at Cloudflare. Your session is stored in the phone’s keychain or Keystore and cleared on sign out.',
+  },
+  {
+    title: 'AI',
+    body: 'When you ask for a meal plan, the diet, cuisines, ingredients and dish names you enter are sent through OpenRouter to an AI model. Translating household content sends that text the same way.',
   },
   {
     title: 'Retention',
@@ -24,6 +31,7 @@ const SECTIONS = [
 ];
 
 export default function PrivacyScreen() {
+  const { t } = useTranslation();
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
       <DetailBar title="Privacy" />
@@ -37,6 +45,12 @@ export default function PrivacyScreen() {
             <Text style={styles.body}>{section.body}</Text>
           </View>
         ))}
+        <View style={styles.section}>
+          <LinkRow
+            label={t('account.privacyPolicy')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+          />
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

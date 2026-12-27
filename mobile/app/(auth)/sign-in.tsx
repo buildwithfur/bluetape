@@ -8,6 +8,7 @@ import { Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authErrorMessage } from '../../src/authErrors';
 import { FormError, LinkButton, PillButton, TapeRoll } from '../../src/components/form';
+import { finishSocialSignUp } from '../../src/socialSignUp';
 import { colors, radius, spacing, type } from '../../src/theme';
 
 const ROLL_MAX_HEIGHT = 430;
@@ -40,9 +41,13 @@ export default function WelcomeScreen() {
         provider === 'google'
           ? await startSSOFlow({ strategy: 'oauth_google' })
           : await startAppleAuthenticationFlow();
-      if (result.createdSessionId && result.setActive) {
-        await result.setActive({ session: result.createdSessionId });
-      } else if (result.signUp?.status === 'missing_requirements') {
+      const { signUp, setActive } = result;
+      const unfinished = signUp?.status === 'missing_requirements' ? signUp : null;
+      const session =
+        result.createdSessionId || (unfinished && (await finishSocialSignUp(unfinished)));
+      if (session && setActive) {
+        await setActive({ session });
+      } else if (unfinished) {
         setError(t('auth.socialNeedsAccount'));
       }
       // Otherwise the person closed the sign-in window, which needs no message.
