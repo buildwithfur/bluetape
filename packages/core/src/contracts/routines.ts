@@ -3,6 +3,7 @@ import { idSchema } from './common.js';
 import {
   calendarDateSchema,
   routineFrequencySchema,
+  timeOfDaySchema,
 } from './today.js';
 
 /**
@@ -39,6 +40,8 @@ const routineCreateFields = {
   pageId: idSchema.nullable().optional(),
   sortOrder: z.number().int().optional(),
   isActive: z.boolean().optional(),
+  assigneeId: idSchema.nullable().optional(),
+  timeOfDay: timeOfDaySchema.nullable().optional(),
 };
 
 /**

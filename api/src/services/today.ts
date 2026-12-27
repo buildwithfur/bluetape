@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, lt, lte } from 'drizzle-orm';
 import type {
   GroceryItem,
   Page,
@@ -75,6 +75,8 @@ export function toRoutineDto(row: typeof routines.$inferSelect): Routine {
     sortOrder: row.sortOrder,
     isActive: row.isActive,
     createdBy: row.createdBy,
+    assigneeId: row.assigneeId,
+    timeOfDay: row.timeOfDay,
   };
 }
 
@@ -88,6 +90,8 @@ export function toTaskDto(row: typeof tasks.$inferSelect): Task {
     noteLocale: row.noteLocale,
     status: row.status as Task['status'],
     dueDate: row.dueDate,
+    assigneeId: row.assigneeId,
+    timeOfDay: row.timeOfDay,
     createdBy: row.createdBy,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
@@ -144,6 +148,8 @@ function isDueOn(
   switch (frequency) {
     case 'daily':
       return true;
+    case 'weekdays':
+      return target.dayOfWeek >= 1 && target.dayOfWeek <= 5;
     case 'weekly':
       return dayOfWeek === target.dayOfWeek;
     case 'monthly':
@@ -218,7 +224,8 @@ export async function getSync(
           and(
             eq(tasks.familyId, familyId),
             eq(tasks.status, 'pending'),
-            eq(tasks.dueDate, date),
+            // Unfinished work stays on Today until it is done.
+            includeUndated ? lte(tasks.dueDate, date) : eq(tasks.dueDate, date),
           ),
         ),
       includeUndated
@@ -298,7 +305,8 @@ export async function getSync(
     });
 
   const belongsOnDate = (task: typeof tasks.$inferSelect): boolean =>
-    task.dueDate === date || (includeUndated && !task.dueDate);
+    task.dueDate === date ||
+    (includeUndated && (task.dueDate === null || task.dueDate < date));
 
   const todayTasks = [
     ...dueTasks,

@@ -12,6 +12,7 @@ import { AppError } from '../lib/errors.js';
 import {
   assertFamily,
   requireAdmin,
+  requireAssignee,
   requireMember,
   requireProfile,
 } from './permissions.js';
@@ -28,6 +29,8 @@ function toTask(row: TaskRow): Task {
     noteLocale: row.noteLocale,
     status: row.status as Task['status'],
     dueDate: row.dueDate,
+    assigneeId: row.assigneeId,
+    timeOfDay: row.timeOfDay,
     createdBy: row.createdBy,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
@@ -107,6 +110,7 @@ export async function addTask(
   if (!title) {
     throw new AppError(400, 'bad_request', 'Task title cannot be empty');
   }
+  await requireAssignee(db, familyId, input.assigneeId);
 
   const [created] = await db
     .insert(tasks)
@@ -117,6 +121,8 @@ export async function addTask(
       titleLocale: profile.locale,
       status: 'pending',
       dueDate: input.dueDate ?? null,
+      assigneeId: input.assigneeId ?? null,
+      timeOfDay: input.timeOfDay ?? null,
       createdBy: userId,
       completedAt: null,
       createdAt: Date.now(),
@@ -149,7 +155,7 @@ export async function toggleTaskDone(
   return toTask(updated);
 }
 
-/** Title/note are admin-owner editable; due date stays fixed after creation. */
+/** Title, note, person and time are admin-owner editable; due date stays fixed after creation. */
 export async function updateTaskDetails(
   db: Database,
   userId: string,
@@ -174,6 +180,14 @@ export async function updateTaskDetails(
     const note = input.note?.trim() ?? '';
     patch.note = note === '' ? null : note;
     patch.noteLocale = note === '' ? null : profile.locale;
+  }
+
+  if (input.assigneeId !== undefined) {
+    await requireAssignee(db, familyId, input.assigneeId);
+    patch.assigneeId = input.assigneeId;
+  }
+  if (input.timeOfDay !== undefined) {
+    patch.timeOfDay = input.timeOfDay;
   }
 
   const [updated] = await db

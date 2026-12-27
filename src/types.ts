@@ -20,7 +20,7 @@ export type {
 
 export type Role = 'admin' | 'user'
 export type PageType = 'item' | 'rule'
-export type Frequency = 'daily' | 'weekly' | 'monthly'
+export type Frequency = 'daily' | 'weekdays' | 'weekly' | 'monthly'
 export type WikiTargetType = PageType | 'recipe'
 
 /** Render env passed to markdown-it for wiki-link resolution. */

@@ -12,6 +12,7 @@ import { AppError } from '../lib/errors.js';
 import {
   assertFamily,
   requireAdmin,
+  requireAssignee,
   requireMember,
   requireProfile,
 } from './permissions.js';
@@ -20,8 +21,9 @@ type RoutineRow = typeof routines.$inferSelect;
 
 const FREQUENCY_ORDER: Record<RoutineFrequency, number> = {
   daily: 0,
-  weekly: 1,
-  monthly: 2,
+  weekdays: 1,
+  weekly: 2,
+  monthly: 3,
 };
 
 function toRoutine(row: RoutineRow): Routine {
@@ -39,6 +41,8 @@ function toRoutine(row: RoutineRow): Routine {
     sortOrder: row.sortOrder,
     isActive: row.isActive,
     createdBy: row.createdBy,
+    assigneeId: row.assigneeId,
+    timeOfDay: row.timeOfDay,
   };
 }
 
@@ -156,6 +160,7 @@ export async function createRoutine(
   const dayOfMonth =
     input.frequency === 'monthly' ? (input.dayOfMonth ?? null) : null;
   validateSchedule(input.frequency, dayOfWeek, dayOfMonth);
+  await requireAssignee(db, familyId, input.assigneeId);
 
   let sortOrder = input.sortOrder;
   if (sortOrder === undefined) {
@@ -188,6 +193,8 @@ export async function createRoutine(
       sortOrder,
       isActive: input.isActive ?? true,
       createdBy: userId,
+      assigneeId: input.assigneeId ?? null,
+      timeOfDay: input.timeOfDay ?? null,
     })
     .returning();
 
@@ -212,7 +219,7 @@ export async function updateRoutine(
   let dayOfMonth =
     input.dayOfMonth !== undefined ? input.dayOfMonth : existing.dayOfMonth;
 
-  if (frequency === 'daily') {
+  if (frequency === 'daily' || frequency === 'weekdays') {
     dayOfWeek = null;
     dayOfMonth = null;
   } else if (frequency === 'weekly') {
@@ -244,6 +251,13 @@ export async function updateRoutine(
   }
   if (input.isActive !== undefined) {
     patch.isActive = input.isActive;
+  }
+  if (input.assigneeId !== undefined) {
+    await requireAssignee(db, familyId, input.assigneeId);
+    patch.assigneeId = input.assigneeId;
+  }
+  if (input.timeOfDay !== undefined) {
+    patch.timeOfDay = input.timeOfDay;
   }
 
   const [updated] = await db

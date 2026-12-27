@@ -15,8 +15,14 @@ import { profileSchema } from './profile.js';
 
 // ─── Enums ──────────────────────────────────────────────────────────
 
-export const routineFrequencySchema = z.enum(['daily', 'weekly', 'monthly']);
+export const routineFrequencySchema = z.enum(['daily', 'weekdays', 'weekly', 'monthly']);
 export type RoutineFrequency = z.infer<typeof routineFrequencySchema>;
+
+/** A 24-hour `HH:MM` wall-clock time in the family's time zone. */
+export const timeOfDaySchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected a 24-hour HH:MM time');
+export type TimeOfDay = z.infer<typeof timeOfDaySchema>;
 
 export const taskStatusSchema = z.enum(['pending', 'done']);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
@@ -43,6 +49,10 @@ export const routineSchema = z.object({
   sortOrder: z.number().int(),
   isActive: z.boolean(),
   createdBy: idSchema.nullable(),
+  /** The family member who does it; null when it is anyone's. */
+  assigneeId: idSchema.nullable(),
+  /** Null means any time that day. */
+  timeOfDay: timeOfDaySchema.nullable(),
 });
 
 export type Routine = z.infer<typeof routineSchema>;
@@ -64,6 +74,10 @@ export const taskSchema = z.object({
   noteLocale: z.string().nullable(),
   status: taskStatusSchema,
   dueDate: sgDateSchema.nullable(),
+  /** The family member who does it; null when it is anyone's. */
+  assigneeId: idSchema.nullable(),
+  /** Null means any time that day. */
+  timeOfDay: timeOfDaySchema.nullable(),
   createdBy: idSchema.nullable(),
   completedAt: unixMsSchema.nullable(),
   createdAt: unixMsSchema,
@@ -173,8 +187,8 @@ export const syncQuerySchema = z.object({
    */
   currentDate: calendarDateSchema.optional(),
   /**
-   * Whether undated pending tasks belong on this day. Clients set this only
-   * for the actual Today view; the default keeps them off.
+   * Whether undated and overdue pending tasks belong on this day. Clients set
+   * this only for the actual Today view; the default keeps them off.
    */
   includeUndated: booleanQuerySchema.optional(),
 });

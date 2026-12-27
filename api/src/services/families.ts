@@ -9,7 +9,13 @@ import type {
   InviteLookup,
 } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
-import { families, familyMembers, userProfiles } from '../db/schema.js';
+import {
+  families,
+  familyMembers,
+  routines,
+  tasks,
+  userProfiles,
+} from '../db/schema.js';
 import type { FamilyRole } from '../auth/context.js';
 import { AppError } from '../lib/errors.js';
 import {
@@ -325,6 +331,20 @@ export async function acceptInvite(
   };
 }
 
+/** Hands a departing member's tasks and routines back to anyone. */
+async function releaseWork(
+  tx: Pick<Database, 'update'>,
+  familyId: string,
+  userId: string,
+): Promise<void> {
+  for (const table of [tasks, routines]) {
+    await tx
+      .update(table)
+      .set({ assigneeId: null })
+      .where(and(eq(table.familyId, familyId), eq(table.assigneeId, userId)));
+  }
+}
+
 /** A non-owner member leaves, and their active family is cleared if needed. */
 export async function leaveFamily(
   db: Database,
@@ -349,6 +369,7 @@ export async function leaveFamily(
           eq(familyMembers.userId, userId),
         ),
       );
+    await releaseWork(tx, familyId, userId);
     await tx
       .update(userProfiles)
       .set({ currentFamilyId: null })
@@ -440,6 +461,7 @@ export async function removeMember(
 
   await db.transaction(async (tx) => {
     await tx.delete(familyMembers).where(eq(familyMembers.id, membership.id));
+    await releaseWork(tx, familyId, targetUserId);
     await tx
       .update(userProfiles)
       .set({ currentFamilyId: null })

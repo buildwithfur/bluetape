@@ -123,6 +123,18 @@ export async function requireMember(
   };
 }
 
+/** Work can only be given to someone in the family it belongs to. */
+export async function requireAssignee(
+  db: Database,
+  familyId: string,
+  assigneeId: string | null | undefined,
+): Promise<void> {
+  if (!assigneeId) return;
+  if (!(await getMembership(db, familyId, assigneeId))) {
+    throw new AppError(400, 'bad_request', 'That person is not in this family');
+  }
+}
+
 /**
  * Admin-level member: the owner or a member whose stored role is `admin`.
  * Non-members already fail with 404 inside `requireMember`.

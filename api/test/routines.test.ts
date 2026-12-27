@@ -340,3 +340,25 @@ describe('routine family scoping', () => {
     expect(toggle.status).toBe(404);
   });
 });
+
+describe('who does a routine and when', () => {
+  it('stores weekdays, a person and a time, and rejects outsiders', async () => {
+    const routine = await createRoutine(seed.ownerId, {
+      title: 'Fetch the kids',
+      frequency: 'weekdays',
+      assigneeId: seed.memberId,
+      timeOfDay: '15:00',
+    });
+    expect(routine).toMatchObject({
+      frequency: 'weekdays',
+      dayOfWeek: null,
+      assigneeId: seed.memberId,
+      timeOfDay: '15:00',
+    });
+
+    const outsider = await request(app, 'PATCH', `/routines/${routine.id}`, seed.ownerId, {
+      assigneeId: seed.outsiderId,
+    });
+    expect(outsider.status).toBe(400);
+  });
+});

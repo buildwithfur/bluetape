@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '@bluetape/core/contracts/tasks';
 import { createTaskRoutes } from '../src/routes/tasks.js';
+import { removeMember } from '../src/services/families.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
   addPlainMember,
@@ -231,5 +232,62 @@ describe('task family scoping', () => {
       seed.outsiderId,
     );
     expect(remove.status).toBe(404);
+  });
+});
+
+describe('who does a task and when', () => {
+  it('stores a person and a time, and lets an admin change them', async () => {
+    const task = await addTask(seed.memberId, {
+      title: 'Fetch the kids',
+      assigneeId: otherMemberId,
+      timeOfDay: '15:00',
+    });
+    expect(task).toMatchObject({ assigneeId: otherMemberId, timeOfDay: '15:00' });
+
+    const edit = await request(app, 'PATCH', `/tasks/${task.id}`, seed.adminId, {
+      assigneeId: null,
+      timeOfDay: null,
+    });
+    expect(await bodyOf<Task>(edit)).toMatchObject({
+      title: 'Fetch the kids',
+      assigneeId: null,
+      timeOfDay: null,
+    });
+  });
+
+  it('defaults to anyone, at any time', async () => {
+    const task = await addTask(seed.memberId, { title: 'Clean the blinds' });
+    expect(task).toMatchObject({ assigneeId: null, timeOfDay: null });
+  });
+
+  it('rejects people outside the family and impossible times', async () => {
+    const outsider = await request(app, 'POST', '/tasks', seed.memberId, {
+      title: 'Not theirs',
+      assigneeId: seed.outsiderId,
+    });
+    expect(outsider.status).toBe(400);
+
+    const task = await addTask(seed.memberId, { title: 'Ours' });
+    const reassign = await request(app, 'PATCH', `/tasks/${task.id}`, seed.adminId, {
+      assigneeId: seed.outsiderId,
+    });
+    expect(reassign.status).toBe(400);
+
+    const badTime = await request(app, 'POST', '/tasks', seed.memberId, {
+      title: 'Bad time',
+      timeOfDay: '24:00',
+    });
+    expect(badTime.status).toBe(400);
+  });
+
+  it('hands tasks back to anyone when the person is removed', async () => {
+    const task = await addTask(seed.memberId, {
+      title: 'Water the plants',
+      assigneeId: otherMemberId,
+    });
+    await removeMember(testDb.db, seed.familyId, seed.ownerId, otherMemberId);
+
+    const after = await request(app, 'GET', `/tasks/${task.id}`, seed.memberId);
+    expect((await bodyOf<Task>(after)).assigneeId).toBeNull();
   });
 });

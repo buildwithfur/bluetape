@@ -239,6 +239,10 @@ export const routines = pgTable(
     createdBy: text('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),
+    assigneeId: text('assignee_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    timeOfDay: text('time_of_day'),
   },
   (table) => [
     index('routines_family_active_frequency_idx').on(
@@ -248,7 +252,7 @@ export const routines = pgTable(
     ),
     check(
       'routines_frequency_check',
-      sql`${table.frequency} in ('daily', 'weekly', 'monthly')`,
+      sql`${table.frequency} in ('daily', 'weekdays', 'weekly', 'monthly')`,
     ),
   ],
 );
@@ -295,6 +299,10 @@ export const tasks = pgTable(
     noteLocale: text('note_locale'),
     status: text('status').notNull(),
     dueDate: text('due_date'),
+    assigneeId: text('assignee_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    timeOfDay: text('time_of_day'),
     createdBy: text('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),

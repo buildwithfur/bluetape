@@ -15,6 +15,13 @@
       "when": 1793945370831,
       "tag": "0002_pending_files",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798339649385,
+      "tag": "0003_task_person_and_time",
+      "breakpoints": true
     }
   ]
 }

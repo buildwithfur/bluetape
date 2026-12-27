@@ -156,7 +156,7 @@ interface RoutineSeed {
   id: string;
   familyId: string;
   title: string;
-  frequency: 'daily' | 'weekly' | 'monthly';
+  frequency: 'daily' | 'weekdays' | 'weekly' | 'monthly';
   dayOfWeek?: number | null;
   dayOfMonth?: number | null;
   sortOrder?: number;
@@ -442,6 +442,49 @@ describe('sync', () => {
     );
     expect(weekly).toMatchObject({ isDone: false, completedBy: null });
     expect(result.completions).toHaveLength(1);
+  });
+
+  it('keeps unfinished work on Today until it is done, but not on other days', async () => {
+    const db = testDb.db;
+    const { familyId, ownerId } = await seedFamily(db, 'od');
+    const base = { familyId, note: null, createdBy: ownerId, createdAt: 1 };
+    await db.insert(tasks).values([
+      { ...base, id: 't_late', title: 'Late', status: 'pending', dueDate: '2026-11-04' },
+      {
+        ...base,
+        id: 't_late_done',
+        title: 'Late, done today',
+        status: 'done',
+        dueDate: '2026-11-04',
+        completedAt: Date.parse('2026-11-06T10:00:00+08:00'),
+      },
+      { ...base, id: 't_next', title: 'Next week', status: 'pending', dueDate: '2026-11-12' },
+    ]);
+
+    const ids = async (query: string) =>
+      (await sync(`/api/v1/sync?${query}`, ownerId)).tasks.map((task) => task.id).sort();
+    expect(await ids(`date=${DATE}&includeUndated=true`)).toEqual(['t_late', 't_late_done']);
+    expect(await ids(`date=2026-11-07&currentDate=${DATE}`)).toEqual([]);
+  });
+
+  it('shows weekday routines from Monday to Friday only', async () => {
+    const db = testDb.db;
+    const { familyId, ownerId } = await seedFamily(db, 'wd');
+    await insertRoutine(db, {
+      id: 'r_weekdays',
+      familyId,
+      title: 'Fetch the kids',
+      frequency: 'weekdays',
+    });
+
+    const titles = async (date: string) =>
+      (await sync(`/api/v1/sync?date=${date}`, ownerId)).routines.map(
+        (routine) => routine.title,
+      );
+    expect(await titles('2026-11-06')).toEqual(['Fetch the kids']); // Friday
+    expect(await titles('2026-11-07')).toEqual([]); // Saturday
+    expect(await titles('2026-11-08')).toEqual([]); // Sunday
+    expect(await titles('2026-11-09')).toEqual(['Fetch the kids']); // Monday
   });
 
   it('includes due, undated (when asked), and completed-today tasks with SG day bounds', async () => {

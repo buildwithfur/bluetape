@@ -24,6 +24,7 @@ import type { TFunction } from 'i18next'
 
 function frequencyLabel(t: TFunction, freq: Frequency, dayOfWeek?: number, dayOfMonth?: number) {
   if (freq === 'daily') return t('routine.daily')
+  if (freq === 'weekdays') return t('routine.weekdays')
   if (freq === 'weekly') return t('routine.everyWeekday', { day: weekdayName(dayOfWeek ?? 1) })
   return t('routine.nthMonthly', { n: dayOfMonth ?? 1 })
 }
