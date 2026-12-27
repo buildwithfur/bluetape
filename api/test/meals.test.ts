@@ -12,6 +12,7 @@ import { completeJson, ProviderError, type Complete } from '../src/lib/openroute
 import { createGroceryRoutes } from '../src/routes/grocery.js';
 import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
 import { createPlannedDishRoutes } from '../src/routes/plannedDishes.js';
+import { knownBreak } from '../src/services/dietRules.js';
 import { withCuisine, withUseUp } from '../src/services/mealSuggestions.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
@@ -293,8 +294,8 @@ describe('meal suggestions', () => {
     const response = await suggest();
     expect(response.status).toBe(200);
     expect(await bodyOf<SuggestedDish[]>(response)).toEqual([
-      { ...slots[1], name: 'Satay', recipe: null, ingredients: ['Chicken'] },
       { ...slots[0], name: 'Kailan', recipe: null, ingredients: ['Kailan', 'Garlic'] },
+      { ...slots[1], name: 'Satay', recipe: null, ingredients: ['Chicken'] },
     ]);
     expect(await week()).toEqual([]);
   });
@@ -485,6 +486,8 @@ describe('meal suggestions', () => {
       const verdicts = [
         [null, null, null],
         ['No nuts'],
+        // The third check changes its mind, which doesn't clear the dish.
+        [null],
       ];
       let checks = 0;
       complete = async ({ input }) =>
@@ -496,6 +499,21 @@ describe('meal suggestions', () => {
       const dishes = await bodyOf<SuggestedDish[]>(await suggest({ diet: ['No nuts'] }));
       expect(names(dishes)).toEqual(['Chicken and potato stew']);
     });
+  });
+
+  it('knows the plainest diet mistakes without asking a model', () => {
+    const breaks = (name: string, diet: string, ingredients: string[] = []) =>
+      knownBreak({ name, ingredients }, [diet])?.because ?? null;
+    expect(breaks('Gado-Gado Jakarta', 'No nuts')).toBe('gado gado');
+    expect(breaks('Kung Pao Chicken', 'Tanpa kacang')).toBe('kung pao');
+    expect(breaks('Noodles', 'No nuts', ['Peanut butter'])).toBe('peanut');
+    expect(breaks('Coconut soup with nutmeg', 'No nuts', ['Kacang panjang'])).toBeNull();
+    expect(breaks('Sambal goreng kentang', '1–3 years old')).toBe('sambal');
+    expect(breaks('Sambal goreng kentang', 'Usia 1–3 tahun')).toBe('sambal');
+    expect(breaks('Sambal goreng kentang', 'အသက် ၁–၃ နှစ်')).toBe('sambal');
+    expect(breaks('Twice-cooked pork', 'Not spicy')).toBe('twice cooked pork');
+    expect(breaks('Sambal goreng kentang', '12 years old')).toBeNull();
+    expect(breaks('Gado-gado', 'Halal')).toBeNull();
   });
 
   it('shares the cuisines out, so none gets every lunch', () => {

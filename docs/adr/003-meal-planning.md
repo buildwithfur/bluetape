@@ -28,8 +28,8 @@ A plan is dishes on dates, in one table: `planned_dishes`. Adding a dish by hand
 ## Consequences
 
 - An unconfirmed plan is lost when the app closes. Store drafts on the server if two people need to review one, or if planning proves too slow to wait for.
-- Every suggested dish gets a second check against the diet, in a separate call that sees only the dishes. A meal with a dish that breaks the diet, or that got no verdict, is planned and checked once more, and after that comes back empty; a failed first check fails the plan. "No nuts" covers peanuts and candlenuts. The first real runs put gado-gado and kung pao chicken in a "No nuts" plan. This lowers the risk and is not a guarantee.
-- A dish that is planned already, or comes twice in one plan, gets one more try too. A repeat stays if nothing better comes, because it is only dull. Each meal is given one of the chosen cuisines in code: asked to prefer several, the model kept to one.
+- Every suggested dish gets a second check against the diet, in a separate call that sees only the dishes, by its own model (`DIET_CHECK_MODEL`). A cheap model plans, and a stronger one checks, because the check is the safety half. Dishes known to break "no nuts" or a small child's diet are turned down in code, from `dietRules.ts`, which both prompts also use. A failed first check fails the plan. The first real runs put gado-gado and kung pao chicken in a "No nuts" plan. This lowers the risk and is not a guarantee.
+- A meal left empty is planned and checked up to twice more. A repeated dish gets one more try, and stays if nothing better comes, because it is only dull. Each meal is given one of the chosen cuisines in code: asked to prefer several, the model kept to one.
 - The last diet choices are kept on the planner's phone, not shared with the family.
 - Dish names are not translated for readers in another language yet.
 - AI planning is off unless `FEATURE_MEAL_PLANS` on the API holds the person's user ID, or `everyone`. The server refuses the call and `/sync` tells the app what to show. Other AI features get their own name in `contracts/features.ts` and `lib/features.ts`.

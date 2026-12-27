@@ -1,6 +1,6 @@
 /**
  * Asks real models for a full week of lunches and dinners, and prints how long
- * each took and what it got wrong. Makes two to four paid calls per model.
+ * each took and what it got wrong. Makes two to six paid calls per model.
  *
  *   OPENROUTER_API_KEY=... npx tsx api/scripts/try-meal-suggestions.ts [model...]
  */
@@ -65,7 +65,7 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
       seconds: (Date.now() - started) / 1000,
       calls,
       dollars,
-      brokeDiet: broken.map(({ slot, name, breaks }) => `${slot}: ${name} (${breaks})`),
+      brokeDiet: broken.map(({ slot, name, breaks }) => `${slot}: ${name} (${breaks.entry}: ${breaks.because})`),
       nutDishesLeft: namesOf(dishes.filter((dish) => NUT_DISHES.test(JSON.stringify(dish)))),
       emptyMeals: meals.filter((_, index) => inSlot(index + 1).length === 0).length,
       mealsWithoutSide: meals.filter(
