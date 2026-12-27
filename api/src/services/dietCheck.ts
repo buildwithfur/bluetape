@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   completeJson,
+  reasoningFor,
   ProviderError,
   type Complete,
   type CompletionOptions,
@@ -49,7 +50,7 @@ export async function brokenDietEntries(
 
   const request: CompletionRequest = {
     model,
-    reasoningEffort: 'low',
+    reasoningEffort: reasoningFor(model),
     temperature: 0,
     maxTokens: 16_000,
     timeoutMs: TIMEOUT_MS,

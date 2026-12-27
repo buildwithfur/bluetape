@@ -13,6 +13,7 @@ import { AppError } from '../lib/errors.js';
 import { requireFeature } from '../lib/features.js';
 import {
   completeJson,
+  reasoningFor,
   envValue,
   ProviderError,
   type Complete,
@@ -23,7 +24,7 @@ import { brokenDietEntries } from './dietCheck.js';
 import { requireAdmin, requireAiConsent, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
-export const DEFAULT_MEALS_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
+export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
 const TIMEOUT_MS = 40_000;
 /** Below the 60 seconds after which iOS drops a request with no reply. */
 const DEADLINE_MS = 55_000;
@@ -92,7 +93,7 @@ export const mealsRequest = (
   model = mealsModel(),
 ): CompletionRequest => ({
   model,
-  reasoningEffort: 'low',
+  reasoningEffort: reasoningFor(model),
   temperature: 0.8,
   maxTokens: 16_000,
   timeoutMs: TIMEOUT_MS,

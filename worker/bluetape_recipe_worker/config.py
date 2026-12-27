@@ -39,7 +39,7 @@ class Settings:
                 "OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4-flash"
             ).strip(),
             openrouter_vision_model=os.environ.get(
-                "OPENROUTER_VISION_MODEL", "google/gemini-2.5-flash"
+                "OPENROUTER_VISION_MODEL", "google/gemini-3.6-flash"
             ).strip(),
             transcription_provider=os.environ.get("TRANSCRIPTION_PROVIDER", "api").strip(),
             transcription_api_key=(

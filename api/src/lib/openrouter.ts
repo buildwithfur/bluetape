@@ -14,6 +14,13 @@ export type ReasoningEffort =
   | 'xhigh'
   | 'max';
 
+/**
+ * DeepSeek's flash model spends the whole reply budget thinking about a week of
+ * meals, so it answers without. Others think a little.
+ */
+export const reasoningFor = (model: string): ReasoningEffort =>
+  model.startsWith('deepseek/') ? 'none' : 'low';
+
 /** `code` is safe to log and store: it never carries the reply or the key. */
 export class ProviderError extends Error {
   readonly code: string;
