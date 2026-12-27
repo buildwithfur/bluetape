@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { RECIPE_LIMITS } from '@bluetape/core/contracts/recipes';
+import { RECIPE_LIMITS, recipeOriginalSchema } from '@bluetape/core/contracts/recipes';
 import type { Database } from '../db/client.js';
 import type { AppEnv } from '../auth/middleware.js';
 import { AppError } from '../lib/errors.js';
@@ -61,6 +61,7 @@ const completeBodySchema = z.object({
   sourceImageUrl: z.string().max(2000).nullable().optional(),
   sourceImageStorageId: z.string().max(200).nullable().optional(),
   sourceLanguage: z.string().max(35).nullable().optional(),
+  original: recipeOriginalSchema.nullable().optional(),
 });
 
 const failBodySchema = z.object({

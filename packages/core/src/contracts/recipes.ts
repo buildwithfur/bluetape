@@ -139,9 +139,27 @@ export const recipeSectionSchema = z.object({
 
 export type RecipeSection = z.infer<typeof recipeSectionSchema>;
 
+/** The recipe as its source wrote it. Kept from the import; edits never change it. */
+export const recipeOriginalSchema = z.object({
+  locale: z.string().max(35),
+  title: z.string().min(1).max(RECIPE_LIMITS.title),
+  ingredients: z
+    .array(z.string().min(1).max(RECIPE_LIMITS.ingredientLength))
+    .min(1)
+    .max(RECIPE_LIMITS.ingredients),
+  steps: z
+    .array(z.string().min(1).max(RECIPE_LIMITS.stepLength))
+    .min(1)
+    .max(RECIPE_LIMITS.steps),
+});
+
+export type RecipeOriginal = z.infer<typeof recipeOriginalSchema>;
+
 /** `GET /recipes/:id` */
 export const recipeDetailSchema = z.object({
   recipe: recipeSchema,
+  /** Null when the import was not translated, or is older than this field. */
+  original: recipeOriginalSchema.nullable(),
   ingredients: z.array(recipeIngredientSchema),
   steps: z.array(recipeStepSchema),
   sections: z.array(recipeSectionSchema),

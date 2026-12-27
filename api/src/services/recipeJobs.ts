@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
-import type { RecipeSectionInput } from '@bluetape/core/contracts/recipes';
+import type { RecipeOriginal, RecipeSectionInput } from '@bluetape/core/contracts/recipes';
 import { RECIPE_LIMITS } from '@bluetape/core/contracts/recipes';
 import type { Database } from '../db/client.js';
 import {
@@ -464,6 +464,8 @@ export interface CompleteWorkerDraftInput {
   sourceImageUrl?: string | null;
   sourceImageStorageId?: string | null;
   sourceLanguage?: string | null;
+  /** The untranslated recipe, sent only when the worker translated it. */
+  original?: RecipeOriginal | null;
 }
 
 export interface CompleteWorkerDraftDeps {
@@ -584,9 +586,10 @@ export async function completeWorkerDraft(
       .update(recipes)
       .set({
         title,
-        titleLocale: sourceLanguage,
+        titleLocale: input.original ? (job.targetLocale ?? 'en') : sourceLanguage,
         sourceName,
         sourceLanguage,
+        original: input.original ?? null,
         ...imagePatch,
         searchText: `${title}\n${flattened.ingredients.join('\n')}`.toLowerCase(),
         ingredientCount: flattened.ingredients.length,

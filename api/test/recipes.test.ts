@@ -408,6 +408,10 @@ describe('recipe imports', () => {
     const jobs = await bodyOf<RecipeImportJob[]>(response);
     expect(jobs.map((job) => job.id)).toEqual([second.jobId, first.jobId]);
 
+    // Another member can't open them, so they aren't listed.
+    const member = await request('GET', '/api/v1/recipe-imports', 'u_member2');
+    await expect(bodyOf<RecipeImportJob[]>(member)).resolves.toEqual([]);
+
     const otherFamily = await request(
       'GET',
       '/api/v1/recipe-imports',
@@ -663,6 +667,40 @@ describe('update and delete', () => {
       .from(recipeIngredients)
       .where(eq(recipeIngredients.recipeId, created.recipeId));
     expect(ingredients).toHaveLength(1);
+  });
+
+  it('keeps the original, and the language of lines the editor left alone', async () => {
+    await seedFamilies();
+    stubWorkerFetch();
+    const created = await createImport();
+    const original = {
+      locale: 'zh',
+      title: '咖喱鸡',
+      ingredients: ['鸡肉', '盐'],
+      steps: ['煮熟。'],
+    };
+    await testDb.db
+      .update(recipes)
+      .set({ original, title: 'Chicken curry', titleLocale: 'en' })
+      .where(eq(recipes.id, created.recipeId));
+    const section = { name: '', ingredients: ['chicken', 'salt'], steps: ['Cook it.'] };
+    await request('POST', `/api/v1/recipe-imports/${created.jobId}/publish`, 'u_member', {
+      title: 'Chicken curry',
+      sections: [section],
+    });
+    await testDb.db
+      .update(userProfiles)
+      .set({ locale: 'id' })
+      .where(eq(userProfiles.userId, 'u_admin'));
+
+    const response = await request('PATCH', `/api/v1/recipes/${created.recipeId}`, 'u_admin', {
+      title: 'Chicken curry',
+      sections: [{ ...section, ingredients: ['chicken', 'garam'] }],
+    });
+    const detail = await bodyOf<RecipeDetail>(response);
+    expect(detail.original).toEqual(original);
+    expect(detail.recipe.titleLocale).toBe('en');
+    expect(detail.ingredients.map((row) => row.sourceLocale)).toEqual(['en', 'id']);
   });
 
   it('enforces update permissions and 404s across families', async () => {

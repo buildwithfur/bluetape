@@ -38,6 +38,15 @@ class RecipeSection(BaseModel):
     steps: list[str] = Field(default_factory=list, max_length=100)
 
 
+class RecipeOriginal(BaseModel):
+    """The recipe as its source wrote it, sent alongside a translation."""
+
+    locale: str = Field(min_length=1, max_length=35)
+    title: str = Field(min_length=1, max_length=200)
+    ingredients: list[str] = Field(min_length=1, max_length=100)
+    steps: list[str] = Field(min_length=1, max_length=100)
+
+
 class RecipeResult(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     ingredients: list[str] = Field(min_length=1, max_length=100)
@@ -46,6 +55,7 @@ class RecipeResult(BaseModel):
     sourceName: str | None = Field(default=None, max_length=200)
     sourceImageUrl: str | None = Field(default=None, max_length=2000)
     sourceLanguage: str | None = Field(default=None, max_length=35)
+    original: RecipeOriginal | None = None
 
 
 class RecipeAssessment(BaseModel):
@@ -506,6 +516,7 @@ def _translate_assessment(
     if not settings.openrouter_api_key:
         raise ExtractionError("recipe_parser_not_configured", "Recipe parser API key is missing")
     fields = {
+        **({"title": assessment.title} if assessment.title.strip() else {}),
         **{f"ingredient:{index}": value for index, value in enumerate(assessment.ingredients)},
         **{f"step:{index}": value for index, value in enumerate(assessment.steps)},
     }
@@ -548,6 +559,7 @@ def _translate_assessment(
     ):
         raise ExtractionError("translation_failed", "Recipe translation changed the recipe structure")
     return assessment.model_copy(update={
+        "title": translated.get("title", assessment.title).strip()[:200],
         "ingredients": [translated[f"ingredient:{index}"].strip() for index in range(len(assessment.ingredients))],
         "steps": [translated[f"step:{index}"].strip() for index in range(len(assessment.steps))],
     })
@@ -587,12 +599,24 @@ def _localized_result(
     if require_sufficient and (not assessment.sufficient or assessment.needsVisualReview):
         return None
     localized = _translate_assessment(settings, assessment, target_locale)
-    return _assessment_result(
+    result = _assessment_result(
         localized,
         source_name=source_name,
         image=image,
         require_sufficient=False,
     )
+    if result and localized is not assessment:
+        source = _assessment_result(
+            assessment, source_name=None, image=None, require_sufficient=False
+        )
+        if source:
+            result.original = RecipeOriginal(
+                locale=source.sourceLanguage or "und",
+                title=source.title,
+                ingredients=source.ingredients,
+                steps=source.steps,
+            )
+    return result
 
 
 def _subtitle_choice(metadata: dict[str, Any]) -> tuple[str, bool] | None:

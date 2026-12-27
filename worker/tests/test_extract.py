@@ -550,6 +550,7 @@ def test_translation_preserves_structure_and_source_language(monkeypatch: pytest
             "choices": [{
                 "message": {
                     "content": json.dumps({
+                        "title": "Padang chicken curry",
                         "ingredient:0": "one whole chicken",
                         "ingredient:1": "salt",
                         "step:0": "Cook the chicken.",
@@ -567,15 +568,25 @@ def test_translation_preserves_structure_and_source_language(monkeypatch: pytest
 
     monkeypatch.setattr(extract.httpx, "post", fake_post)
 
-    translated = extract._translate_assessment(
+    result = extract._localized_result(
         SimpleNamespace(openrouter_api_key="key", openrouter_model="model"),
         assessment,
-        "en",
+        target_locale="en",
+        source_name=None,
+        image=None,
     )
 
-    assert translated.ingredients == ["one whole chicken", "salt"]
-    assert translated.title == "Gulai Ayam Padang"
-    assert translated.sourceLanguage == "ms"
+    assert result is not None
+    assert result.title == "Padang chicken curry"
+    assert result.ingredients == ["one whole chicken", "salt"]
+    assert result.sourceLanguage == "ms"
+    assert result.original is not None
+    assert result.original.model_dump() == {
+        "locale": "ms",
+        "title": "Gulai Ayam Padang",
+        "ingredients": ["satu ekor ayam", "garam"],
+        "steps": ["Masak ayam.", "Masukkan garam."],
+    }
     assert request["json"]["reasoning"] == {"effort": "none"}
     assert request["json"]["max_tokens"] == 3000
 
