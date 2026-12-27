@@ -21,8 +21,22 @@ import type {
   Task,
   UploadedFile,
 } from '@bluetape/core/contracts';
+import type {
+  CreateRecipeImportResult,
+  PublishRecipeImportInput,
+  RecipeImportDetail,
+  RecipeImportJob,
+} from '@bluetape/core/contracts/recipes';
+import {
+  MAX_TRANSLATION_FIELDS,
+  TRANSLATION_BATCH,
+  type TranslationFieldRef,
+  type TranslationReadResponse,
+  type TranslationRequestResponse,
+} from '@bluetape/core/contracts/translations';
 import type { Schedule } from '@bluetape/core/schedule';
 import { todayInSingapore } from './dates';
+import { fieldKey } from './recipeLanguage';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 
 /**
@@ -101,6 +115,8 @@ export const qk = {
   rules: () => ['pages', 'rule'] as const,
   recipes: () => ['recipes'] as const,
   recipe: (id: string) => ['recipe', id] as const,
+  recipeImports: () => ['recipe-imports'] as const,
+  recipeImport: (id: string) => ['recipe-imports', id] as const,
   plannedDishes: (range: DateRange) => ['planned-dishes', range.from, range.to] as const,
   recentlyBought: () => ['recently-bought'] as const,
   members: (familyId: string) => ['members', familyId] as const,
@@ -530,6 +546,156 @@ export const useAddRecipeToShopping = () =>
   useAddToShopping((detail: RecipeDetail) => detail.ingredients.map(({ text }) => text));
 
 export const useAddLinesToShopping = () => useAddToShopping((lines: string[]) => lines);
+
+/** Imports still being read, waiting for a check, or failed. */
+export function useRecipeImports() {
+  return useQuery({
+    queryKey: qk.recipeImports(),
+    queryFn: ({ signal }) => apiClient.get<RecipeImportJob[]>('/api/v1/recipe-imports', { signal }),
+    refetchInterval: 5_000,
+  });
+}
+
+const importPath = (jobId: string) => `/api/v1/recipe-imports/${encodeURIComponent(jobId)}`;
+
+export const isImporting = ({ status }: Pick<RecipeImportJob, 'status'>): boolean =>
+  status === 'queued' || status === 'processing';
+
+export function useRecipeImport(jobId: string) {
+  return useQuery({
+    queryKey: qk.recipeImport(jobId),
+    queryFn: ({ signal }) => apiClient.get<RecipeImportDetail>(importPath(jobId), { signal }),
+    refetchInterval: ({ state }) => (state.data && isImporting(state.data.job) ? 2_000 : false),
+  });
+}
+
+function useChangeRecipes<TInput, TResult>(change: (input: TInput) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSuccess: () =>
+      Promise.all(
+        [qk.recipes(), qk.recipeImports()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey, exact: true }),
+        ),
+      ),
+  });
+}
+
+/** Starts an import, or finds the recipe the family already has for that link. */
+export const useImportRecipe = () =>
+  useChangeRecipes((url: string) =>
+    apiClient.post<CreateRecipeImportResult>('/api/v1/recipe-imports', { url }),
+  );
+
+export function useRetryImport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: string) => apiClient.post<RecipeImportJob>(`${importPath(jobId)}/retry`),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: qk.recipeImports() }),
+  });
+}
+
+export const useDiscardImport = () =>
+  useChangeRecipes((jobId: string) => apiClient.delete<void>(importPath(jobId)));
+
+/** Saves a checked import as one of the family's recipes. */
+export const usePublishImport = () =>
+  useChangeRecipes(({ jobId, input }: { jobId: string; input: PublishRecipeImportInput }) =>
+    apiClient.post<RecipeDetail>(`${importPath(jobId)}/publish`, input),
+  );
+
+const recipePath = (recipeId: string) => `/api/v1/recipes/${encodeURIComponent(recipeId)}`;
+
+export function useUpdateRecipe() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ recipeId, input }: { recipeId: string; input: PublishRecipeImportInput }) =>
+      apiClient.patch<RecipeDetail>(recipePath(recipeId), input),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(qk.recipe(detail.recipe.id), detail);
+      return queryClient.invalidateQueries({ queryKey: qk.recipes() });
+    },
+  });
+}
+
+export const useDeleteRecipe = () =>
+  useChangeRecipes((recipeId: string) => apiClient.delete<void>(recipePath(recipeId)));
+
+// ─── Translations ──────────────────────────────────────────────────────
+
+function inGroups<T>(items: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
+}
+
+async function readTranslations(
+  fields: TranslationFieldRef[],
+  targetLocale: string,
+  signal?: AbortSignal,
+) {
+  const pages = await Promise.all(
+    inGroups(fields, MAX_TRANSLATION_FIELDS).map((group) =>
+      apiClient.post<TranslationReadResponse>(
+        '/api/v1/translations/read',
+        { fields: group, targetLocale },
+        { signal },
+      ),
+    ),
+  );
+  const results = pages.flatMap((page) => page.results);
+  return {
+    texts: new Map(
+      results.flatMap((result) =>
+        result.state === 'ready' && result.translatedText
+          ? [[fieldKey(result), result.translatedText] as const]
+          : [],
+      ),
+    ),
+    missing: fields.filter((field) =>
+      results.some(
+        (result) =>
+          fieldKey(result) === fieldKey(field) &&
+          (result.state === 'missing' || result.state === 'failed'),
+      ),
+    ),
+  };
+}
+
+const translationsKey = (fields: TranslationFieldRef[], locale: string | null) =>
+  ['translations', locale, fields.map(fieldKey).join()] as const;
+
+/** Translations that already exist. Reading them never pays for new ones. */
+export function useTranslations(fields: TranslationFieldRef[], locale: string | null) {
+  return useQuery({
+    queryKey: translationsKey(fields, locale),
+    queryFn: ({ signal }) => readTranslations(fields, locale!, signal),
+    enabled: Boolean(locale) && fields.length > 0,
+  });
+}
+
+/** Translates what is missing, for someone who picked that language. */
+export function useTranslate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ fields, locale }: { fields: TranslationFieldRef[]; locale: string }) => {
+      const { missing } = await readTranslations(fields, locale);
+      await Promise.all(
+        inGroups(missing, TRANSLATION_BATCH).map((group) =>
+          apiClient.post<TranslationRequestResponse>('/api/v1/translations/request', {
+            fields: group,
+            targetLocale: locale,
+            asked: true,
+          }),
+        ),
+      );
+      const after = await readTranslations(fields, locale);
+      queryClient.setQueryData(translationsKey(fields, locale), after);
+      if (after.missing.length > 0) throw new Error('Some lines were not translated');
+    },
+  });
+}
 
 export function useGroceryItem(itemId: string | undefined) {
   return useQuery({

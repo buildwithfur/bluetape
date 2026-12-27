@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { and, asc, count, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import {
+  TRANSLATION_BATCH,
   TRANSLATION_TARGET_LOCALES,
   type TranslationActivityResponse,
   type TranslationFieldRef,
@@ -38,7 +39,7 @@ import { assertFamily } from './permissions.js';
 import { requireActiveFamily } from './today.js';
 
 /** Keep each provider request comfortably within the response-token budget. */
-export const MAX_PROVIDER_BATCH = 8;
+export const MAX_PROVIDER_BATCH = TRANSLATION_BATCH;
 /** A request processes at most one provider batch inline; cron drains the rest. */
 export const MAX_INLINE_CLAIMS = MAX_PROVIDER_BATCH;
 export const TRANSLATION_LEASE_MS = 2 * 60 * 1000;
@@ -418,7 +419,7 @@ export async function requestTranslations(
   const { profile, familyId } = await requireActiveFamily(db, userId);
   const targetLocale = input.targetLocale ?? profile.locale;
   assertSupportedLocale(targetLocale);
-  if (profile.autoTranslateEnabled !== true) {
+  if (!input.asked && profile.autoTranslateEnabled !== true) {
     return { enabled: false, accepted: [] };
   }
 
