@@ -13,7 +13,7 @@ import {
   useWorkItem,
 } from '../../../src/api';
 import { WeekdayCircles } from '../../../src/components/Choices';
-import { FormError, PillButton } from '../../../src/components/form';
+import { Ask, FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { NoteText } from '../../../src/components/NoteText';
 import { PLAIN_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { RoundButton, StateView, ui } from '../../../src/components/ui';
@@ -101,13 +101,10 @@ export default function TaskScreen() {
       <View style={styles.bar}>
         <RoundButton icon="back" label={t('action.back')} onPress={() => router.back()} />
         {runsHousehold ? (
-          <Pressable
-            accessibilityRole="button"
+          <SmallButton
+            label={t('action.edit')}
             onPress={() => router.push({ pathname: '/tasks/edit', params: { id, kind } })}
-            style={styles.edit}
-          >
-            <Text style={styles.editText}>{t('action.edit')}</Text>
-          </Pressable>
+          />
         ) : null}
       </View>
 
@@ -165,35 +162,17 @@ export default function TaskScreen() {
           ) : null}
           {asking ? (
             <View style={styles.asking}>
-              <Text style={styles.rowLabel}>
-                {t(kind === 'routine' ? 'task.deleteRepeatConfirm' : 'task.deleteConfirm', {
+              <Ask
+                question={t(kind === 'routine' ? 'task.deleteRepeatConfirm' : 'task.deleteConfirm', {
                   title: item.title,
                 })}
-              </Text>
-              <View style={styles.answers}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setAsking(false)}
-                  style={styles.answer}
-                >
-                  <Text style={styles.answerText}>{t('action.keep')}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={remove.isPending}
-                  onPress={() =>
-                    remove.mutate(
-                      { id, kind },
-                      { ...fail, onSuccess: () => router.back() },
-                    )
-                  }
-                  style={[styles.answer, styles.delete]}
-                >
-                  <Text style={[styles.answerText, { color: colors.textOnAccent }]}>
-                    {t('action.delete')}
-                  </Text>
-                </Pressable>
-              </View>
+                confirm={t('action.delete')}
+                busy={remove.isPending}
+                onKeep={() => setAsking(false)}
+                onConfirm={() =>
+                  remove.mutate({ id, kind }, { ...fail, onSuccess: () => router.back() })
+                }
+              />
             </View>
           ) : null}
         </View>
@@ -239,14 +218,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 14,
   },
-  edit: {
-    height: 44,
-    paddingHorizontal: spacing.page,
-    borderRadius: radius.full,
-    backgroundColor: colors.backgroundAlt,
-    justifyContent: 'center',
-  },
-  editText: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
   content: { gap: 20, paddingHorizontal: spacing.page, paddingBottom: spacing.page },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   title: { ...type.largeTitle, fontSize: 28, lineHeight: 32, letterSpacing: -0.56 },
@@ -271,19 +242,7 @@ const styles = StyleSheet.create({
     lineHeight: 23,
     color: colors.textSecondary,
   },
-  asking: { gap: 10, paddingTop: 14 },
-  answers: { flexDirection: 'row', gap: 10 },
-  answer: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: colors.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  delete: { borderColor: colors.errorText, backgroundColor: colors.errorText },
-  answerText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  asking: { paddingTop: 14 },
   footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
   done: {
     minHeight: 56,

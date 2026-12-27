@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { FamilyRoleWithOwner } from '@bluetape/core/contracts';
+import type { FamilyRoleWithOwner, Recipe } from '@bluetape/core/contracts';
 import { MEALS, type PlannedDish } from '@bluetape/core/contracts/meals';
 import {
   useAddLinesToShopping,
+  useMembers,
   usePlannedDishes,
   useRecipes,
   useRemoveDish,
@@ -16,11 +17,16 @@ import {
 import { WeekStrip } from '../../../src/components/Calendar';
 import { FormError, PillButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
-import { DishPhoto, RecipeList } from '../../../src/components/RecipeList';
+import { useBringIntoView, type Lit } from '../../../src/components/Lit';
+import { toPeople, type Person } from '../../../src/components/people';
+import { RecipeGrid, TonightCard } from '../../../src/components/RecipeGrid';
+import { RecipeImports } from '../../../src/components/RecipeImports';
+import { DishPhoto } from '../../../src/components/RecipeList';
 import { RecipePhoto } from '../../../src/components/RecipePhoto';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { addDays, shortDate, shortWeekday, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
 import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
+import { useRecipeLanding } from '../../../src/recipeLanding';
 import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
 
 const VIEWS = ['day', 'week', 'recipes'] as const;
@@ -261,6 +267,48 @@ function WeekView({
   );
 }
 
+function RecipesView({
+  recipes,
+  people,
+  bringIntoView,
+}: {
+  recipes: Recipe[];
+  people: Person[];
+  bringIntoView: Lit['onShow'];
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const today = todayInSingapore();
+  const planned = usePlannedDishes({ from: today, to: today });
+  const { lit, dim } = useRecipeLanding();
+  const open = (recipeId: string) => router.push(`/recipes/${recipeId}`);
+
+  const dinner = dishesAt(planned.data ?? [], { date: today, meal: 'dinner' });
+  const tonight = recipes.find(({ id }) => dinner.some((dish) => dish.recipe?.id === id));
+
+  return (
+    <View style={styles.recipes}>
+      <RecipeImports
+        people={people}
+        onShow={bringIntoView}
+        onReview={(jobId) => router.push(`/recipes/import/${jobId}`)}
+        onSaved={open}
+      />
+      {tonight ? <TonightCard recipe={tonight} onOpen={() => open(tonight.id)} /> : null}
+      <RecipeGrid
+        recipes={recipes.filter((recipe) => recipe !== tonight)}
+        litFor={({ id }) =>
+          id === lit
+            ? { color: colors.accentGlow, onShow: bringIntoView, onEnd: dim }
+            : undefined
+        }
+        onOpen={({ id }) => open(id)}
+      />
+      {recipes.length === 0 ? <StateView kind="empty" message={t('recipe.none')} /> : null}
+    </View>
+  );
+}
+
 export default function MealsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
@@ -275,6 +323,9 @@ export default function MealsScreen() {
   const dishes = usePlannedDishes(range);
   const recipes = useRecipes();
   const reset = useResetPlan();
+  const members = useMembers(sync.data?.family.id);
+  const people = toPeople(members.data ?? []);
+  const { list, content: page, bringIntoView } = useBringIntoView();
 
   const me = sync.data ? { userId: sync.data.profile.userId, role: sync.data.role } : null;
   const canPlan = me !== null && me.role !== 'user';
@@ -298,15 +349,9 @@ export default function MealsScreen() {
 
   const content = () => {
     if (view === 'recipes') {
-      if (!recipes.data) return null;
-      return recipes.data.length > 0 ? (
-        <RecipeList
-          recipes={recipes.data}
-          onSelect={(recipe) => router.push(`/recipes/${recipe.id}`)}
-        />
-      ) : (
-        <StateView kind="empty" message={t('recipe.none')} />
-      );
+      return recipes.data ? (
+        <RecipesView recipes={recipes.data} people={people} bringIntoView={bringIntoView} />
+      ) : null;
     }
     if (!dishes.data || !me) return null;
     return view === 'day' ? (
@@ -345,8 +390,9 @@ export default function MealsScreen() {
       )}
       {view === 'day' ? <WeekStrip selected={date} today={today} onPick={setDate} /> : null}
       <ScrollView
+        {...list}
         style={styles.fill}
-        contentContainerStyle={[styles.content, view === 'recipes' && { paddingTop: spacing.sm }]}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -355,16 +401,18 @@ export default function MealsScreen() {
           />
         }
       >
-        <FormError message={reset.isError ? t('meals.resetFailed') : null} />
-        {content() ?? (
-          <StateView
-            kind={shown.isError || sync.isError ? 'error' : 'loading'}
-            onRetry={() => {
-              void shown.refetch();
-              void sync.refetch();
-            }}
-          />
-        )}
+        <View ref={page} collapsable={false} style={styles.content}>
+          <FormError message={reset.isError ? t('meals.resetFailed') : null} />
+          {content() ?? (
+            <StateView
+              kind={shown.isError || sync.isError ? 'error' : 'loading'}
+              onRetry={() => {
+                void shown.refetch();
+                void sync.refetch();
+              }}
+            />
+          )}
+        </View>
       </ScrollView>
       {canPlan && sync.data?.features?.includes('mealPlans') && view !== 'recipes' && range.to >= today ? (
         <View style={styles.footer}>
@@ -402,6 +450,7 @@ const styles = StyleSheet.create({
   },
   weekLabel: { fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   content: { paddingHorizontal: spacing.page, paddingBottom: spacing.lg },
+  recipes: { gap: 18, paddingTop: spacing.md },
   footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 
   meal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

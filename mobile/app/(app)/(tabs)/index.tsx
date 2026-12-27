@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import { useMembers, useSync, useToggleWork } from '../../../src/api';
 import { MonthCalendar, WeekStrip } from '../../../src/components/Calendar';
-import { DayRow, PersonSection, TapeStrip, type Lit } from '../../../src/components/day';
+import { DayRow, PersonSection, TapeStrip } from '../../../src/components/day';
+import { useBringIntoView, type Lit } from '../../../src/components/Lit';
 import {
   othersFirst,
   PLAIN_TAPE,
@@ -162,17 +163,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
     if (litHidden) showWho(EVERYONE);
   }, [litHidden, showWho]);
 
-  const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  const content = useRef<ComponentRef<typeof View>>(null);
-  const seen = useRef({ top: 0, height: 0 });
-  const bringIntoView = (row: ComponentRef<typeof View>) => {
-    if (!content.current) return;
-    row.measureLayout(content.current, (_x, top, _width, height) => {
-      const { top: from, height: tall } = seen.current;
-      if (top >= from && top + height <= from + tall) return;
-      list.current?.scrollTo({ y: Math.max(0, top - tall / 3), animated: true });
-    });
-  };
+  const { list, content, bringIntoView } = useBringIntoView();
   const litFor = (item: WorkItem): Lit | undefined => {
     if (item.key !== view.lit) return undefined;
     const person = people.find((row) => row.userId === item.assigneeId);
@@ -255,15 +246,8 @@ function DayScreen({ base }: { base: SyncResponse }) {
       ) : null}
 
       <ScrollView
-        ref={list}
+        {...list}
         style={styles.list}
-        scrollEventThrottle={32}
-        onScroll={(event) => {
-          seen.current.top = event.nativeEvent.contentOffset.y;
-        }}
-        onLayout={(event) => {
-          seen.current.height = event.nativeEvent.layout.height;
-        }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

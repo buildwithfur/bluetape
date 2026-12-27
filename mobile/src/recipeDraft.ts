@@ -43,21 +43,36 @@ export function draftOf({ title, notes, sections }: SavedRecipe): RecipeDraft {
   };
 }
 
+const hasWords = (lines: string[]) => lines.some((line) => line.trim());
+
+export const partHasWords = ({ ingredients, steps }: DraftPart) =>
+  hasWords([...ingredients, ...steps]);
+
+/** What is wrong with a part's name. Only the first part can go without one. */
+export function partNameProblem(parts: DraftPart[], index: number): 'missing' | 'taken' | null {
+  const part = parts[index]!;
+  if (!partHasWords(part)) return null;
+  const nameOf = ({ name }: DraftPart) => name.trim().toLowerCase();
+  if (!nameOf(part)) return index > 0 ? 'missing' : null;
+  const taken = parts
+    .slice(0, index)
+    .some((other) => partHasWords(other) && nameOf(other) === nameOf(part));
+  return taken ? 'taken' : null;
+}
+
 export type DraftProblem = 'title' | 'ingredients' | 'steps' | 'partNames';
 
 /** What stops this recipe from being saved, or null. */
 export function draftProblem({ title, parts }: RecipeDraft): DraftProblem | null {
-  const filled = (lines: string[]) => lines.some((line) => line.trim());
   if (!title.trim()) return 'title';
-  if (!parts.some((part) => filled(part.ingredients))) return 'ingredients';
-  if (!parts.some((part) => filled(part.steps))) return 'steps';
-  const names = parts.map((part) => part.name.trim().toLowerCase()).filter(Boolean);
-  return new Set(names).size < names.length ? 'partNames' : null;
+  if (!parts.some((part) => hasWords(part.ingredients))) return 'ingredients';
+  if (!parts.some((part) => hasWords(part.steps))) return 'steps';
+  return parts.some((_, index) => partNameProblem(parts, index)) ? 'partNames' : null;
 }
 
 /**
- * The recipe to save. Blank lines go, unnamed parts become one, and text nobody
- * changed is sent back exactly as it was, links included.
+ * The recipe to save. Blank lines and empty parts go, and text nobody changed is
+ * sent back exactly as it was, links included.
  */
 export function savedDraft(draft: RecipeDraft, before: SavedRecipe) {
   const texts = [
@@ -73,19 +88,14 @@ export function savedDraft(draft: RecipeDraft, before: SavedRecipe) {
   const written = (text: string) => linked.get(text) ?? text.trim();
   const lines = (values: string[]) => values.map(written).filter(Boolean);
 
-  const sections = new Map<string, RecipeSectionInput>();
-  for (const part of draft.parts) {
-    const name = part.name.trim();
-    const section = sections.get(name) ?? { name, ingredients: [], steps: [] };
-    section.ingredients.push(...lines(part.ingredients));
-    section.steps.push(...lines(part.steps));
-    sections.set(name, section);
-  }
-
   return {
     title: written(draft.title),
-    sections: [...sections.values()].filter(
-      ({ name, ingredients, steps }) => name || ingredients.length || steps.length,
+    sections: draft.parts.filter(partHasWords).map(
+      (part): RecipeSectionInput => ({
+        name: part.name.trim(),
+        ingredients: lines(part.ingredients),
+        steps: lines(part.steps),
+      }),
     ),
     notes: written(draft.notes) || null,
   };

@@ -35,6 +35,8 @@ export const colors = {
   accentHover: '#0E4DB0',
   accentSoft: '#A9CBFA',
   accentBg: '#F1F3F6',
+  /** Behind something that was just saved. */
+  accentGlow: '#1565E02E',
 
   /** Tape colours: one per family member. Put ink text on yellow, coral and kraft. */
   tapeBlue: '#1565E0',

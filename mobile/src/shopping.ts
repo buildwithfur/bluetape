@@ -12,3 +12,12 @@ export function inListOrder(items: GroceryItem[]): GroceryItem[] {
 export function quantityOf(item: GroceryItem): string {
   return item.count === null && item.quantity ? item.quantity : String(item.count ?? 1);
 }
+
+/** The name an ingredient line gets on the shopping list. */
+export const shoppingName = (line: string): string => line.trim().slice(0, 200).trim();
+
+/** The item still to buy for an ingredient line. Names match as they do on the server. */
+export function waitingItem(items: GroceryItem[], line: string): GroceryItem | undefined {
+  const name = shoppingName(line).toLowerCase();
+  return items.find((item) => item.status === 'pending' && item.name.trim().toLowerCase() === name);
+}

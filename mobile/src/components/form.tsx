@@ -96,10 +96,13 @@ export function ModalHeader({
   title,
   onClose,
   icon = 'close',
+  leading = icon === 'back',
 }: {
   title: string;
   onClose: () => void;
   icon?: 'close' | 'back';
+  /** Puts the button before the title. */
+  leading?: boolean;
 }) {
   const { t } = useTranslation();
   const button = (
@@ -111,11 +114,11 @@ export function ModalHeader({
   );
   return (
     <View style={styles.modalHeader}>
-      {icon === 'back' ? button : null}
+      {leading ? button : null}
       <Text accessibilityRole="header" style={styles.modalTitle}>
         {title}
       </Text>
-      {icon === 'close' ? button : null}
+      {leading ? null : button}
     </View>
   );
 }
@@ -130,7 +133,7 @@ export function PillButton({
 }: {
   label: string;
   onPress: () => void;
-  tone?: 'solid' | 'accent' | 'outline';
+  tone?: 'solid' | 'accent' | 'outline' | 'danger';
   busy?: boolean;
   disabled?: boolean;
   icon?: ReactNode;
@@ -159,6 +162,62 @@ export function PillButton({
         </>
       )}
     </Pressable>
+  );
+}
+
+/** A button that sits in a row or on a photo. */
+export function SmallButton({
+  label,
+  tone = 'soft',
+  onPress,
+}: {
+  label: string;
+  /** `plain` is white, to stand on a photo. */
+  tone?: 'accent' | 'soft' | 'plain';
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.small, SMALL[tone], pressed && styles.smallPressed]}
+    >
+      <Text style={[styles.smallText, tone === 'accent' && { color: colors.textOnAccent }]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Asks before something is lost. */
+export function Ask({
+  question,
+  confirm,
+  busy = false,
+  onKeep,
+  onConfirm,
+}: {
+  question: string;
+  confirm: string;
+  busy?: boolean;
+  onKeep: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.ask}>
+      <Text accessibilityLiveRegion="polite" style={styles.question}>
+        {question}
+      </Text>
+      <View style={styles.answers}>
+        <View style={styles.answer}>
+          <PillButton tone="outline" label={t('action.keep')} onPress={onKeep} />
+        </View>
+        <View style={styles.answer}>
+          <PillButton tone="danger" label={confirm} busy={busy} onPress={onConfirm} />
+        </View>
+      </View>
+    </View>
   );
 }
 
@@ -228,8 +287,24 @@ const styles = StyleSheet.create({
   pillAccentPressed: { backgroundColor: colors.accentHover },
   pillOutline: { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.background },
   pillOutlinePressed: { backgroundColor: colors.surfaceActive },
+  pillDanger: { backgroundColor: colors.errorText },
+  pillDangerPressed: { opacity: 0.85 },
   pillDisabled: { opacity: 0.45 },
   pillText: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  small: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  smallPressed: { opacity: 0.7 },
+  smallText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 24, color: colors.ink },
+  ask: { gap: 10 },
+  question: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.ink },
+  answers: { flexDirection: 'row', gap: 10 },
+  answer: { flex: 1 },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   linkText: { ...type.button, color: colors.accent, textAlign: 'center' },
   field: { gap: 6 },
@@ -265,4 +340,11 @@ const PILL = {
   solid: { rest: styles.pillSolid, pressed: styles.pillSolidPressed },
   accent: { rest: styles.pillAccent, pressed: styles.pillAccentPressed },
   outline: { rest: styles.pillOutline, pressed: styles.pillOutlinePressed },
+  danger: { rest: styles.pillDanger, pressed: styles.pillDangerPressed },
+};
+
+const SMALL = {
+  accent: { backgroundColor: colors.accent },
+  soft: { backgroundColor: colors.backgroundAlt },
+  plain: { backgroundColor: colors.background },
 };

@@ -6,17 +6,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RecipeDetail } from '@bluetape/core/contracts';
 import {
-  useAddRecipeToShopping,
+  useDeleteRecipe,
   useFamily,
   useRecipe,
   useTranslate,
   useTranslations,
 } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { FormError, PillButton } from '../../../src/components/form';
+import { Ask, FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { LanguageButton, LanguageMenu } from '../../../src/components/LanguageMenu';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RecipePhoto } from '../../../src/components/RecipePhoto';
+import { ShoppingToggle } from '../../../src/components/ShoppingToggle';
 import { RoundButton, StateView, ui } from '../../../src/components/ui';
 import {
   languageChoices,
@@ -26,6 +27,7 @@ import {
   sameLanguage,
   savedLanguage,
 } from '../../../src/recipeLanguage';
+import { useRecipeShopping } from '../../../src/recipeShopping';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 
 /** The recipe in the language being read, and what the language menu needs. */
@@ -67,9 +69,17 @@ function useRecipeReading(detail: RecipeDetail) {
 function Recipe({ detail }: { detail: RecipeDetail }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const addToShopping = useAddRecipeToShopping();
+  const remove = useDeleteRecipe();
+  const shopping = useRecipeShopping(detail.ingredients.map((ingredient) => ingredient.text));
   const { locale, choices, text, busy, failed, pick } = useRecipeReading(detail);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  // The original can hold other lines than the saved recipe, once that was edited.
+  const shown = text.parts.flatMap((part) => part.ingredients);
+  const matches = shown.length === detail.ingredients.length;
+  const firstLine = (part: number) =>
+    text.parts.slice(0, part).reduce((count, { ingredients }) => count + ingredients.length, 0);
 
   return (
     <>
@@ -86,42 +96,56 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
         />
         <View style={styles.photoActions}>
           <RoundButton icon="back" label={t('action.back')} plain onPress={() => router.back()} />
-          <LanguageButton
-            locale={locale}
-            open={menuOpen}
-            busy={busy}
-            onPress={() => setMenuOpen(!menuOpen)}
-          />
+          <View style={styles.photoRight}>
+            <LanguageButton
+              locale={locale}
+              open={menuOpen}
+              busy={busy}
+              onPress={() => setMenuOpen(!menuOpen)}
+            />
+            {detail.canManage ? (
+              <SmallButton
+                tone="plain"
+                label={t('action.edit')}
+                onPress={() =>
+                  router.push({ pathname: '/recipes/edit', params: { id: detail.recipe.id } })
+                }
+              />
+            ) : null}
+          </View>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text accessibilityRole="header" style={type.largeTitle}>
-          {text.title}
-        </Text>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t('recipe.openSource')}
-          onPress={() => void Linking.openURL(detail.recipe.sourceUrl)}
-          style={styles.source}
-        >
-          <Text style={styles.sourceText}>
-            {detail.recipe.sourceName ?? detail.recipe.sourceDomain}
+        <View style={styles.head}>
+          <Text accessibilityRole="header" style={type.largeTitle}>
+            {text.title}
           </Text>
-          <LineIcon name="open" size={18} color={colors.accent} />
-        </Pressable>
-        <FormError message={failed ? t('recipe.language.failed') : null} />
-        {text.notes ? <Text style={styles.text}>{text.notes}</Text> : null}
+          <Text style={styles.counts}>
+            {[
+              t('recipe.ingredientCount', { count: detail.recipe.ingredientCount }),
+              t('recipe.stepCount', { count: detail.recipe.stepCount }),
+            ].join(', ')}
+          </Text>
+          <FormError message={failed ? t('recipe.language.failed') : null} />
+        </View>
 
         {text.parts.map((part, index) => (
           <View key={index} style={styles.section}>
-            {part.name ? <Text style={type.title}>{part.name}</Text> : null}
+            {part.name ? <Text style={styles.partName}>{part.name}</Text> : null}
             {part.ingredients.length > 0 ? (
               <View>
                 <Text style={type.section}>{t('recipe.ingredients')}</Text>
                 {part.ingredients.map((ingredient, row) => (
                   <View key={row} style={styles.ingredient}>
-                    <Text style={styles.text}>{ingredient}</Text>
+                    <Text style={[styles.text, ui.rowText]}>{ingredient}</Text>
+                    {matches ? (
+                      <ShoppingToggle
+                        name={ingredient}
+                        state={shopping.stateOf(firstLine(index) + row)}
+                        onPress={() => shopping.toggle(firstLine(index) + row)}
+                      />
+                    ) : null}
                   </View>
                 ))}
               </View>
@@ -139,22 +163,64 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
             ) : null}
           </View>
         ))}
+
+        {text.notes ? (
+          <View>
+            <Text style={type.section}>{t('recipe.notes')}</Text>
+            <Text style={styles.text}>{text.notes}</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.rows}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={t('recipe.openSource')}
+            onPress={() => void Linking.openURL(detail.recipe.sourceUrl)}
+            style={[styles.row, detail.canManage && styles.rowLine]}
+          >
+            <Text numberOfLines={1} style={[styles.rowText, ui.rowText]}>
+              {detail.recipe.sourceName ?? detail.recipe.sourceDomain}
+            </Text>
+            <LineIcon name="open" />
+          </Pressable>
+          {detail.canManage ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAsking(true)}
+              style={styles.row}
+            >
+              <Text style={[styles.rowText, { color: colors.errorText }]}>
+                {t('action.delete')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       </ScrollView>
 
-      <View style={styles.footer}>
-        <FormError message={addToShopping.isError ? t('recipe.addToCartFailed') : null} />
-        <PillButton
-          tone="outline"
-          label={
-            addToShopping.isSuccess
-              ? t('recipe.added', { count: addToShopping.data.length })
-              : t('recipe.addToCart')
-          }
-          disabled={addToShopping.isSuccess || detail.ingredients.length === 0}
-          busy={addToShopping.isPending}
-          onPress={() => addToShopping.mutate(detail)}
-        />
-      </View>
+      {asking ? (
+        <View style={[styles.footer, styles.asking]}>
+          <FormError message={remove.isError ? t('recipe.notDeleted') : null} />
+          <Ask
+            question={t('task.deleteConfirm', { title: text.title })}
+            confirm={t('action.delete')}
+            busy={remove.isPending}
+            onKeep={() => setAsking(false)}
+            onConfirm={() =>
+              remove.mutate(detail.recipe.id, { onSuccess: () => router.back() })
+            }
+          />
+        </View>
+      ) : detail.ingredients.length > 0 ? (
+        <View style={styles.footer}>
+          <FormError message={shopping.failed ? t('shopping.updateFailed') : null} />
+          <PillButton
+            tone="outline"
+            label={t(shopping.allOn ? 'recipe.seeShopping' : 'recipe.addAll')}
+            busy={shopping.addingAll}
+            onPress={shopping.allOn ? () => router.dismissTo('/shopping') : shopping.addAll}
+          />
+        </View>
+      ) : null}
 
       {menuOpen ? (
         <>
@@ -218,14 +284,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  content: { padding: spacing.page, paddingBottom: spacing.xl },
-  source: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sourceText: { ...type.body, color: colors.accentText },
-  section: { gap: spacing.md, marginTop: spacing.md },
+  photoRight: { flexDirection: 'row', gap: spacing.sm },
+  content: { gap: spacing.page, padding: spacing.page, paddingBottom: spacing.lg },
+  head: { gap: spacing.xs },
+  counts: { ...type.body, color: colors.textSecondary },
+  partName: { ...type.title, fontSize: 26, lineHeight: 31 },
+  section: { gap: 14 },
   ingredient: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: spacing.xs,
     borderBottomWidth: hairline,
     borderBottomColor: colors.border,
   },
@@ -234,5 +304,10 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: 10 },
   stepNumber: { minWidth: 22, fontFamily: fonts.display, fontSize: 17, lineHeight: 24, color: colors.ink },
   footer: { gap: spacing.sm, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+  asking: { paddingTop: 14, borderTopWidth: hairline, borderTopColor: colors.border },
+  rows: { borderTopWidth: hairline, borderTopColor: colors.border },
+  row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowLine: { borderBottomWidth: hairline, borderBottomColor: colors.border },
+  rowText: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.ink },
   menu: { position: 'absolute', top: 68, right: spacing.page },
 });

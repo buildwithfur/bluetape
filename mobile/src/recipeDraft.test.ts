@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, draftProblem, emptyPart, savedDraft, type SavedRecipe } from './recipeDraft';
+import { draftOf, draftProblem, emptyPart, partNameProblem, savedDraft, type SavedRecipe } from './recipeDraft';
 
 const saved: SavedRecipe = {
   title: 'Chicken curry',
@@ -23,20 +23,23 @@ describe('draftOf and savedDraft', () => {
     ]);
   });
 
-  it('drops blank lines and empty parts, and joins unnamed parts', () => {
+  it('drops blank lines and empty parts', () => {
     const draft = {
       title: ' Curry ',
       notes: ' ',
       parts: [
         { name: '', ingredients: ['rice', ' '], steps: [''] },
         emptyPart(),
-        { name: '', ingredients: [], steps: ['Boil it.'] },
+        { name: ' Sauce ', ingredients: [], steps: ['Boil it.'] },
       ],
     };
     expect(savedDraft(draft, saved)).toEqual({
       title: 'Curry',
       notes: null,
-      sections: [{ name: '', ingredients: ['rice'], steps: ['Boil it.'] }],
+      sections: [
+        { name: '', ingredients: ['rice'], steps: [] },
+        { name: 'Sauce', ingredients: [], steps: ['Boil it.'] },
+      ],
     });
   });
 });
@@ -52,5 +55,13 @@ describe('draftProblem', () => {
     expect(problem({ parts: [{ ...part, ingredients: [''] }] })).toBe('ingredients');
     expect(problem({ parts: [{ ...part, steps: [] }] })).toBe('steps');
     expect(problem({ parts: [part, { ...part, name: 'sauce ' }] })).toBe('partNames');
+  });
+
+  it('wants a name for every part after the first, unless it is empty', () => {
+    const plain = { ...part, name: '' };
+    expect(partNameProblem([plain, part], 0)).toBeNull();
+    expect(partNameProblem([part, plain], 1)).toBe('missing');
+    expect(partNameProblem([part, { ...part, name: 'SAUCE' }], 1)).toBe('taken');
+    expect(problem({ parts: [part, emptyPart()] })).toBeNull();
   });
 });
