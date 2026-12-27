@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePage } from '../../../src/api';
 import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
+import { NoteText } from '../../../src/components/NoteText';
 import { StateView, ui } from '../../../src/components/ui';
 import { shortDate, todayInSingapore } from '../../../src/dates';
 import { plainText } from '../../../src/text';
@@ -15,7 +16,6 @@ export default function PageScreen() {
   const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const page = usePage(id);
-  const content = page.data ? plainText(page.data.content).trim() : '';
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
@@ -34,7 +34,7 @@ export default function PageScreen() {
           {page.data.location ? (
             <Text style={styles.location}>{plainText(page.data.location)}</Text>
           ) : null}
-          {content ? <Text style={styles.body}>{content}</Text> : null}
+          <NoteText source={page.data.content} />
           <Text style={type.meta}>
             {t('page.updated', {
               date: shortDate(todayInSingapore(new Date(page.data.updatedAt)), i18n.language),
@@ -55,5 +55,4 @@ const styles = StyleSheet.create({
   },
   photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md },
   location: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 23, color: colors.ink },
-  body: { ...type.body, fontSize: 17, lineHeight: 25 },
 });
