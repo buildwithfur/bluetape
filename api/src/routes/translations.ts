@@ -19,7 +19,8 @@ import {
  *
  * The caller's active family and profile locale are derived server-side; the
  * body only carries bounded field references. `request` is the only route that
- * can create work, and it honors the `autoTranslateEnabled` gate.
+ * can create work; it honors the `autoTranslateEnabled` gate unless the person
+ * asked for the language themselves.
  */
 export function createTranslationRoutes(
   db: Database,

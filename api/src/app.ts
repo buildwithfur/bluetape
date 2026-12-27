@@ -45,6 +45,9 @@ export type CheckDb = () => Promise<void>;
 /** Each plan is two to four paid AI calls. */
 const MEAL_PLAN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
 
+/** An import can download a video and pay for several AI calls. */
+const RECIPE_IMPORT_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
+
 export interface AppOptions {
   checkDb: CheckDb;
   db: Database;
@@ -220,6 +223,11 @@ export function createApp({
   app.route('/api/v1/meal-suggestions', createMealSuggestionRoutes(db));
   app.route('/api/v1/wiki', createWikiRoutes(db));
   app.route('/api/v1/search', createSearchRoutes(db));
+  app.on(
+    'POST',
+    ['/api/v1/recipe-imports', '/api/v1/recipe-imports/:id/retry'],
+    limitPerUser(RECIPE_IMPORT_LIMIT),
+  );
   app.route('/api/v1', createRecipeRoutes(db));
   app.route('/api/v1/translations', createTranslationRoutes(db));
   if (fileStorage) {

@@ -345,6 +345,21 @@ describe('translation authorization and gate', () => {
     expect(await testDb.db.select().from(contentTranslations)).toHaveLength(0);
   });
 
+  it('translates a language the person asked for, with the gate off', async () => {
+    const ref = taskRef(await seedTask({ title: 'Fold laundry' }), 'title');
+    translateImpl = echoTranslate();
+
+    const response = await request(app, 'POST', '/translations/request', seed.memberId, {
+      fields: [ref],
+      targetLocale: 'my',
+      asked: true,
+    });
+    expect(await bodyOf<TranslationRequestResponse>(response)).toEqual({
+      enabled: true,
+      accepted: [ref],
+    });
+  });
+
   it('never creates jobs when the auto-translate gate is off', async () => {
     const taskId = await seedTask({ title: 'Fold laundry' });
     const ref = taskRef(taskId, 'title');

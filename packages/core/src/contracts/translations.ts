@@ -104,7 +104,13 @@ export type TranslationReadRequest = z.infer<
   typeof translationReadRequestSchema
 >;
 
-export const translationRequestSchema = translationReadRequestSchema;
+/** Fields sent in one request are translated before it answers, up to this many. */
+export const TRANSLATION_BATCH = 8;
+
+export const translationRequestSchema = translationReadRequestSchema.extend({
+  /** The person picked this language, so their automatic setting doesn't matter. */
+  asked: z.boolean().optional(),
+});
 
 export type TranslationRequest = z.infer<typeof translationRequestSchema>;
 
