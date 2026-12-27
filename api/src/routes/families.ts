@@ -12,6 +12,7 @@ import {
   createFamily,
   getByInviteToken,
   getFamily,
+  getFamilyContents,
   leaveFamily,
   listMine,
   regenerateInviteToken,
@@ -19,9 +20,10 @@ import {
   renameFamily,
   setCurrentFamily,
 } from '../services/families.js';
+import type { PhotoStorage } from '../services/files.js';
 
 /** Authenticated family routes, mounted at `/api/v1/families`. */
-export function createFamilyRoutes(db: Database): Hono<AppEnv> {
+export function createFamilyRoutes(db: Database, storage?: PhotoStorage): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.get('/', async (c) => {
@@ -40,6 +42,10 @@ export function createFamilyRoutes(db: Database): Hono<AppEnv> {
     return c.json(await getFamily(db, c.req.param('id'), userId));
   });
 
+  routes.get('/:id/contents', async (c) =>
+    c.json(await getFamilyContents(db, c.req.param('id'), requireUserId(c))),
+  );
+
   routes.patch('/:id', async (c) => {
     const userId = requireUserId(c);
     const input = await parseJsonBody(c, renameFamilySchema);
@@ -48,7 +54,7 @@ export function createFamilyRoutes(db: Database): Hono<AppEnv> {
 
   routes.delete('/:id', async (c) => {
     const userId = requireUserId(c);
-    await removeFamily(db, c.req.param('id'), userId);
+    await removeFamily(db, storage, c.req.param('id'), userId);
     return c.body(null, 204);
   });
 

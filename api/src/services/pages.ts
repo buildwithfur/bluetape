@@ -57,12 +57,14 @@ async function requireActiveFamily(
   };
 }
 
-/** Convex-compatible slug: lowercase ASCII words joined by single hyphens. */
+/** Lowercase words of any script joined by single hyphens. */
 export function slugifyTitle(title: string): string {
   return title
+    .normalize('NFC')
     .toLowerCase()
     .trim()
-    .replace(/[^\w\s-]/g, '')
+    // Marks too: Burmese vowels are marks, not letters.
+    .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '');
@@ -291,7 +293,7 @@ export async function save(
   }
 
   const [slugConflict] = await db
-    .select({ id: pages.id })
+    .select({ type: pages.type })
     .from(pages)
     .where(
       and(
@@ -302,7 +304,10 @@ export async function save(
     )
     .limit(1);
   if (slugConflict) {
-    throw new AppError(409, 'conflict', `A page titled "${input.title}" already exists`);
+    // Notes and rules share their names, so say which one has it.
+    throw new AppError(409, 'conflict', `A page titled "${input.title}" already exists`, {
+      type: slugConflict.type,
+    });
   }
 
   const pageId = existing?.id ?? randomUUID();
@@ -322,17 +327,21 @@ export async function save(
       ? (input.pinnedToToday ?? existing?.pinnedToToday ?? null)
       : null;
 
+  // Text that did not change keeps the language it was written in.
+  const localeOf = (field: 'title' | 'content' | 'location', text: string | null) =>
+    existing && existing[field] === text ? existing[`${field}Locale`] : locale;
+
   try {
     await db.transaction(async (tx) => {
       const values = {
         title: input.title,
-        titleLocale: locale,
+        titleLocale: localeOf('title', input.title),
         slug,
         type: input.type,
         content: input.content,
-        contentLocale: locale,
+        contentLocale: localeOf('content', input.content),
         location,
-        locationLocale: location === null ? null : locale,
+        locationLocale: location === null ? null : localeOf('location', location),
         photoId,
         thumbnailPhotoId,
         pinnedToToday,

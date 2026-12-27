@@ -60,6 +60,38 @@ export function Choices<T extends string>({
   );
 }
 
+/** The parts of a tab, on one track. */
+export function Segments<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: Array<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <View accessibilityRole="tablist" style={styles.segments}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(option.value)}
+            style={[styles.segment, selected && { backgroundColor: colors.ink }]}
+          >
+            <Text style={[styles.segmentText, selected && { color: colors.textOnAccent }]}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 /** Any number of options, wrapping onto new lines. */
 export function Chips<T extends string>({
   options,
@@ -188,6 +220,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
+  segments: {
+    flexDirection: 'row',
+    marginHorizontal: spacing.page,
+    padding: 4,
+    borderRadius: 24,
+    backgroundColor: colors.backgroundAlt,
+  },
+  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  segmentText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 15 },
   choiceSelected: { borderColor: colors.ink, backgroundColor: colors.ink },

@@ -2,6 +2,8 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 
 /** The people filter's "everyone" choice. */
 export const EVERYONE = 'everyone';
+/** And its choice for work that belongs to nobody. */
+export const NOBODY = 'nobody';
 
 interface DayView {
   /** The day on show; null follows today, past midnight too. */

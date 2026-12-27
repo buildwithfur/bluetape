@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
+import { tallText } from '../text';
 import { colors, fonts, spacing } from '../theme';
+import { LineIcon } from './LineIcon';
 
 const TORN_WIDTH = 8;
 
@@ -12,13 +15,13 @@ export function Tape({
   children,
 }: {
   color: string;
-  /** `short` stops earlier; `label` is a thin one that names a group. */
-  size?: 'strip' | 'short' | 'label';
+  /** `short` stops earlier; `label` is a thin one that names a group; `rule` holds a house rule. */
+  size?: 'strip' | 'short' | 'label' | 'rule';
   children: ReactNode;
 }) {
   return (
-    <View style={[styles.strip, size === 'short' && styles.short, size === 'label' && styles.label]}>
-      <View style={[styles.body, size === 'label' && styles.labelBody, { backgroundColor: color }]}>{children}</View>
+    <View style={[styles.strip, STRIP[size]]}>
+      <View style={[styles.body, BODY[size], { backgroundColor: color }]}>{children}</View>
       <View style={styles.torn}>
         <Svg width="100%" height="100%" viewBox="0 0 8 100" preserveAspectRatio="none">
           <Polygon
@@ -31,13 +34,35 @@ export function Tape({
   );
 }
 
-/** A house rule on kraft tape. */
-export function RuleTape({ title, label }: { title: string; label: string }) {
+/** A house rule on kraft tape. In a list the pin marks the ones on Today. */
+export function RuleTape({
+  title,
+  pin,
+  lit = false,
+}: {
+  title: string;
+  pin?: 'before' | 'after';
+  lit?: boolean;
+}) {
+  const { t } = useTranslation();
+  const small = pin === 'before';
+  const icon = (
+    <View
+      accessible={!small}
+      accessibilityRole="image"
+      accessibilityLabel={small ? undefined : t('rule.onToday')}
+    >
+      <LineIcon name="pin" size={small ? 20 : 22} />
+    </View>
+  );
   return (
-    <Tape color={colors.kraft}>
+    <Tape color={lit ? colors.kraftSoft : colors.kraft} size={small ? 'label' : 'rule'}>
       <View style={styles.rule}>
-        <Text style={styles.ruleTitle}>{title}</Text>
-        <Text style={styles.ruleLabel}>{label}</Text>
+        {small ? icon : null}
+        <Text style={[small ? styles.ruleSmall : styles.ruleTitle, tallText(title, small ? 17 : 20)]}>
+          {title}
+        </Text>
+        {pin === 'after' ? icon : null}
       </View>
     </Tape>
   );
@@ -59,7 +84,11 @@ const styles = StyleSheet.create({
   labelBody: { minHeight: 46, paddingVertical: 8, paddingRight: spacing.page },
   // Overlaps the strip by a hair so no gap shows between them.
   torn: { position: 'absolute', top: 0, bottom: 0, right: 0, width: TORN_WIDTH + 0.5 },
-  rule: { flex: 1, gap: 2 },
-  ruleTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: colors.ink },
-  ruleLabel: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 20, color: colors.ink },
+  ruleBody: { minHeight: 64, paddingVertical: 12, paddingRight: spacing.page },
+  rule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  ruleTitle: { flex: 1, fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink },
+  ruleSmall: { flex: 1, fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 22, color: colors.ink },
 });
+
+const STRIP = { strip: null, short: styles.short, label: styles.label, rule: styles.label };
+const BODY = { strip: null, short: null, label: styles.labelBody, rule: styles.ruleBody };

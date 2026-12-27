@@ -42,6 +42,8 @@ export const colors = {
   tapeCoral: '#FF8466',
   tapeTeal: '#0B766C',
   kraft: '#D9B27C',
+  /** A kraft strip that was just stuck down. */
+  kraftSoft: '#F0D5AE',
 
   successBg: '#EEF8F2',
   successText: '#2A6B43',

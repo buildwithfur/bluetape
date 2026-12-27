@@ -41,7 +41,7 @@ beforeAll(async () => {
   routes.onError((error, c) => {
     if (error instanceof AppError) {
       return c.json(
-        { error: { code: error.code, message: error.message } },
+        { error: { code: error.code, message: error.message, details: error.details } },
         error.status,
       );
     }
@@ -359,6 +359,7 @@ describe('slugs and collection routes', () => {
       content: '',
     });
     expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ error: { details: { type: 'item' } } });
 
     const empty = await request('POST', '/api/v1/pages', memberId, {
       title: '!!!',
@@ -366,6 +367,35 @@ describe('slugs and collection routes', () => {
       content: '',
     });
     expect(empty.status).toBe(400);
+  });
+
+  it('keeps Burmese titles apart', async () => {
+    const { memberId } = await seedFamily();
+    const keys = await createPage(memberId, { title: 'သော့ များ', type: 'item' });
+    const soap = await createPage(memberId, { title: 'ဆပ်ပြာ', type: 'item' });
+    expect(keys.slug).toBe('သော့-များ');
+    expect(soap.slug).toBe('ဆပ်ပြာ');
+  });
+
+  it('keeps the language of text that did not change', async () => {
+    const { ownerId, adminId } = await seedFamily();
+    await testDb.db
+      .update(userProfiles)
+      .set({ locale: 'id' })
+      .where(eq(userProfiles.userId, adminId));
+    const rule = await createPage(ownerId, { title: 'Shoes off', type: 'rule', content: 'Always' });
+    const response = await request('POST', '/api/v1/pages', adminId, {
+      pageId: rule.id,
+      title: 'Shoes off',
+      type: 'rule',
+      content: 'Selalu',
+      pinnedToToday: true,
+    });
+    expect(await bodyOf<Page>(response)).toMatchObject({
+      titleLocale: 'en',
+      contentLocale: 'id',
+      pinnedToToday: true,
+    });
   });
 
   it('serves lists, slug lookup, titles, and wiki targets', async () => {

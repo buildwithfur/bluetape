@@ -1,77 +1,84 @@
+import type { Page, PageType } from '@bluetape/core/contracts/pages';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Page } from '@bluetape/core/contracts';
-import { useNotes, useRules } from '../../../src/api';
-import { AuthedImage } from '../../../src/components/AuthedImage';
-import { LineIcon } from '../../../src/components/LineIcon';
+import { useNotes, useRules, useSync } from '../../../src/api';
+import { Segments } from '../../../src/components/Choices';
+import { LIT_COLOR, LitView, type Lit } from '../../../src/components/Lit';
+import { NoteThumb } from '../../../src/components/NoteThumb';
 import { RuleTape } from '../../../src/components/Tape';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
-import { noteLine, searchNotes } from '../../../src/notes';
-import { plainText } from '../../../src/text';
+import { noteLine } from '../../../src/notes';
+import { useNotesView } from '../../../src/notesView';
+import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 
-const TILES = [
-  { color: colors.tapeYellow, on: colors.ink },
-  { color: colors.accentSoft, on: colors.ink },
-  { color: colors.tapeCoral, on: colors.ink },
-  { color: colors.tapeTeal, on: colors.textOnAccent },
-];
+interface RowProps {
+  page: Page;
+  lit?: Lit;
+  onOpen: () => void;
+}
 
-function NoteRow({ note, index, onOpen }: { note: Page; index: number; onOpen: () => void }) {
-  const photoId = note.thumbnailPhotoId ?? note.photoId;
-  const tile = TILES[index % TILES.length]!;
-  const line = noteLine(note);
+function NoteRow({ page, lit, onOpen }: RowProps) {
+  const title = plainText(page.title);
+  const line = noteLine(page);
   return (
-    <Pressable accessibilityRole="button" onPress={onOpen} style={[ui.row, styles.row]}>
-      {photoId ? (
-        <AuthedImage fileId={photoId} style={styles.tile} />
-      ) : (
-        <View style={[styles.tile, { backgroundColor: tile.color }]}>
-          <LineIcon name="notes" size={28} color={tile.on} />
-        </View>
-      )}
-      <View style={ui.rowText}>
-        <Text numberOfLines={2} style={styles.title}>
-          {plainText(note.title)}
-        </Text>
-        {line ? (
-          <Text numberOfLines={1} style={styles.line}>
-            {line}
+    <LitView lit={lit} style={undefined}>
+      <Pressable accessibilityRole="button" onPress={onOpen} style={[ui.row, styles.note]}>
+        <NoteThumb note={page} />
+        <View style={ui.rowText}>
+          <Text numberOfLines={2} style={[styles.title, tallText(title, 17)]}>
+            {title}
           </Text>
-        ) : null}
-      </View>
-    </Pressable>
+          {line ? (
+            <Text numberOfLines={1} style={[styles.line, tallText(line, 15)]}>
+              {line}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    </LitView>
+  );
+}
+
+function RuleRow({ page, lit, onOpen }: RowProps) {
+  return (
+    // The strip itself changes colour, torn end and all.
+    <LitView lit={lit && { ...lit, color: 'transparent' }} style={styles.rule}>
+      <Pressable accessibilityRole="button" onPress={onOpen}>
+        <RuleTape
+          title={plainText(page.title)}
+          pin={page.pinnedToToday ? 'after' : undefined}
+          lit={Boolean(lit)}
+        />
+      </Pressable>
+    </LitView>
   );
 }
 
 export default function NotesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const notes = useNotes();
-  const rules = useRules();
-  const [query, setQuery] = useState('');
+  const { tab, showTab, lit, dim } = useNotesView();
+  const sync = useSync();
+  const queries: Record<PageType, ReturnType<typeof useNotes>> = {
+    item: useNotes(),
+    rule: useRules(),
+  };
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const found = searchNotes(notes.data ?? [], query);
-  const pinned = searchNotes(
-    (rules.data ?? []).filter((rule) => rule.pinnedToToday),
-    query,
-  );
+  const isNotes = tab === 'item';
+  const shown = queries[tab];
+  const base = isNotes ? '/notes' : '/rules';
+  const canAdd = isNotes || (sync.data !== undefined && sync.data.role !== 'user');
+  const Row = isNotes ? NoteRow : RuleRow;
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([notes.refetch(), rules.refetch()]);
+    await shown.refetch();
     setRefreshing(false);
   };
 
@@ -80,28 +87,34 @@ export default function NotesScreen() {
       <PageHeader
         title={t('nav.notes')}
         right={
-          <RoundButton icon="add" label={t('note.new')} onPress={() => router.push('/notes/new')} />
+          <View style={styles.actions}>
+            <RoundButton
+              icon="search"
+              label={t('search.title')}
+              onPress={() => router.push('/search')}
+            />
+            {canAdd ? (
+              <RoundButton
+                icon="add"
+                label={t(isNotes ? 'note.new' : 'rule.new')}
+                onPress={() => router.push(`${base}/new`)}
+              />
+            ) : null}
+          </View>
         }
       />
-      <View style={styles.search}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder={t('note.search')}
-          placeholderTextColor={colors.textSecondary}
-          accessibilityLabel={t('note.search')}
-          autoCorrect={false}
-          returnKeyType="search"
-          style={[ui.input, styles.searchInput]}
-        />
-        <View pointerEvents="none" style={styles.searchIcon}>
-          <LineIcon name="search" color={colors.textSecondary} />
-        </View>
-      </View>
+      <Segments
+        options={[
+          { value: 'item', label: t('nav.notes') },
+          { value: 'rule', label: t('rule.all') },
+        ]}
+        value={tab}
+        onChange={showTab}
+      />
 
       <ScrollView
+        ref={list}
         contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -110,33 +123,28 @@ export default function NotesScreen() {
           />
         }
       >
-        {pinned.map((rule) => (
-          <Pressable
-            key={rule.id}
-            accessibilityRole="button"
-            onPress={() => router.push(`/rules/${rule.id}`)}
-            style={styles.rule}
-          >
-            <RuleTape title={plainText(rule.title)} label={t('rule.house')} />
-          </Pressable>
-        ))}
-        {!notes.data ? (
+        {!shown.data ? (
           <StateView
-            kind={notes.isPending ? 'loading' : 'error'}
-            onRetry={() => void notes.refetch()}
+            kind={shown.isPending ? 'loading' : 'error'}
+            onRetry={() => void shown.refetch()}
           />
-        ) : found.length === 0 ? (
-          <StateView
-            kind="empty"
-            message={t(notes.data.length === 0 ? 'note.empty' : 'note.noMatches')}
-          />
+        ) : shown.data.length === 0 ? (
+          <StateView kind="empty" message={t(isNotes ? 'note.empty' : 'rule.empty')} />
         ) : (
-          found.map((note, index) => (
-            <NoteRow
-              key={note.id}
-              note={note}
-              index={index}
-              onOpen={() => router.push(`/notes/${note.id}`)}
+          shown.data.map((page) => (
+            <Row
+              key={page.id}
+              page={page}
+              onOpen={() => router.push(`${base}/${page.id}`)}
+              lit={
+                page.id === lit
+                  ? {
+                      color: LIT_COLOR,
+                      onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
+                      onEnd: dim,
+                    }
+                  : undefined
+              }
             />
           ))
         )}
@@ -146,13 +154,10 @@ export default function NotesScreen() {
 }
 
 const styles = StyleSheet.create({
-  search: { marginHorizontal: spacing.page },
-  searchInput: { paddingLeft: 46 },
-  searchIcon: { position: 'absolute', left: 14, top: 15 },
-  list: { paddingTop: spacing.sm, paddingBottom: spacing.xl },
-  rule: { marginTop: spacing.sm, marginBottom: spacing.sm },
-  row: { minHeight: 84, gap: 14 },
-  tile: { width: 60, height: 60, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
+  note: { minHeight: 84, gap: 14 },
   title: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 22, color: colors.ink },
   line: { ...type.meta, fontSize: 15, lineHeight: 20 },
+  rule: { marginBottom: 12 },
 });

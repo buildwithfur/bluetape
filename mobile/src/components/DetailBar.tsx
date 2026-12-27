@@ -6,7 +6,7 @@ import { spacing, type } from '../theme';
 import { RoundButton } from './ui';
 
 /** The top of a screen that opens from another one. */
-export function DetailBar({ title, right }: { title: string; right?: ReactNode }) {
+export function DetailBar({ title = '', right }: { title?: string; right?: ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
 

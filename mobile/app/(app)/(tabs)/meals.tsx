@@ -14,6 +14,7 @@ import {
   useSync,
 } from '../../../src/api';
 import { WeekStrip } from '../../../src/components/Calendar';
+import { Segments } from '../../../src/components/Choices';
 import { FormError, PillButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { DishPhoto, RecipeList } from '../../../src/components/RecipeList';
@@ -29,30 +30,6 @@ type View_ = (typeof VIEWS)[number];
 interface Me {
   userId: string;
   role: FamilyRoleWithOwner;
-}
-
-function Views({ value, onChange }: { value: View_; onChange: (view: View_) => void }) {
-  const { t } = useTranslation();
-  return (
-    <View accessibilityRole="tablist" style={styles.views}>
-      {VIEWS.map((view) => {
-        const selected = view === value;
-        return (
-          <Pressable
-            key={view}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(view)}
-            style={[styles.view, selected && { backgroundColor: colors.ink }]}
-          >
-            <Text style={[styles.viewText, selected && { color: colors.textOnAccent }]}>
-              {t(`meals.view.${view}`)}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
 }
 
 function WeekBar({ week, onMove }: { week: string[]; onMove: (days: number) => void }) {
@@ -334,12 +311,22 @@ export default function MealsScreen() {
       <PageHeader
         title={t('nav.meals')}
         right={
-          view === 'week' && canPlan && dishes.data?.length ? (
+          view === 'recipes' ? (
+            <RoundButton
+              icon="search"
+              label={t('search.title')}
+              onPress={() => router.push('/search')}
+            />
+          ) : view === 'week' && canPlan && dishes.data?.length ? (
             <RoundButton icon="trash" label={t('meals.reset')} onPress={confirmReset} />
           ) : null
         }
       />
-      <Views value={view} onChange={setView} />
+      <Segments
+        options={VIEWS.map((value) => ({ value, label: t(`meals.view.${value}`) }))}
+        value={view}
+        onChange={setView}
+      />
       {view === 'recipes' ? null : (
         <WeekBar week={week} onMove={(days) => setDate(addDays(date, days))} />
       )}
@@ -384,15 +371,6 @@ export default function MealsScreen() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  views: {
-    flexDirection: 'row',
-    marginHorizontal: spacing.page,
-    padding: 4,
-    borderRadius: 24,
-    backgroundColor: colors.backgroundAlt,
-  },
-  view: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  viewText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   weekBar: {
     flexDirection: 'row',
     alignItems: 'center',

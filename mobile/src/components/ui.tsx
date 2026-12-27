@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { LineIcon, type LineIconName } from './LineIcon';
 
@@ -45,6 +53,34 @@ export function RoundButton({
   );
 }
 
+/** A quiet button beside a title or under a field. */
+export function SmallButton({
+  label,
+  icon,
+  style,
+  onPress,
+}: {
+  label: string;
+  icon?: LineIconName;
+  style?: StyleProp<ViewStyle>;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.small,
+        pressed && { backgroundColor: colors.border },
+        style,
+      ]}
+    >
+      {icon ? <LineIcon name={icon} /> : null}
+      <Text style={styles.smallText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function SectionLabel({ title, aside }: { title: string; aside?: string }) {
   return (
     <View style={styles.section}>
@@ -61,22 +97,22 @@ export function LinkRow({
   label,
   value,
   danger = false,
+  plain = false,
   onPress,
 }: {
   label: string;
   value?: string;
   danger?: boolean;
+  /** Without an arrow: it does something here instead of opening a page. */
+  plain?: boolean;
   onPress: () => void;
 }) {
   const color = danger ? colors.errorText : colors.ink;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.linkRow}>
       <Text style={[styles.linkLabel, { color }]}>{label}</Text>
-      {value ? (
-        <Text style={styles.linkValue}>{value}</Text>
-      ) : (
-        <LineIcon name="next" size={20} color={color} />
-      )}
+      {value ? <Text style={styles.linkValue}>{value}</Text> : null}
+      {plain ? null : <LineIcon name="next" size={20} color={color} />}
     </Pressable>
   );
 }
@@ -118,36 +154,34 @@ export function CheckCircle({
 }
 
 export function Stepper({
-  count,
+  value,
+  atLeast,
   onDecrease,
   onIncrease,
-  disabled = false,
 }: {
-  count: number;
+  value: string;
+  atLeast: boolean;
   onDecrease: () => void;
   onIncrease: () => void;
-  disabled?: boolean;
 }) {
   const { t } = useTranslation();
-  const atLeast = count <= 1;
   return (
     <View style={styles.stepper}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('shopping.decreaseQuantity')}
-        disabled={disabled || atLeast}
+        disabled={atLeast}
         onPress={onDecrease}
         style={[styles.stepperButton, atLeast && styles.faded]}
       >
         <LineIcon name="remove" size={24} />
       </Pressable>
       <Text accessibilityLiveRegion="polite" style={styles.stepperCount}>
-        {count}
+        {value}
       </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('shopping.increaseQuantity')}
-        disabled={disabled}
         onPress={onIncrease}
         style={styles.stepperButton}
       >
@@ -245,6 +279,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.backgroundAlt,
   },
+  small: {
+    minHeight: 44,
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: colors.backgroundAlt,
+  },
+  smallText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   section: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -282,7 +327,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepperButton: {
     width: 48,
     height: 48,
@@ -293,11 +338,11 @@ const styles = StyleSheet.create({
   },
   faded: { opacity: 0.4 },
   stepperCount: {
-    minWidth: 40,
+    minWidth: 44,
     textAlign: 'center',
     fontFamily: fonts.display,
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 24,
+    lineHeight: 30,
     color: colors.ink,
   },
   state: {

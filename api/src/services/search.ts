@@ -36,6 +36,7 @@ function toRecipeSearchResult(
     sourceDomain: row.sourceDomain,
     sourceName: row.sourceName,
     sourceImageStorageId: row.sourceImageStorageId,
+    sourceImageUrl: row.sourceImageUrl,
     ingredientCount: row.ingredientCount,
     stepCount: row.stepCount,
     updatedAt: row.updatedAt,

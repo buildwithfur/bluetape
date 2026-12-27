@@ -400,6 +400,31 @@ describe('families', () => {
   });
 });
 
+describe('members of two families', () => {
+  it('opens their other family when they leave one or it is deleted', async () => {
+    const { family, ownerId, memberId } = await familyWithMember();
+    const other = await bodyOf<FamilyDetail>(
+      await request('POST', '/api/v1/families', memberId, { name: 'Other House' }),
+    );
+    const open = (familyId: string) =>
+      request('POST', `/api/v1/families/${familyId}/current`, memberId);
+
+    await open(family.id);
+    await request('POST', `/api/v1/families/${family.id}/leave`, memberId);
+    expect(await getProfile(memberId)).toMatchObject({ currentFamilyId: other.id });
+
+    await request('POST', `/api/v1/invites/${family.inviteToken}/accept`, memberId, {});
+    expect(await getProfile(memberId)).toMatchObject({ currentFamilyId: family.id });
+    const contents = await request('GET', `/api/v1/families/${family.id}/contents`, ownerId);
+    expect(await contents.json()).toEqual({ tasks: 0, shopping: 0, meals: 0, notes: 0 });
+    expect(
+      (await request('GET', `/api/v1/families/${family.id}/contents`, memberId)).status,
+    ).toBe(403);
+    await request('DELETE', `/api/v1/families/${family.id}`, ownerId);
+    expect(await getProfile(memberId)).toMatchObject({ currentFamilyId: other.id });
+  });
+});
+
 describe('member management', () => {
   it('lets the owner change roles and remove a member, but not the owner', async () => {
     const { family, ownerId, memberId } = await familyWithMember();

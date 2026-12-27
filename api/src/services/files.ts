@@ -13,6 +13,21 @@ import type { R2Storage, StoredObject } from '../storage/r2.js';
 import { requireMember } from './permissions.js';
 import { requireActiveFamily } from './today.js';
 
+export type PhotoStorage = Pick<R2Storage, 'deleteObject'>;
+
+/** Removes photos whose rows are gone. A photo left behind is logged, not thrown. */
+export async function deletePhotos(
+  storage: PhotoStorage | undefined,
+  keys: string[],
+): Promise<void> {
+  if (!storage) return;
+  const results = await Promise.allSettled(keys.map((key) => storage.deleteObject(key)));
+  const failed = keys.filter((_, i) => results[i]?.status === 'rejected');
+  if (failed.length > 0) {
+    console.error(JSON.stringify({ level: 'error', msg: 'photos_not_deleted', keys: failed }));
+  }
+}
+
 export interface RegisteredFile {
   id: string;
   familyId: string;

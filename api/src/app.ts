@@ -206,7 +206,7 @@ export function createApp({
 
   app.route('/api/v1/profile', createProfileRoutes(db));
   app.route('/api/v1/account', createAccountRoutes(db, { deleteClerkUser, fileStorage }));
-  app.route('/api/v1/families', createFamilyRoutes(db));
+  app.route('/api/v1/families', createFamilyRoutes(db, fileStorage));
   app.route('/api/v1/families', createMemberRoutes(db));
   app.route('/api/v1/invites', createInviteRoutes(db));
   app.route('/api/v1', createApiKeyRoutes(db));

@@ -100,13 +100,30 @@ export const acceptInviteSchema = z.object({
 
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
 
+/** How much goes when a family is deleted. */
+export const familyContentsSchema = z.object({
+  /** One-off and repeating. */
+  tasks: z.number().int(),
+  shopping: z.number().int(),
+  /** Planned dishes and recipes. */
+  meals: z.number().int(),
+  /** Notes and house rules. */
+  notes: z.number().int(),
+});
+
+export type FamilyContents = z.infer<typeof familyContentsSchema>;
+
 export const accountDeletionPreviewSchema = z.object({
+  /** The caller's open work in families that go on without them. */
+  tasks: z.number().int(),
   ownedFamilies: z.array(
     z.object({
       id: z.string(),
       name: z.string(),
       /** Who takes the family over; null when it is deleted with the account. */
       newOwner: z.string().nullable(),
+      /** What goes with the family; null when it lives on. */
+      contents: familyContentsSchema.nullable(),
     }),
   ),
 });

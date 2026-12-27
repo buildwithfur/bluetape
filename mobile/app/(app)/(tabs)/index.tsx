@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import { useMembers, useSync, useToggleWork } from '../../../src/api';
 import { MonthCalendar, WeekStrip } from '../../../src/components/Calendar';
-import { DayRow, PersonSection, TapeStrip, type Lit } from '../../../src/components/day';
+import { DayRow, PersonSection, TapeStrip } from '../../../src/components/day';
+import type { Lit } from '../../../src/components/Lit';
 import {
   othersFirst,
   PLAIN_TAPE,
@@ -19,7 +20,7 @@ import { RuleTape } from '../../../src/components/Tape';
 import { SectionLabel, StateView, ui } from '../../../src/components/ui';
 import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
-import { EVERYONE, useDayView } from '../../../src/dayView';
+import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
 import { plainText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
@@ -146,12 +147,21 @@ function DayScreen({ base }: { base: SyncResponse }) {
 
   // Owners and admins run the household; everyone else starts on their own day.
   const own = base.role === 'user';
-  const who = view.who ?? (own ? base.profile.userId : EVERYONE);
+  const all = sync.data ? dayItems(sync.data) : [];
+  const nobodys = (item: WorkItem) =>
+    !people.some((person) => person.userId === item.assigneeId);
+  const nobody = members.data !== undefined && all.some(nobodys);
+  // Someone who has left, or work that is no longer nobody's, can't stay picked.
+  const canPick =
+    view.who === EVERYONE ||
+    (view.who === NOBODY ? nobody : people.some((person) => person.userId === view.who));
+  const who = view.who && canPick ? view.who : own ? base.profile.userId : EVERYONE;
   const ownDay = own && who === base.profile.userId;
   const shows = (item: WorkItem) =>
-    who === EVERYONE || item.assigneeId === who || (ownDay && item.assigneeId === null);
-
-  const all = sync.data ? dayItems(sync.data) : [];
+    who === EVERYONE ||
+    item.assigneeId === who ||
+    (who === NOBODY && nobodys(item)) ||
+    (ownDay && item.assigneeId === null);
   const items = all.filter(shows);
 
   // Saved work must be on show, so a filter that hides it gives way.
@@ -251,7 +261,12 @@ function DayScreen({ base }: { base: SyncResponse }) {
       )}
 
       {people.length > 1 ? (
-        <PeopleFilter people={people} selected={who} onSelect={view.showWho} />
+        <PeopleFilter
+          people={people}
+          nobody={nobody}
+          selected={who}
+          onSelect={view.showWho}
+        />
       ) : null}
 
       <ScrollView
@@ -280,6 +295,16 @@ function DayScreen({ base }: { base: SyncResponse }) {
             />
           ) : (
             <>
+              {sync.data.pinnedRules.map((rule) => (
+                <Pressable
+                  key={rule.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/rules/${rule.id}`)}
+                  style={styles.rule}
+                >
+                  <RuleTape title={plainText(rule.title)} pin="before" />
+                </Pressable>
+              ))}
               {items.length === 0 ? (
                 <Text style={styles.empty}>{t('today.nothingPlanned')}</Text>
               ) : (
@@ -294,16 +319,6 @@ function DayScreen({ base }: { base: SyncResponse }) {
                   }
                 />
               )}
-              {sync.data.pinnedRules.map((rule) => (
-                <Pressable
-                  key={rule.id}
-                  accessibilityRole="button"
-                  onPress={() => router.push(`/rules/${rule.id}`)}
-                  style={styles.rule}
-                >
-                  <RuleTape title={plainText(rule.title)} label={t('rule.house')} />
-                </Pressable>
-              ))}
             </>
           )}
         </View>
@@ -361,7 +376,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: { paddingBottom: spacing.page },
   groups: { gap: 12 },
-  rule: { marginTop: spacing.md },
+  rule: { marginBottom: 12 },
   empty: {
     ...type.body,
     color: colors.textSecondary,

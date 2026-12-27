@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RecipeDetail } from '@bluetape/core/contracts';
+import { useAiPermission } from '../../../src/aiPermission';
 import {
   useAddRecipeToShopping,
   useFamily,
@@ -33,6 +34,7 @@ function useRecipeReading(detail: RecipeDetail) {
   const { i18n } = useTranslation();
   const family = useFamily(detail.recipe.familyId);
   const translate = useTranslate();
+  const { withAi } = useAiPermission();
   const [picked, setPicked] = useState<string | null>(null);
   const fields = recipeFields(detail);
   const saved = savedLanguage(detail) ?? i18n.language;
@@ -57,9 +59,13 @@ function useRecipeReading(detail: RecipeDetail) {
     busy: translate.isPending,
     failed: translate.isError,
     pick: (next: string) => {
-      setPicked(next);
-      translate.reset();
-      if (!isStored(next)) translate.mutate({ fields, locale: next });
+      const show = () => {
+        setPicked(next);
+        translate.reset();
+        if (!isStored(next)) translate.mutate({ fields, locale: next });
+      };
+      if (isStored(next)) show();
+      else withAi(show);
     },
   };
 }

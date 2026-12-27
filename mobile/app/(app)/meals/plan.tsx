@@ -24,6 +24,7 @@ import {
   type SuggestMealsInput,
 } from '@bluetape/core/contracts/meals';
 import { calendarDateSchema } from '@bluetape/core/contracts/today';
+import { useAiPermission } from '../../../src/aiPermission';
 import {
   suggestMeals,
   usePlannedDishes,
@@ -179,6 +180,7 @@ function Review({
 export default function PlanMealsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const { withAi } = useAiPermission();
   const params = useLocalSearchParams<{ date?: string; span?: string }>();
   const today = todayInSingapore();
   const asked = calendarDateSchema.safeParse(params.date).data ?? today;
@@ -368,7 +370,7 @@ export default function PlanMealsScreen() {
           tone="accent"
           label={t('meals.makePlan')}
           disabled={slots.length === 0}
-          onPress={() => void plan()}
+          onPress={() => withAi(() => void plan())}
         />
       </View>
     </>
@@ -435,7 +437,7 @@ export default function PlanMealsScreen() {
             </View>
             <View style={styles.footer}>
               {phase.notSetUp ? null : (
-                <PillButton tone="accent" label={t('action.retry')} onPress={() => void plan()} />
+                <PillButton tone="accent" label={t('action.retry')} onPress={() => withAi(() => void plan())} />
               )}
               <LinkButton
                 label={t(phase.notSetUp ? 'action.back' : 'action.edit')}

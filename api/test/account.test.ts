@@ -427,8 +427,9 @@ describe('DELETE /api/v1/account', () => {
     const photoId = await insertPhoto(seed.familyId);
 
     expect(await previewDeletion(seed.ownerId)).toEqual({
+      tasks: 0,
       ownedFamilies: [
-        { id: seed.familyId, name: 'Household A', newOwner: seed.adminId },
+        { id: seed.familyId, name: 'Household A', newOwner: seed.adminId, contents: null },
       ],
     });
 
@@ -465,7 +466,16 @@ describe('DELETE /api/v1/account', () => {
     await insertTask(familyId, seed.outsiderId);
 
     expect(await previewDeletion(seed.outsiderId)).toEqual({
-      ownedFamilies: [{ id: familyId, name: 'Household B', newOwner: null }],
+      // The task goes with the family, so it isn't handed back to anyone.
+      tasks: 0,
+      ownedFamilies: [
+        {
+          id: familyId,
+          name: 'Household B',
+          newOwner: null,
+          contents: { tasks: 1, shopping: 0, meals: 0, notes: 0 },
+        },
+      ],
     });
 
     const response = await deleteAccount(seed.outsiderId);

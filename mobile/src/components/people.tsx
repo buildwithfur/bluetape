@@ -26,6 +26,8 @@ export const PLAIN_TAPE: Tape = {
   glow: '#0C1A301F',
 };
 
+export const NOBODY_TAPE: Tape = { color: colors.border, on: colors.ink, glow: colors.border };
+
 export interface Person {
   userId: string;
   name: string;

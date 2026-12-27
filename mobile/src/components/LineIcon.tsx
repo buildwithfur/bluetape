@@ -34,6 +34,13 @@ const SHAPES = {
       <Path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
     </>
   ),
+  pin: <Path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7" />,
+  camera: (
+    <>
+      <Path d="M4 8h4l1.5-3h5L16 8h4v11H4z" />
+      <Circle cx={12} cy={13} r={3.5} />
+    </>
+  ),
   search: (
     <>
       <Circle cx={11} cy={11} r={6} />

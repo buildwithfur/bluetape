@@ -1,46 +1,132 @@
-import { useLocalSearchParams } from 'expo-router';
+import type { Page } from '@bluetape/core/contracts/pages';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { usePage } from '../../../src/api';
+import { useMembers, usePage, useRemovePage, useSavePage, useSync } from '../../../src/api';
 import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
+import { FormError } from '../../../src/components/form';
 import { NoteText } from '../../../src/components/NoteText';
-import { StateView, ui } from '../../../src/components/ui';
-import { shortDate, todayInSingapore } from '../../../src/dates';
-import { plainText } from '../../../src/text';
+import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
+import { Tape } from '../../../src/components/Tape';
+import { SmallButton, StateView, ui } from '../../../src/components/ui';
+import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
+
+function PageDetail({ page }: { page: Page }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const sync = useSync();
+  const members = useMembers(page.familyId);
+  const save = useSavePage();
+  const remove = useRemovePage();
+
+  const canEdit = sync.data !== undefined && sync.data.role !== 'user';
+  const isRule = page.type === 'rule';
+  const title = plainText(page.title);
+  const author = members.data?.find((member) => member.userId === page.createdBy);
+  const pinned = save.isPending
+    ? (save.variables.pinnedToToday ?? false)
+    : (page.pinnedToToday ?? false);
+
+  return (
+    <>
+      <DetailBar
+        right={
+          canEdit ? (
+            <SmallButton
+              label={t('action.edit')}
+              onPress={() => router.push({ pathname: '/notes/edit', params: { id: page.id } })}
+            />
+          ) : null
+        }
+      />
+      <ScrollView>
+        {isRule ? (
+          <Tape color={colors.kraft} size="rule">
+            <Text accessibilityRole="header" style={[styles.ruleTitle, tallText(title, 28)]}>
+              {title}
+            </Text>
+          </Tape>
+        ) : null}
+        <View style={styles.content}>
+          {page.photoId ? <AuthedImage fileId={page.photoId} style={styles.photo} /> : null}
+          {isRule ? null : (
+            <View>
+              <Text accessibilityRole="header" style={[styles.title, tallText(title, 32)]}>
+                {title}
+              </Text>
+              {page.location ? (
+                <Text style={styles.location}>{plainText(page.location)}</Text>
+              ) : null}
+            </View>
+          )}
+          {page.content ? <NoteText source={page.content} /> : null}
+          <Rows>
+            {isRule && canEdit ? (
+              <SwitchRow
+                label={t('rule.showOnToday')}
+                value={pinned}
+                onChange={(pinnedToToday) =>
+                  save.mutate({
+                    pageId: page.id,
+                    type: 'rule',
+                    title: page.title,
+                    content: page.content,
+                    pinnedToToday,
+                  })
+                }
+              />
+            ) : null}
+            {author ? (
+              <ValueRow
+                label={t('task.addedBy')}
+                value={author.you ? t('family.you') : author.displayName}
+              />
+            ) : null}
+            {canEdit ? (
+              <DeleteRow
+                question={t('task.deleteConfirm', { title })}
+                busy={remove.isPending}
+                onDelete={() => remove.mutate(page.id, { onSuccess: () => router.back() })}
+              />
+            ) : null}
+          </Rows>
+          <FormError
+            message={
+              remove.isError
+                ? t('common.deleteFailed')
+                : save.isError
+                  ? t('common.saveFailed')
+                  : null
+            }
+          />
+        </View>
+      </ScrollView>
+    </>
+  );
+}
 
 /** A note or a house rule. */
 export default function PageScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const page = usePage(id);
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
-      <DetailBar title={page.data ? plainText(page.data.title) : ''} />
-      {!page.data ? (
-        <StateView
-          kind={page.isPending ? 'loading' : 'error'}
-          message={page.isError ? t('page.loadFailed') : undefined}
-          onRetry={() => void page.refetch()}
-        />
+      {page.data ? (
+        <PageDetail page={page.data} />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {page.data.photoId ? (
-            <AuthedImage fileId={page.data.photoId} style={styles.photo} />
-          ) : null}
-          {page.data.location ? (
-            <Text style={styles.location}>{plainText(page.data.location)}</Text>
-          ) : null}
-          <NoteText source={page.data.content} />
-          <Text style={type.meta}>
-            {t('page.updated', {
-              date: shortDate(todayInSingapore(new Date(page.data.updatedAt)), i18n.language),
-            })}
-          </Text>
-        </ScrollView>
+        <>
+          <DetailBar />
+          <StateView
+            kind={page.isPending ? 'loading' : 'error'}
+            message={page.isError ? t('page.loadFailed') : undefined}
+            onRetry={() => void page.refetch()}
+          />
+        </>
       )}
     </SafeAreaView>
   );
@@ -53,6 +139,21 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
   },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md },
-  location: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 23, color: colors.ink },
+  photo: { width: '100%', height: 200, borderRadius: radius.md },
+  title: { ...type.largeTitle, fontSize: 32, lineHeight: 36 },
+  ruleTitle: {
+    flex: 1,
+    paddingVertical: 6,
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 32,
+    letterSpacing: -0.56,
+    color: colors.ink,
+  },
+  location: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 17,
+    lineHeight: 24,
+    color: colors.textSecondary,
+  },
 });

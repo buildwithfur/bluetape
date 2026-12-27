@@ -130,7 +130,7 @@ export function PillButton({
 }: {
   label: string;
   onPress: () => void;
-  tone?: 'solid' | 'accent' | 'outline';
+  tone?: 'solid' | 'accent' | 'outline' | 'danger';
   busy?: boolean;
   disabled?: boolean;
   icon?: ReactNode;
@@ -228,6 +228,8 @@ const styles = StyleSheet.create({
   pillAccentPressed: { backgroundColor: colors.accentHover },
   pillOutline: { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.background },
   pillOutlinePressed: { backgroundColor: colors.surfaceActive },
+  pillDanger: { backgroundColor: colors.errorText },
+  pillDangerPressed: { opacity: 0.85 },
   pillDisabled: { opacity: 0.45 },
   pillText: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   link: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
@@ -264,5 +266,6 @@ const styles = StyleSheet.create({
 const PILL = {
   solid: { rest: styles.pillSolid, pressed: styles.pillSolidPressed },
   accent: { rest: styles.pillAccent, pressed: styles.pillAccentPressed },
+  danger: { rest: styles.pillDanger, pressed: styles.pillDangerPressed },
   outline: { rest: styles.pillOutline, pressed: styles.pillOutlinePressed },
 };

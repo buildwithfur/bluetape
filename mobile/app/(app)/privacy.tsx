@@ -22,7 +22,7 @@ const SECTIONS = [
   },
   {
     title: 'AI',
-    body: 'When you ask for a meal plan, the diet, cuisines, ingredients and dish names you enter are sent through OpenRouter to an AI model. Translating household content sends that text the same way.',
+    body: 'If you allow AI features, the diet, cuisines, ingredients and dish names you enter for a meal plan, the recipe page or video you link to, and household text you translate are sent to OpenRouter. It passes them on to Google or DeepInfra, who run the AI. You can turn this off under Family.',
   },
   {
     title: 'Retention',

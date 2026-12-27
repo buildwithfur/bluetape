@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native';
-import { EVERYONE } from '../dayView';
+import { EVERYONE, NOBODY } from '../dayView';
 import { colors, fonts } from '../theme';
-import { PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 
 const EDGE = 14;
 /** Five fit across the screen; more scroll. */
@@ -10,10 +10,13 @@ const ACROSS = 5;
 
 export function PeopleFilter({
   people,
+  nobody,
   selected,
   onSelect,
 }: {
   people: Person[];
+  /** Whether some work belongs to nobody. */
+  nobody: boolean;
   selected: string;
   onSelect: (id: string) => void;
 }) {
@@ -27,6 +30,9 @@ export function PeopleFilter({
       label: person.name,
       tape: person.tape,
     })),
+    ...(nobody
+      ? [{ id: NOBODY, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE }]
+      : []),
   ];
   return (
     <ScrollView

@@ -1,8 +1,9 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type {
   AcceptInviteInput,
   AcceptInviteResult,
+  FamilyContents,
   FamilyDetail,
   FamilyMember,
   FamilySummary,
@@ -12,12 +13,18 @@ import type { Database } from '../db/client.js';
 import {
   families,
   familyMembers,
+  files,
+  groceryItems,
+  pages,
+  plannedDishes,
+  recipes,
   routines,
   tasks,
   userProfiles,
 } from '../db/schema.js';
 import type { FamilyRole } from '../auth/context.js';
 import { AppError } from '../lib/errors.js';
+import { deletePhotos, type PhotoStorage } from './files.js';
 import {
   assertFamily,
   ensureUserRow,
@@ -30,6 +37,14 @@ import {
   type FamilyRow,
   type MembershipRow,
 } from './permissions.js';
+
+type FamilyTable =
+  | typeof tasks
+  | typeof routines
+  | typeof groceryItems
+  | typeof plannedDishes
+  | typeof recipes
+  | typeof pages;
 
 function generateInviteToken(): string {
   return randomBytes(16).toString('base64url');
@@ -222,14 +237,53 @@ export async function renameFamily(
   return getFamily(db, familyId, userId);
 }
 
-/** Deletes the family; every family-scoped table cascades from the FK. */
+/** How much a family holds, for the person about to delete it. */
+export async function countContents(
+  db: Pick<Database, '$count'>,
+  familyId: string,
+): Promise<FamilyContents> {
+  const count = (table: FamilyTable) => db.$count(table, eq(table.familyId, familyId));
+  const [once, repeating, shopping, dishes, saved, notes] = await Promise.all(
+    [tasks, routines, groceryItems, plannedDishes, recipes, pages].map(count),
+  );
+  return { tasks: once! + repeating!, shopping: shopping!, meals: dishes! + saved!, notes: notes! };
+}
+
+export async function getFamilyContents(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<FamilyContents> {
+  await requireOwner(db, familyId, userId);
+  return countContents(db, familyId);
+}
+
+/**
+ * Deletes a family inside a transaction; every family-scoped table cascades
+ * from the FK. Gives back its photo keys, to delete once the transaction holds.
+ */
+export async function deleteFamilyRows(
+  tx: Pick<Database, 'select' | 'update' | 'delete'>,
+  familyId: string,
+): Promise<string[]> {
+  const photos = await tx
+    .select({ key: files.key })
+    .from(files)
+    .where(eq(files.familyId, familyId));
+  await showAnotherFamily(tx, familyId);
+  await tx.delete(families).where(eq(families.id, familyId));
+  return photos.map((photo) => photo.key);
+}
+
 export async function removeFamily(
   db: Database,
+  storage: PhotoStorage | undefined,
   familyId: string,
   userId: string,
 ): Promise<void> {
   await requireOwner(db, familyId, userId);
-  await db.delete(families).where(eq(families.id, familyId));
+  const photoKeys = await db.transaction((tx) => deleteFamilyRows(tx, familyId));
+  await deletePhotos(storage, photoKeys);
 }
 
 export async function setCurrentFamily(
@@ -331,6 +385,30 @@ export async function acceptInvite(
   };
 }
 
+/** Opens another of a person's families, or none, in place of one they are out of. */
+async function showAnotherFamily(
+  tx: Pick<Database, 'update'>,
+  familyId: string,
+  userId?: string,
+): Promise<void> {
+  await tx
+    .update(userProfiles)
+    .set({
+      currentFamilyId: sql`(
+        select ${familyMembers.familyId} from ${familyMembers}
+        where ${familyMembers.userId} = ${userProfiles.userId}
+          and ${familyMembers.familyId} <> ${familyId}
+        order by ${familyMembers.joinedAt} limit 1
+      )`,
+    })
+    .where(
+      and(
+        eq(userProfiles.currentFamilyId, familyId),
+        userId ? eq(userProfiles.userId, userId) : undefined,
+      ),
+    );
+}
+
 /** Hands a departing member's tasks and routines back to anyone. */
 async function releaseWork(
   tx: Pick<Database, 'update'>,
@@ -370,15 +448,7 @@ export async function leaveFamily(
         ),
       );
     await releaseWork(tx, familyId, userId);
-    await tx
-      .update(userProfiles)
-      .set({ currentFamilyId: null })
-      .where(
-        and(
-          eq(userProfiles.userId, userId),
-          eq(userProfiles.currentFamilyId, familyId),
-        ),
-      );
+    await showAnotherFamily(tx, familyId, userId);
   });
 }
 
@@ -462,14 +532,6 @@ export async function removeMember(
   await db.transaction(async (tx) => {
     await tx.delete(familyMembers).where(eq(familyMembers.id, membership.id));
     await releaseWork(tx, familyId, targetUserId);
-    await tx
-      .update(userProfiles)
-      .set({ currentFamilyId: null })
-      .where(
-        and(
-          eq(userProfiles.userId, targetUserId),
-          eq(userProfiles.currentFamilyId, familyId),
-        ),
-      );
+    await showAnotherFamily(tx, familyId, targetUserId);
   });
 }

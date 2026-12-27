@@ -258,6 +258,7 @@ export const recipeSearchResultSchema = z.object({
   sourceDomain: z.string(),
   sourceName: z.string().nullable(),
   sourceImageStorageId: idSchema.nullable(),
+  sourceImageUrl: z.string().nullable(),
   ingredientCount: z.number().int(),
   stepCount: z.number().int(),
   updatedAt: unixMsSchema,

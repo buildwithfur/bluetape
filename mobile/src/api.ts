@@ -9,13 +9,17 @@ import type {
   SuggestMealsInput,
 } from '@bluetape/core/contracts/meals';
 import type {
+  AcceptInviteResult,
   AccountDeletionPreview,
+  FamilyContents,
   FamilyDetail,
   FamilyMember,
   FamilyRole,
   FamilySummary,
   GroceryItem,
+  InviteLookup,
   Page,
+  Profile,
   Recipe,
   RecipeDetail,
   Routine,
@@ -40,6 +44,7 @@ import {
 } from '@bluetape/core/contracts/translations';
 import type { Schedule } from '@bluetape/core/schedule';
 import { todayInSingapore } from './dates';
+import { countOf } from './shopping';
 import { fieldKey } from './recipeLanguage';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 
@@ -154,38 +159,64 @@ export function useAccountDeletion() {
 }
 
 /** One household, with its invite code for owners and admins. */
-export function useFamily(familyId: string) {
+export function useFamily(familyId: string | undefined) {
   return useQuery({
-    queryKey: qk.family(familyId),
+    enabled: Boolean(familyId),
+    queryKey: qk.family(familyId ?? ''),
     queryFn: ({ signal }) =>
-      apiClient.get<FamilyDetail>(`/api/v1/families/${encodeURIComponent(familyId)}`, { signal }),
+      apiClient.get<FamilyDetail>(`/api/v1/families/${encodeURIComponent(familyId!)}`, { signal }),
   });
 }
 
-export function useCreateFamily() {
+/**
+ * Changes which family is on show. Everything held was the last family's, so
+ * it all goes and what is on screen loads again.
+ */
+function useOpenFamily<TInput, TResult>(change: (input: TInput) => Promise<TResult>) {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (name: string) =>
-      apiClient.post<FamilyDetail>('/api/v1/families', { name }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: qk.families() });
-      await queryClient.invalidateQueries({ queryKey: ['sync'] });
-    },
+  return useMutation({ mutationFn: change, onSuccess: () => queryClient.resetQueries() });
+}
+
+export const useCreateFamily = () =>
+  useOpenFamily((name: string) => apiClient.post<FamilyDetail>('/api/v1/families', { name }));
+
+const invitePath = (token: string) => `/api/v1/invites/${encodeURIComponent(token)}`;
+
+export const lookUpInvite = (token: string, signal?: AbortSignal) =>
+  apiClient.get<InviteLookup>(invitePath(token), { signal });
+
+export function useInvite(token: string) {
+  return useQuery({
+    queryKey: ['invite', token],
+    queryFn: ({ signal }) => lookUpInvite(token, signal),
+    retry: false,
   });
 }
 
-export function useJoinFamily() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (token: string) =>
-      apiClient.post<FamilyDetail>(`/api/v1/invites/${encodeURIComponent(token)}/accept`, {}),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: qk.families() });
-      await queryClient.invalidateQueries({ queryKey: ['sync'] });
-    },
+/** Joins, or opens the family for someone already in it. */
+export const useJoinFamily = () =>
+  useOpenFamily((token: string) =>
+    apiClient.post<AcceptInviteResult>(`${invitePath(token)}/accept`, {}),
+  );
+
+export const useSwitchFamily = () =>
+  useOpenFamily((familyId: string) => apiClient.post<FamilyDetail>(familyPath(familyId, '/current')));
+
+export const useLeaveFamily = () =>
+  useOpenFamily((familyId: string) => apiClient.post<void>(familyPath(familyId, '/leave')));
+
+export const useDeleteFamily = () =>
+  useOpenFamily((familyId: string) => apiClient.delete<void>(familyPath(familyId)));
+
+export function useFamilyContents(familyId: string | undefined) {
+  return useQuery({
+    queryKey: ['family-contents', familyId ?? ''],
+    queryFn: ({ signal }) =>
+      apiClient.get<FamilyContents>(familyPath(familyId!, '/contents'), { signal }),
+    enabled: Boolean(familyId),
+    staleTime: 0,
   });
 }
-
 
 export function useSync(date = todayInSingapore()) {
   const currentDate = todayInSingapore();
@@ -290,7 +321,9 @@ export const useRenameFamily = (familyId: string) =>
   useChangeFamily((name: string) => apiClient.patch<FamilyDetail>(familyPath(familyId), { name }));
 
 export const useNewInviteCode = (familyId: string) =>
-  useChangeFamily((_: void) => apiClient.post<FamilyDetail>(familyPath(familyId, '/invite-token')));
+  useChangeFamily((_: void) =>
+    apiClient.post<{ inviteToken: string }>(familyPath(familyId, '/invite-token')),
+  );
 
 export const useSetMemberRole = (familyId: string) =>
   useChangeFamily(({ userId, role }: { userId: string; role: FamilyRole }) =>
@@ -304,9 +337,6 @@ export const useRemoveMember = (familyId: string) =>
   useChangeFamily((userId: string) =>
     apiClient.delete<void>(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
   );
-
-export const useLeaveFamily = (familyId: string) =>
-  useChangeFamily((_: void) => apiClient.post<void>(familyPath(familyId, '/leave')));
 
 export function useSearch(query: string) {
   const q = query.trim();
@@ -342,6 +372,18 @@ function patchSync(
     if (data) queryClient.setQueryData(key, patch(data));
   }
   return snapshots;
+}
+
+/** Allows or stops AI for the signed-in person. */
+export function useSetAiConsent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (aiConsent: boolean) =>
+      apiClient.patch<Profile>('/api/v1/profile', { aiConsent }),
+    onSuccess: ({ aiConsent }) => {
+      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent } }));
+    },
+  });
 }
 
 /** Refetches everything a change to a task or routine shows up in. */
@@ -564,6 +606,35 @@ export function useToggleGroceryBought() {
   });
 }
 
+/** One more or one less. The number moves at once and the server has the last word. */
+export function useAdjustGroceryCount() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // In order, so quick taps all count.
+    scope: { id: 'grocery-count' },
+    mutationFn: ({ id, delta }: { id: string; delta: 1 | -1 }) =>
+      apiClient.post<GroceryItem>(`/api/v1/grocery-items/${encodeURIComponent(id)}/count`, {
+        delta,
+      }),
+    onMutate: async ({ id, delta }) => {
+      await queryClient.cancelQueries({ queryKey: ['shopping'] });
+      queryClient.setQueriesData<GroceryItem[]>({ queryKey: ['shopping'] }, (rows) =>
+        rows?.map((row) =>
+          row.id === id
+            ? { ...row, count: Math.max(1, countOf(row) + delta), quantity: null }
+            : row,
+        ),
+      );
+    },
+    onSettled: () => {
+      // Another tap is still on its way: its answer would be stale here.
+      if (queryClient.isMutating({ mutationKey: ['grocery-count'] }) > 1) return undefined;
+      return queryClient.invalidateQueries({ queryKey: ['shopping'] });
+    },
+    mutationKey: ['grocery-count'],
+  });
+}
+
 export function useRemoveGroceryItem() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -777,15 +848,6 @@ export function useTranslate() {
       queryClient.setQueryData(translationsKey(fields, locale), after);
       if (after.missing.length > 0) throw new Error('Some lines were not translated');
     },
-  });
-}
-
-export function useGroceryItem(itemId: string | undefined) {
-  return useQuery({
-    queryKey: ['grocery-item', itemId ?? ''] as const,
-    queryFn: ({ signal }) =>
-      apiClient.get<GroceryItem>(`/api/v1/grocery-items/${encodeURIComponent(itemId!)}`, { signal }),
-    enabled: Boolean(itemId),
   });
 }
 

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,10 +9,10 @@ import { ClockTime, PersonSection } from '../../../src/components/day';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { othersFirst, toPeople, type Tape } from '../../../src/components/people';
 import { PeopleFilter } from '../../../src/components/PeopleFilter';
-import { StateView, ui } from '../../../src/components/ui';
+import { RoundButton, StateView, ui } from '../../../src/components/ui';
 import { dayAndDate, todayInSingapore } from '../../../src/dates';
 import { byNextDay, groupByPerson, scheduleDays, type WorkItem } from '../../../src/day';
-import { EVERYONE } from '../../../src/dayView';
+import { EVERYONE, NOBODY } from '../../../src/dayView';
 import { useScheduleText } from '../../../src/schedule';
 import { noteSummary } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
@@ -68,23 +68,38 @@ function WorkRow({ item, tape, today }: { item: WorkItem; tape?: Tape; today: st
 /** Every unfinished task and every repeat, by person, whatever its day. */
 export default function AllTasksScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const sync = useSync();
   const members = useMembers(sync.data?.family.id);
   const work = useAllWork(sync.data?.role);
-  const [who, setWho] = useState(EVERYONE);
+  const params = useLocalSearchParams<{ who?: string }>();
+  const [picked, setWho] = useState(params.who ?? EVERYONE);
   const [folded, setFolded] = useState<string[]>([]);
   const today = todayInSingapore();
 
   const people = othersFirst(toPeople(members.data ?? []));
-  const groups = groupByPerson(byNextDay(work.data ?? [], today), people).filter(
-    ({ person }) => who === EVERYONE || person?.userId === who,
+  const all = groupByPerson(byNextDay(work.data ?? [], today), people);
+  const nobody = all.some((group) => !group.person);
+  // The last of nobody's work can go while it is on show.
+  const who = picked === NOBODY && work.data && !nobody ? EVERYONE : picked;
+  const groups = all.filter(
+    ({ person }) => who === EVERYONE || (person?.userId ?? NOBODY) === who,
   );
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
-      <DetailBar title={t('task.all')} />
-      {people.length > 1 ? (
-        <PeopleFilter people={people} selected={who} onSelect={setWho} />
+      <DetailBar
+        title={t('task.all')}
+        right={
+          <RoundButton
+            icon="search"
+            label={t('search.title')}
+            onPress={() => router.push('/search')}
+          />
+        }
+      />
+      {people.length > 1 || nobody ? (
+        <PeopleFilter people={people} nobody={nobody} selected={who} onSelect={setWho} />
       ) : null}
       {!work.data || !members.data ? (
         <StateView

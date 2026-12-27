@@ -8,6 +8,11 @@ export function inListOrder(items: GroceryItem[]): GroceryItem[] {
   );
 }
 
+/** The amount as a number, read the way the server reads an old text amount. */
+export function countOf(item: Pick<GroceryItem, 'count' | 'quantity'>): number {
+  return Math.max(1, item.count ?? (Number.parseInt(item.quantity ?? '', 10) || 1));
+}
+
 /** How much to buy. Items from the previous app may carry it as text, such as "2 kg". */
 export function quantityOf(item: GroceryItem): string {
   return item.count === null && item.quantity ? item.quantity : String(item.count ?? 1);

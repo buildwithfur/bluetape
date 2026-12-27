@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, ne, notInArray, type SQL } from 'drizzle-orm';
 import type { AccountDeletionPreview } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
 import {
@@ -7,10 +7,12 @@ import {
   deletionRequests,
   families,
   familyMembers,
-  files,
+  routines,
+  tasks,
   users,
 } from '../db/schema.js';
-import type { R2Storage } from '../storage/r2.js';
+import { countContents, deleteFamilyRows } from './families.js';
+import { deletePhotos, type PhotoStorage } from './files.js';
 
 /** The subset of a Clerk user that the local mirror keeps. */
 export interface ClerkUserInput {
@@ -100,12 +102,28 @@ export async function previewAccountDeletion(
   userId: string,
 ): Promise<AccountDeletionPreview> {
   const owned = await ownedFamilies(db, userId);
+  const goingToo = owned.filter(({ successor }) => !successor).map(({ id }) => id);
+  const mine = (table: typeof tasks | typeof routines, open: SQL) =>
+    db.$count(
+      table,
+      and(
+        eq(table.assigneeId, userId),
+        open,
+        goingToo.length > 0 ? notInArray(table.familyId, goingToo) : undefined,
+      ),
+    );
   return {
-    ownedFamilies: owned.map(({ id, name, successor }) => ({
-      id,
-      name,
-      newOwner: successor?.displayName ?? null,
-    })),
+    tasks:
+      (await mine(tasks, eq(tasks.status, 'pending'))) +
+      (await mine(routines, eq(routines.isActive, true))),
+    ownedFamilies: await Promise.all(
+      owned.map(async ({ id, name, successor }) => ({
+        id,
+        name,
+        newOwner: successor?.displayName ?? null,
+        contents: successor ? null : await countContents(db, id),
+      })),
+    ),
   };
 }
 
@@ -126,7 +144,7 @@ export async function previewAccountDeletion(
  */
 export async function deleteUserAccount(
   db: Database,
-  storage: Pick<R2Storage, 'deleteObject'> | undefined,
+  storage: PhotoStorage | undefined,
   userId: string,
 ): Promise<void> {
   const photoKeys = await db.transaction(async (tx) => {
@@ -155,12 +173,7 @@ export async function deleteUserAccount(
             ),
           );
       } else {
-        const photos = await tx
-          .select({ key: files.key })
-          .from(files)
-          .where(eq(files.familyId, id));
-        keys.push(...photos.map((photo) => photo.key));
-        await tx.delete(families).where(eq(families.id, id));
+        keys.push(...(await deleteFamilyRows(tx, id)));
       }
     }
 
@@ -185,18 +198,5 @@ export async function deleteUserAccount(
     return keys;
   });
 
-  if (!storage) return;
-  const results = await Promise.allSettled(
-    photoKeys.map((key) => storage.deleteObject(key)),
-  );
-  const failed = photoKeys.filter((_, i) => results[i].status === 'rejected');
-  if (failed.length > 0) {
-    console.error(
-      JSON.stringify({
-        level: 'error',
-        msg: 'account_delete_photos_failed',
-        keys: failed,
-      }),
-    );
-  }
+  await deletePhotos(storage, photoKeys);
 }

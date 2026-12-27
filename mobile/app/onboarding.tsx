@@ -1,19 +1,27 @@
+import { AppError } from '@bluetape/core/api';
 import { useAuth } from '@clerk/expo';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { useCreateFamily, useFamilies, useJoinFamily } from '../src/api';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { lookUpInvite, useCreateFamily, useFamilies } from '../src/api';
 import { useSignOut } from '../src/auth';
-import { Field, FormError, FormScreen, LinkButton, PillButton } from '../src/components/form';
-import { colors, spacing } from '../src/theme';
+import { Choices, Group } from '../src/components/Choices';
+import { FormError, FormScreen, LinkButton, PillButton } from '../src/components/form';
+import { StateView, ui } from '../src/components/ui';
+import { inviteProblem, inviteToken } from '../src/invite';
+import { fonts, spacing, type } from '../src/theme';
 
-/** Accepts a whole invite link or just the code at the end of it. */
-function inviteToken(input: string): string {
-  const [, token] = input.split('/invite/');
-  return token?.split(/[/?#]/)[0] || input;
-}
-
+/** For someone signed in without a family: join one, or start one. */
 export default function OnboardingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -21,46 +29,18 @@ export default function OnboardingScreen() {
   const { isLoaded, isSignedIn } = useAuth();
   const families = useFamilies();
   const createFamily = useCreateFamily();
-  const joinFamily = useJoinFamily();
-  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [mode, setMode] = useState<'join' | 'start'>('join');
+  const [link, setLink] = useState('');
   const [name, setName] = useState('');
-  const [invite, setInvite] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const joining = mode === 'join';
 
   if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
-  if (!isLoaded || families.isPending) {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={colors.textTertiary} />
-      </View>
-    );
-  }
   if (families.data && families.data.length > 0) return <Redirect href="/" />;
-
-  const submit = async () => {
-    const value = mode === 'create' ? name.trim() : inviteToken(invite.trim());
-    if (!value) {
-      setError(t(mode === 'create' ? 'family.nameRequired' : 'family.inviteRequired'));
-      return;
-    }
-    setError(null);
-    try {
-      if (mode === 'create') await createFamily.mutateAsync(value);
-      else await joinFamily.mutateAsync(value);
-      router.replace('/');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('common.saveFailed'));
-    }
-  };
-
-  const switchMode = () => {
-    setMode(mode === 'create' ? 'join' : 'create');
-    setError(null);
-  };
-
   if (families.isError) {
     return (
-      <FormScreen title={t('family.setupTitle')} description={t('auth.loadFamilyFailed')}>
+      <FormScreen title={t('family.yours')} description={t('auth.loadFamilyFailed')}>
         <PillButton
           label={t('action.retry')}
           busy={families.isFetching}
@@ -70,59 +50,106 @@ export default function OnboardingScreen() {
       </FormScreen>
     );
   }
+  if (!isLoaded || (families.isPending && !busy)) {
+    return (
+      <View style={[ui.screen, styles.centered]}>
+        <StateView kind="loading" />
+      </View>
+    );
+  }
 
-  const busy = createFamily.isPending || joinFamily.isPending;
+  const join = async () => {
+    const token = inviteToken(link);
+    if (!token) return setError(t('family.inviteRequired'));
+    try {
+      await lookUpInvite(token);
+      router.push({ pathname: '/invite/[token]', params: { token } });
+    } catch (cause) {
+      setError(t(`invite.failed.${inviteProblem(cause instanceof AppError ? cause : null)}`));
+    }
+  };
+  const start = async () => {
+    if (!name.trim()) return setError(t('family.nameRequired'));
+    try {
+      await createFamily.mutateAsync(name.trim());
+      router.replace('/');
+    } catch {
+      setError(t('common.saveFailed'));
+    }
+  };
+  const submit = async () => {
+    setError(null);
+    setBusy(true);
+    await (joining ? join() : start());
+    setBusy(false);
+  };
+
+  const field = joining
+    ? { label: t('family.inviteInput'), value: link, set: setLink }
+    : { label: t('family.name'), value: name, set: setName };
 
   return (
-    <FormScreen
-      title={t(mode === 'create' ? 'family.createTitle' : 'family.join')}
-    >
-      {mode === 'create' ? (
-        <Field
-          key="name"
-          label={t('family.name')}
-          value={name}
-          onChangeText={setName}
-          onSubmitEditing={submit}
-          placeholder={t('family.namePlaceholder')}
-          returnKeyType="go"
-        />
-      ) : (
-        <Field
-          key="invite"
-          label={t('family.inviteInput')}
-          value={invite}
-          onChangeText={setInvite}
-          onSubmitEditing={submit}
-          placeholder={t('family.invitePlaceholder')}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="go"
-        />
-      )}
-      <FormError message={error} />
-      <View style={styles.actions}>
-        <PillButton
-          label={t(mode === 'create' ? 'family.create' : 'family.join')}
-          busy={busy}
-          onPress={submit}
-        />
-        <LinkButton
-          label={t(mode === 'create' ? 'family.join' : 'family.createTitle')}
-          onPress={switchMode}
-        />
-        <LinkButton label={t('action.signOut')} onPress={() => void signOut()} />
-      </View>
-    </FormScreen>
+    <SafeAreaView style={ui.screen}>
+      <KeyboardAvoidingView
+        style={ui.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text accessibilityRole="header" style={styles.title}>
+            {t('family.yours')}
+          </Text>
+          <Choices
+            options={[
+              { value: 'join', label: t('family.join') },
+              { value: 'start', label: t('family.start') },
+            ]}
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
+              setError(null);
+            }}
+          />
+          <Group label={field.label}>
+            <TextInput
+              key={mode}
+              value={field.value}
+              onChangeText={(text) => {
+                field.set(text);
+                setError(null);
+              }}
+              onSubmitEditing={() => void submit()}
+              accessibilityLabel={field.label}
+              autoCapitalize={joining ? 'none' : 'words'}
+              autoCorrect={false}
+              maxLength={joining ? undefined : 100}
+              returnKeyType="go"
+              style={[ui.input, styles.input]}
+            />
+            <FormError message={error} />
+          </Group>
+        </ScrollView>
+        <View style={styles.footer}>
+          <PillButton
+            tone="accent"
+            label={t(joining ? 'invite.join' : 'family.create')}
+            busy={busy}
+            onPress={() => void submit()}
+          />
+          <PillButton
+            tone="outline"
+            label={t('action.signOut')}
+            onPress={() => void signOut()}
+          />
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.background,
-  },
-  actions: { gap: 10, marginTop: spacing.sm },
+  centered: { justifyContent: 'center' },
+  content: { gap: 22, paddingHorizontal: spacing.page, paddingTop: spacing.xxl },
+  title: { ...type.largeTitle, fontSize: 40, lineHeight: 46 },
+  input: { minHeight: 54, fontFamily: fonts.sansSemiBold, fontSize: 18 },
+  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 });

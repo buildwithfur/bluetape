@@ -22,7 +22,7 @@ import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
 import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
-import { PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 import { ui } from './ui';
 
 type Repeat = 'once' | 'daily' | 'weekly' | 'monthly';
@@ -118,7 +118,7 @@ export function TaskForm({
       name: person.you ? t('person.me') : person.name,
       label: person.name,
     })),
-    { userId: null, name: t('task.anyone'), label: '•', tape: PLAIN_TAPE },
+    { userId: null, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE },
   ];
 
   return (
@@ -151,7 +151,7 @@ export function TaskForm({
                 const selected = person.userId === assigneeId;
                 return (
                   <Pressable
-                    key={person.userId ?? 'anyone'}
+                    key={person.userId ?? 'nobody'}
                     accessibilityRole="radio"
                     accessibilityState={{ selected }}
                     accessibilityLabel={person.name}

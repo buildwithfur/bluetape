@@ -1,6 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -16,75 +15,154 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
 import {
   useAddGroceryItem,
+  useAdjustGroceryCount,
   useMembers,
+  useRemoveGroceryItem,
   useShopping,
   useSync,
   useToggleGroceryBought,
 } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
-import { CheckCircle, PageHeader, StateView, ui } from '../../../src/components/ui';
-import { inListOrder, quantityOf } from '../../../src/shopping';
-import { plainText } from '../../../src/text';
-import { colors, fonts, spacing, type } from '../../../src/theme';
+import { LIT_COLOR, LitView, type Lit } from '../../../src/components/Lit';
+import { Confirm } from '../../../src/components/rows';
+import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
+import { countOf, inListOrder, quantityOf } from '../../../src/shopping';
+import { plainText, tallText } from '../../../src/text';
+import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 
 function ItemRow({
   item,
   addedBy,
-  onToggle,
+  canDelete,
+  open,
   onOpen,
+  lit,
 }: {
   item: GroceryItem;
   addedBy?: string;
-  onToggle: () => void;
-  onOpen: () => void;
+  canDelete: boolean;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  lit?: Lit;
 }) {
   const { t } = useTranslation();
+  const toggleBought = useToggleGroceryBought();
+  const adjust = useAdjustGroceryCount();
+  const remove = useRemoveGroceryItem();
+  const [asking, setAsking] = useState(false);
   const bought = item.status === 'bought';
   const name = plainText(item.name);
+  const canOpen = canDelete || !bought;
+  const isOpen = open && canOpen;
+  const failed = toggleBought.isError || adjust.isError;
+  const failure = remove.isError
+    ? t('shopping.deleteFailed')
+    : failed
+      ? t('shopping.updateFailed')
+      : null;
+
   return (
-    <View style={ui.row}>
-      <CheckCircle
-        checked={bought}
-        label={t(bought ? 'today.markNotDone' : 'today.markDone', { title: name })}
-        onPress={onToggle}
-      />
-      <Pressable accessibilityRole="button" onPress={onOpen} style={styles.open}>
-        <View style={ui.rowText}>
-          <Text style={[ui.rowTitle, bought && ui.done]}>{name}</Text>
-          {addedBy ? <Text style={type.meta}>{t('shopping.addedBy', { name: addedBy })}</Text> : null}
+    <LitView lit={lit} style={styles.item}>
+      <View style={styles.line}>
+        <CheckCircle
+          checked={bought}
+          label={t(bought ? 'today.markNotDone' : 'today.markDone', { title: name })}
+          onPress={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+            toggleBought.mutate(item);
+          }}
+        />
+        <Pressable
+          accessibilityRole={canOpen ? 'button' : undefined}
+          accessibilityState={canOpen ? { expanded: isOpen } : undefined}
+          disabled={!canOpen}
+          onPress={() => {
+            setAsking(false);
+            onOpen(!isOpen);
+          }}
+          style={styles.open}
+        >
+          <View style={ui.rowText}>
+            <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>{name}</Text>
+            {addedBy ? (
+              <Text style={type.meta}>{t('shopping.addedBy', { name: addedBy })}</Text>
+            ) : null}
+          </View>
+          {isOpen && !bought ? null : (
+            <Text style={[styles.quantity, bought && ui.done]}>{quantityOf(item)}</Text>
+          )}
+        </Pressable>
+      </View>
+      {isOpen && asking ? (
+        <View style={styles.more}>
+          <Confirm
+            question={t('task.deleteConfirm', { title: name })}
+            action={t('action.delete')}
+            busy={remove.isPending}
+            onKeep={() => setAsking(false)}
+            onConfirm={() => remove.mutate(item.id)}
+          />
         </View>
-        <Text style={[styles.quantity, bought && ui.done]}>{quantityOf(item)}</Text>
-      </Pressable>
-    </View>
+      ) : isOpen ? (
+        <View style={[styles.more, styles.tools]}>
+          {bought ? (
+            <View />
+          ) : (
+            <Stepper
+              value={quantityOf(item)}
+              atLeast={countOf(item) <= 1}
+              onDecrease={() => adjust.mutate({ id: item.id, delta: -1 })}
+              onIncrease={() => adjust.mutate({ id: item.id, delta: 1 })}
+            />
+          )}
+          {canDelete ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('action.delete')}: ${name}`}
+              onPress={() => setAsking(true)}
+              style={styles.delete}
+            >
+              <Text style={styles.deleteText}>{t('action.delete')}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {failure ? (
+        <Text accessibilityRole="alert" style={styles.failure}>
+          {failure}
+        </Text>
+      ) : null}
+    </LitView>
   );
 }
 
 export default function ShoppingScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const shopping = useShopping();
   const sync = useSync();
   const members = useMembers(sync.data?.family.id);
   const addItem = useAddGroceryItem();
-  const toggleBought = useToggleGroceryBought();
   const [draft, setDraft] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [litId, setLitId] = useState<string | null>(null);
+  const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const items = inListOrder(shopping.data ?? []);
   const toBuy = items.filter((item) => item.status === 'pending').length;
   const others = members.data?.filter((member) => !member.you) ?? [];
-  const failure = addItem.isError
-    ? t('shopping.addFailed')
-    : toggleBought.isError
-      ? t('shopping.updateFailed')
-      : null;
+  const canDelete = (item: GroceryItem) =>
+    sync.data !== undefined &&
+    (sync.data.role !== 'user' || item.addedBy === sync.data.profile.userId);
 
   const add = async () => {
     const name = draft.trim();
     if (!name || addItem.isPending) return;
     try {
-      await addItem.mutateAsync({ name, count: 1 });
+      const added = await addItem.mutateAsync({ name, count: 1 });
       setDraft('');
+      setOpenId(null);
+      setLitId(added.id);
     } catch {
       // The failure shows under the field, with the text still there.
     }
@@ -101,7 +179,7 @@ export default function ShoppingScreen() {
       <PageHeader
         title={t('nav.shopping')}
         right={
-          toBuy > 0 ? <Text style={styles.count}>{t('shopping.toBuy', { count: toBuy })}</Text> : null
+          shopping.data ? <Text style={styles.count}>{t('shopping.toBuy', { count: toBuy })}</Text> : null
         }
       />
       <View style={styles.add}>
@@ -130,13 +208,14 @@ export default function ShoppingScreen() {
           )}
         </Pressable>
       </View>
-      {failure ? (
+      {addItem.isError ? (
         <Text accessibilityRole="alert" style={ui.error}>
-          {failure}
+          {t('shopping.addFailed')}
         </Text>
       ) : null}
 
       <ScrollView
+        ref={list}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -160,11 +239,18 @@ export default function ShoppingScreen() {
               key={item.id}
               item={item}
               addedBy={others.find((member) => member.userId === item.addedBy)?.displayName}
-              onToggle={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-                toggleBought.mutate(item);
-              }}
-              onOpen={() => router.push(`/shopping/${item.id}`)}
+              canDelete={canDelete(item)}
+              open={item.id === openId}
+              onOpen={(open) => setOpenId(open ? item.id : null)}
+              lit={
+                item.id === litId
+                  ? {
+                      color: LIT_COLOR,
+                      onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
+                      onEnd: () => setLitId(null),
+                    }
+                  : undefined
+              }
             />
           ))
         )}
@@ -186,6 +272,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   list: { paddingTop: 10, paddingBottom: spacing.xl },
-  open: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  item: {
+    paddingHorizontal: spacing.page,
+    borderBottomWidth: hairline,
+    borderBottomColor: colors.border,
+  },
+  line: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  open: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  // In line with the name, past the circle.
+  more: { paddingLeft: 44, paddingBottom: 14 },
+  tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  delete: { minHeight: 48, paddingLeft: spacing.md, paddingRight: 4, justifyContent: 'center' },
+  deleteText: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.errorText },
+  failure: { ...type.body, color: colors.errorText, paddingLeft: 44, paddingBottom: 12 },
   quantity: { fontFamily: fonts.display, fontSize: 20, lineHeight: 25, color: colors.ink },
 });
