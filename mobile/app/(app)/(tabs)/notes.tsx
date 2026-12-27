@@ -86,7 +86,7 @@ export default function NotesScreen() {
           />
         ) : !notes.data || notes.data.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <StateView kind="empty" message="No household notes yet." />
+            <StateView kind="empty" message="No notes" />
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/notes/new')}

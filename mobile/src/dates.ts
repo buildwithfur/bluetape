@@ -15,25 +15,21 @@ export function todayInSingapore(now = new Date()): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
-/** `FRI · 6 NOV` for the page kicker. */
-export function kickerForDate(date: string): string {
-  const parsed = new Date(`${date}T12:00:00+08:00`);
-  let weekday = '';
-  let day = '';
-  let month = '';
-
-  for (const part of new Intl.DateTimeFormat('en-GB', {
+/** `Monday`, in the app's language where the phone knows it. */
+export function weekdayName(date: string, locale: string): string {
+  return new Intl.DateTimeFormat([locale, 'en'], {
     timeZone: SG_TIME_ZONE,
-    weekday: 'short',
+    weekday: 'long',
+  }).format(new Date(`${date}T12:00:00+08:00`));
+}
+
+/** `9 Nov`, in the app's language where the phone knows it. */
+export function shortDate(date: string, locale: string): string {
+  return new Intl.DateTimeFormat([locale === 'en' ? 'en-GB' : locale, 'en-GB'], {
+    timeZone: SG_TIME_ZONE,
     day: 'numeric',
     month: 'short',
-  }).formatToParts(parsed)) {
-    if (part.type === 'weekday') weekday = part.value;
-    if (part.type === 'day') day = part.value;
-    if (part.type === 'month') month = part.value;
-  }
-
-  return `${weekday.toUpperCase()} · ${day} ${month.toUpperCase()}`;
+  }).format(new Date(`${date}T12:00:00+08:00`));
 }
 
 export function formatTimeInSingapore(ms: number): string {
@@ -51,16 +47,4 @@ export function formatShortDateInSingapore(ms: number): string {
     day: 'numeric',
     month: 'short',
   }).format(new Date(ms));
-}
-
-/** `Due today` / `Due 9 Nov` for task meta. */
-export function dueLabel(dueDate: string | null): string | null {
-  if (!dueDate) return null;
-  if (dueDate === todayInSingapore()) return 'Due today';
-  const parsed = new Date(`${dueDate}T12:00:00+08:00`);
-  return `Due ${new Intl.DateTimeFormat('en-GB', {
-    timeZone: SG_TIME_ZONE,
-    day: 'numeric',
-    month: 'short',
-  }).format(parsed)}`;
 }

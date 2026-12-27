@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { authErrorMessage } from '../../src/authErrors';
-import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/auth';
+import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
 import { spacing } from '../../src/theme';
 
 /** Matches the password rule set in Clerk. */
@@ -84,7 +84,7 @@ export default function SignUpScreen() {
     return (
       <FormScreen
         title={t('login.verifyEmailTitle')}
-        description={t('login.verifyEmailInstructions', { email: email.trim() })}
+        description={email.trim()}
         onBack={() => {
           setNeedsCode(false);
           setError(null);
@@ -113,7 +113,6 @@ export default function SignUpScreen() {
   return (
     <FormScreen
       title={t('login.createAccount')}
-      description={t('auth.signUpDescription')}
       onBack={() => router.back()}
     >
       <Field
@@ -140,7 +139,7 @@ export default function SignUpScreen() {
         value={password}
         onChangeText={setPassword}
         onSubmitEditing={create}
-        placeholder={t('login.passwordHint', { count: MIN_PASSWORD_LENGTH })}
+        placeholder={t('login.passwordMinimum', { count: MIN_PASSWORD_LENGTH })}
         secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
@@ -151,7 +150,7 @@ export default function SignUpScreen() {
       <View style={styles.actions}>
         <PillButton label={t('login.createAccount')} busy={busy} onPress={create} />
         <LinkButton
-          label={`${t('login.haveAccount')} ${t('login.submit')}`}
+          label={t('login.submit')}
           onPress={() => router.back()}
         />
       </View>

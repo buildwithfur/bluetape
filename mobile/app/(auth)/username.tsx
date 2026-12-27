@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { authErrorMessage } from '../../src/authErrors';
-import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/auth';
+import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
 import { colors, spacing } from '../../src/theme';
 
 export default function UsernameSignInScreen() {
@@ -85,7 +85,7 @@ export default function UsernameSignInScreen() {
     return (
       <FormScreen
         title={t('login.verifyEmailTitle')}
-        description={t('login.verifyEmailInstructions', { email: codeSentTo })}
+        description={codeSentTo}
         onBack={() => {
           setCodeSentTo(null);
           setError(null);
@@ -153,7 +153,7 @@ export default function UsernameSignInScreen() {
       <View style={styles.actions}>
         <PillButton label={t('login.submit')} busy={busy} onPress={submitPassword} />
         <LinkButton
-          label={`${t('login.newHere')} ${t('login.createAccount')}`}
+          label={t('login.createAccount')}
           onPress={() => router.push('/sign-up')}
         />
       </View>

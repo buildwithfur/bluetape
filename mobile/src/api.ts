@@ -1,6 +1,8 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createApiClient, type ApiClient } from '@bluetape/core/api';
+import type { CreateRoutineInput } from '@bluetape/core/contracts/routines';
+import type { CreateTaskInput } from '@bluetape/core/contracts/tasks';
 import type {
   FamilyDetail,
   FamilyMember,
@@ -293,9 +295,20 @@ export function useToggleTask() {
 export function useAddTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: { title: string; dueDate: string | null }) =>
-      apiClient.post<Task>('/api/v1/tasks', input),
+    mutationFn: (input: CreateTaskInput) => apiClient.post<Task>('/api/v1/tasks', input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sync'] }),
+  });
+}
+
+/** Repeating work is a routine; only admins and owners may create one. */
+export function useAddRoutine() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateRoutineInput) => apiClient.post<Routine>('/api/v1/routines', input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: qk.routines() });
+      return queryClient.invalidateQueries({ queryKey: ['sync'] });
+    },
   });
 }
 

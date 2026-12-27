@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useCreateFamily, useFamilies, useJoinFamily } from '../src/api';
 import { useSignOut } from '../src/auth';
-import { Field, FormError, FormScreen, LinkButton, PillButton } from '../src/components/auth';
+import { Field, FormError, FormScreen, LinkButton, PillButton } from '../src/components/form';
 import { colors, spacing } from '../src/theme';
 
 /** Accepts a whole invite link or just the code at the end of it. */
@@ -76,7 +76,6 @@ export default function OnboardingScreen() {
   return (
     <FormScreen
       title={t(mode === 'create' ? 'family.createTitle' : 'family.join')}
-      description={mode === 'create' ? t('family.createDescription') : undefined}
     >
       {mode === 'create' ? (
         <Field
@@ -109,7 +108,7 @@ export default function OnboardingScreen() {
           onPress={submit}
         />
         <LinkButton
-          label={t(mode === 'create' ? 'auth.joinInstead' : 'auth.createInstead')}
+          label={t(mode === 'create' ? 'family.join' : 'family.createTitle')}
           onPress={switchMode}
         />
         <LinkButton label={t('action.signOut')} onPress={() => void signOut()} />

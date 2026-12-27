@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient } from '../../../src/api';
@@ -11,10 +12,11 @@ import { colors, hairline, radius, spacing, type } from '../../../src/theme';
 const REMOVED = [
   'Your household memberships and profile settings',
   'Your sign-in identity and active sessions',
-  'Authored content is anonymized as “Former member”',
+  'Your name on shared notes',
 ];
 
 export default function DeleteAccountScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const signOut = useSignOut();
   const [confirmation, setConfirmation] = useState('');
@@ -35,7 +37,7 @@ export default function DeleteAccountScreen() {
       }
       router.replace('/sign-in');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Account deletion failed.');
+      setError(err instanceof Error ? err.message : t('account.deleteFailed'));
     } finally {
       setBusy(false);
     }
@@ -48,11 +50,11 @@ export default function DeleteAccountScreen() {
         <View style={styles.warning}>
           <Ionicons name="warning-outline" size={20} color={colors.errorText} />
           <Text style={styles.warningText}>
-            Deleting your account is permanent and cannot be undone from the app.
+            {t('account.deleteWarning')}
           </Text>
         </View>
 
-        <Text style={styles.heading}>What gets removed</Text>
+        <Text style={styles.heading}>Removed</Text>
         {REMOVED.map((item) => (
           <View key={item} style={styles.listRow}>
             <Text style={styles.bullet}>•</Text>
@@ -60,14 +62,7 @@ export default function DeleteAccountScreen() {
           </View>
         ))}
 
-        <Text style={styles.heading}>Before you delete</Text>
-        <Text style={styles.body}>
-          Ask your household owner to export any notes, rules or photos you need. Household notes
-          and rules remain part of the household record after a member leaves.
-        </Text>
-
-        <Text style={styles.heading}>Confirm</Text>
-        <Text style={styles.body}>Type DELETE to confirm you understand the consequences.</Text>
+        <Text style={styles.heading}>{t('account.deleteConfirm')}</Text>
         <TextInput
           value={confirmation}
           onChangeText={setConfirmation}
@@ -75,7 +70,7 @@ export default function DeleteAccountScreen() {
           autoCorrect={false}
           placeholder="DELETE"
           placeholderTextColor={colors.textTertiary}
-          accessibilityLabel="Type DELETE to confirm"
+          accessibilityLabel={t('account.deleteConfirm')}
           style={styles.input}
         />
 
@@ -98,10 +93,6 @@ export default function DeleteAccountScreen() {
             <Text style={styles.deleteButtonText}>Delete my account</Text>
           )}
         </Pressable>
-        <Text style={styles.footnote}>
-          If you own a household, transfer ownership or delete the household first. The API will
-          reject deletion with a clear message until then.
-        </Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -124,7 +115,6 @@ const styles = StyleSheet.create({
   listRow: { flexDirection: 'row', gap: 8, paddingVertical: 4 },
   bullet: { ...type.body, color: colors.textTertiary },
   listText: { ...type.body, flex: 1, fontSize: 15 },
-  body: { ...type.body, fontSize: 15, lineHeight: 23 },
   input: {
     marginTop: spacing.sm,
     minHeight: 48,
@@ -142,5 +132,4 @@ const styles = StyleSheet.create({
   deleteButton: { marginTop: spacing.lg, minHeight: 48, borderRadius: radius.xs, backgroundColor: colors.errorText, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   deleteButtonDisabled: { opacity: 0.4 },
   deleteButtonText: { ...type.button, color: '#FFFFFF' },
-  footnote: { ...type.meta, color: colors.textTertiary, lineHeight: 17, marginTop: spacing.sm },
 });

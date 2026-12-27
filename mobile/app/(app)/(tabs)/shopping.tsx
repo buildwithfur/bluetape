@@ -58,7 +58,7 @@ export default function ShoppingScreen() {
       await addItem.mutateAsync({ name, count: 1 });
       setDraft('');
     } catch (cause) {
-      setAddError(cause instanceof Error ? cause.message : 'Could not add the item.');
+      setAddError(cause instanceof Error ? cause.message : t('shopping.addFailed'));
     }
   };
 
@@ -143,7 +143,7 @@ export default function ShoppingScreen() {
 
         <SectionLabel>To buy</SectionLabel>
         {pending.length === 0 ? (
-          <Text style={styles.empty}>Everything on the list is bought.</Text>
+          <Text style={styles.empty}>Nothing to buy</Text>
         ) : (
           pending.map((item, index) => (
             <View key={item.id}>
@@ -184,7 +184,7 @@ export default function ShoppingScreen() {
 
         <SectionLabel>Bought today</SectionLabel>
         {bought.length === 0 ? (
-          <Text style={styles.empty}>Nothing bought yet today.</Text>
+          <Text style={styles.empty}>Nothing bought</Text>
         ) : (
           bought.map((item, index) => (
             <View key={item.id}>

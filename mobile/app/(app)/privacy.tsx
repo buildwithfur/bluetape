@@ -3,6 +3,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DetailBar } from '../../src/components/DetailBar';
 import { colors, spacing, type } from '../../src/theme';
 
+// copy-ok-file: the privacy statement has to spell these out.
 const SECTIONS = [
   {
     title: 'What Bluetape stores',
@@ -19,10 +20,6 @@ const SECTIONS = [
   {
     title: 'Retention',
     body: 'Notes and rules persist with the household. Routine completion history is deleted when a routine is deleted. Bought shopping rows remain visible through the current Singapore day. Account deletion removes household memberships and anonymizes authored content; photos are removed according to the household retention policy.',
-  },
-  {
-    title: 'Account deletion',
-    body: 'The Delete account entry on the More tab explains the current deletion process and the data that is removed. Deletion is not completed by simply signing out.',
   },
 ];
 

@@ -100,12 +100,12 @@ export function PillButton({
 }: {
   label: string;
   onPress: () => void;
-  tone?: 'solid' | 'outline';
+  tone?: 'solid' | 'accent' | 'outline';
   busy?: boolean;
   disabled?: boolean;
   icon?: ReactNode;
 }) {
-  const textColor = tone === 'solid' ? colors.textOnAccent : colors.ink;
+  const textColor = tone === 'outline' ? colors.ink : colors.textOnAccent;
   return (
     <Pressable
       accessibilityRole="button"
@@ -115,8 +115,8 @@ export function PillButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        tone === 'solid' ? styles.pillSolid : styles.pillOutline,
-        pressed && (tone === 'solid' ? styles.pillSolidPressed : styles.pillOutlinePressed),
+        PILL[tone].rest,
+        pressed && PILL[tone].pressed,
         disabled && !busy && styles.pillDisabled,
       ]}
     >
@@ -194,6 +194,8 @@ const styles = StyleSheet.create({
   },
   pillSolid: { backgroundColor: colors.ink },
   pillSolidPressed: { backgroundColor: colors.ink700 },
+  pillAccent: { backgroundColor: colors.accent },
+  pillAccentPressed: { backgroundColor: colors.accentHover },
   pillOutline: { borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.background },
   pillOutlinePressed: { backgroundColor: colors.surfaceActive },
   pillDisabled: { opacity: 0.45 },
@@ -219,3 +221,9 @@ const styles = StyleSheet.create({
   },
   error: { ...type.body, color: colors.errorText },
 });
+
+const PILL = {
+  solid: { rest: styles.pillSolid, pressed: styles.pillSolidPressed },
+  accent: { rest: styles.pillAccent, pressed: styles.pillAccentPressed },
+  outline: { rest: styles.pillOutline, pressed: styles.pillOutlinePressed },
+};

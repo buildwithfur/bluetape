@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient, useGroceryItem } from '../../../src/api';
@@ -10,6 +11,7 @@ import { formatTimeInSingapore } from '../../../src/dates';
 import { colors, spacing, type } from '../../../src/theme';
 
 export default function ShoppingDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const item = useGroceryItem(id);
   const [busy, setBusy] = useState(false);
@@ -22,7 +24,7 @@ export default function ShoppingDetailScreen() {
       await action();
       await item.refetch();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not update the item.');
+      setError(cause instanceof Error ? cause.message : t('shopping.updateFailed'));
     } finally {
       setBusy(false);
     }
@@ -36,7 +38,7 @@ export default function ShoppingDetailScreen() {
       ) : item.isError || !item.data ? (
         <StateView
           kind="error"
-          message={item.error instanceof Error ? item.error.message : 'This item could not be loaded.'}
+          message={item.error instanceof Error ? item.error.message : t('shopping.loadFailed')}
           onRetry={() => void item.refetch()}
         />
       ) : (

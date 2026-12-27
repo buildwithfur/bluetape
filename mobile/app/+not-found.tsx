@@ -5,7 +5,7 @@ import { colors, spacing, type } from '../src/theme';
 export default function NotFoundScreen() {
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>This screen does not exist.</Text>
+      <Text style={styles.title}>Screen not found</Text>
       <Link href="/" style={styles.link}>
         Go to Today
       </Link>

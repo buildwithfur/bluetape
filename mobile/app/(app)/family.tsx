@@ -12,11 +12,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { apiClient, useMembers, useSync } from '../../../src/api';
-import { useSignOut } from '../../../src/auth';
-import { Avatar, PageHeader, SectionLabel, StateView, ui } from '../../../src/components/ui';
-import i18n, { setLocale, languageOptions, isSupportedLocale, type SupportedLocale } from '../../../src/i18n';
-import { colors, hairline, radius, spacing, type } from '../../../src/theme';
+import { apiClient, useMembers, useSync } from '../../src/api';
+import { useSignOut } from '../../src/auth';
+import { DetailBar } from '../../src/components/DetailBar';
+import { Avatar, SectionLabel, StateView, ui } from '../../src/components/ui';
+import i18n, { setLocale, languageOptions, isSupportedLocale, type SupportedLocale } from '../../src/i18n';
+import { colors, hairline, radius, spacing, type } from '../../src/theme';
 
 function MoreRow({
   label,
@@ -47,7 +48,7 @@ function MoreRow({
   );
 }
 
-export default function MoreScreen() {
+export default function FamilyScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const sync = useSync();
@@ -59,8 +60,8 @@ export default function MoreScreen() {
   if (sync.isPending) {
     return (
       <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={t('family.title')} />
         <View style={ui.content}>
-          <PageHeader title={t('nav.more', { defaultValue: 'More' })} />
           <StateView kind="loading" />
         </View>
       </SafeAreaView>
@@ -70,8 +71,8 @@ export default function MoreScreen() {
   if (sync.isError || !sync.data) {
     return (
       <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={t('family.title')} />
         <View style={ui.content}>
-          <PageHeader title={t('nav.more', { defaultValue: 'More' })} />
           <StateView
             kind="error"
             message={sync.error instanceof Error ? sync.error.message : undefined}
@@ -94,12 +95,12 @@ export default function MoreScreen() {
       await setLocale(locale);
       await apiClient.patch('/api/v1/profile', { locale });
     } catch {
-      Alert.alert('Language not saved', 'The language changed on this device, but the account preference was not updated.');
+      Alert.alert('Language not saved', undefined);
     }
   };
 
   const confirmSignOut = () => {
-    Alert.alert('Sign out?', 'You will need to sign in again to see your household.', [
+    Alert.alert('Sign out?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
     ]);
@@ -107,8 +108,8 @@ export default function MoreScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={t('family.title')} />
       <ScrollView contentContainerStyle={styles.scroll}>
-        <PageHeader kicker="Profile" title={t('nav.more', { defaultValue: 'More' })} />
 
         <View style={styles.profile}>
           <Avatar name={profile.displayName} size={44} />

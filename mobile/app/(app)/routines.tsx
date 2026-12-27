@@ -1,23 +1,18 @@
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoutines } from '../../src/api';
 import { DetailBar } from '../../src/components/DetailBar';
 import { StateView } from '../../src/components/ui';
+import { weekdayName } from '../../src/dates';
 import { colors, hairline, spacing, type } from '../../src/theme';
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-function schedule(routine: { frequency: string; dayOfWeek: number | null; dayOfMonth: number | null }) {
-  if (routine.frequency === 'weekly' && routine.dayOfWeek !== null) {
-    return `Weekly · ${DAYS[routine.dayOfWeek] ?? ''}`;
-  }
-  if (routine.frequency === 'monthly' && routine.dayOfMonth !== null) {
-    return `Monthly · Day ${routine.dayOfMonth}`;
-  }
-  return 'Daily';
-}
+/** 1 January 2023 was a Sunday, which is day 0. */
+const dayName = (day: number, locale: string) =>
+  weekdayName(`2023-01-0${day + 1}`, locale);
 
 export default function RoutinesScreen() {
+  const { t, i18n } = useTranslation();
   const routines = useRoutines();
 
   return (
@@ -34,7 +29,7 @@ export default function RoutinesScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           {routines.data.length === 0 ? (
-            <StateView kind="empty" message="No routines yet." />
+            <StateView kind="empty" message="No routines" />
           ) : (
             routines.data.map((routine, index) => (
               <View key={routine.id}>
@@ -43,8 +38,16 @@ export default function RoutinesScreen() {
                   <View style={styles.rowText}>
                     <Text style={type.rowTitle}>{routine.title}</Text>
                     <Text style={styles.meta}>
-                      {schedule(routine)}
-                      {routine.description ? ` · ${routine.description}` : ''}
+                      {[
+                        t(`routine.section.${routine.frequency}`),
+                        routine.frequency === 'weekly' && routine.dayOfWeek !== null
+                          ? dayName(routine.dayOfWeek, i18n.language)
+                          : null,
+                        routine.frequency === 'monthly' ? routine.dayOfMonth : null,
+                        routine.description,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </Text>
                   </View>
                   {!routine.isActive ? <Text style={styles.inactive}>Inactive</Text> : null}

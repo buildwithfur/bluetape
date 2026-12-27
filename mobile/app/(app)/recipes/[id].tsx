@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Image,
   Pressable,
@@ -25,6 +26,7 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 export default function RecipeDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const recipe = useRecipe(id);
   const addToShopping = useAddRecipeToShopping();
@@ -39,7 +41,7 @@ export default function RecipeDetailScreen() {
       const created = await addToShopping.mutateAsync(recipe.data);
       setMessage(`Added ${created.length} ${created.length === 1 ? 'item' : 'items'} to Shopping.`);
     } catch (cause) {
-      setMessage(cause instanceof Error ? cause.message : 'Could not add to the shopping list.');
+      setMessage(cause instanceof Error ? cause.message : t('recipe.addToCartFailed'));
     }
   };
 
@@ -68,7 +70,7 @@ export default function RecipeDetailScreen() {
       ) : recipe.isError || !detail ? (
         <StateView
           kind="error"
-          message={recipe.error instanceof Error ? recipe.error.message : 'This recipe could not be loaded.'}
+          message={recipe.error instanceof Error ? recipe.error.message : t('recipe.loadFailed')}
           onRetry={() => void recipe.refetch()}
         />
       ) : (
@@ -108,7 +110,7 @@ export default function RecipeDetailScreen() {
             {detail.recipe.notes ? <Text style={styles.notes}>{detail.recipe.notes}</Text> : null}
 
             {detail.sections.length === 0 ? (
-              <Text style={styles.emptyBody}>No ingredients or steps were extracted for this recipe.</Text>
+              <Text style={styles.emptyBody}>No ingredients or steps</Text>
             ) : (
               detail.sections.map((section, sectionIndex) => (
                 <View key={`${section.name}-${sectionIndex}`} style={styles.section}>

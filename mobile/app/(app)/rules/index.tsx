@@ -26,7 +26,7 @@ export default function RulesScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           {rules.data.length === 0 ? (
-            <StateView kind="empty" message="No household rules yet." />
+            <StateView kind="empty" message="No rules" />
           ) : (
             rules.data.map((rule, index) => (
               <View key={rule.id}>

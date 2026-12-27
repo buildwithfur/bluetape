@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authErrorMessage } from '../../src/authErrors';
-import { FormError, LinkButton, PillButton, TapeRoll } from '../../src/components/auth';
+import { FormError, LinkButton, PillButton, TapeRoll } from '../../src/components/form';
 import { colors, radius, spacing, type } from '../../src/theme';
 
 const ROLL_MAX_HEIGHT = 430;
@@ -61,12 +61,9 @@ export default function WelcomeScreen() {
     >
       <TapeRoll height={Math.min(ROLL_MAX_HEIGHT, height * 0.5)} />
       <View style={styles.body}>
-        <View style={styles.heading}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('app.name')}
-          </Text>
-          <Text style={styles.tagline}>{t('auth.tagline')}</Text>
-        </View>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t('app.name')}
+        </Text>
 
         <View style={styles.actions}>
           <FormError message={error} />
@@ -93,7 +90,10 @@ export default function WelcomeScreen() {
               />
             }
           />
-          <LinkButton label={t('auth.useUsername')} onPress={() => router.push('/username')} />
+          <View style={styles.links}>
+            <LinkButton label={t('login.username')} onPress={() => router.push('/username')} />
+            <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
+          </View>
         </View>
       </View>
     </ScrollView>
@@ -110,10 +110,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
-  heading: { gap: 6 },
   title: { ...type.largeTitle, fontSize: 46, lineHeight: 50, letterSpacing: -1.4 },
-  tagline: { ...type.body, fontSize: 18, lineHeight: 25, color: colors.textSecondary },
   actions: { gap: 10 },
+  links: { flexDirection: 'row', justifyContent: 'space-evenly' },
   appleButton: { height: 56, width: '100%' },
   googleMark: { width: 20, height: 20 },
 });

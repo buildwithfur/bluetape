@@ -1,18 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type StyleProp,
-  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { colors, hairline, radius, spacing, type } from '../theme';
-
 
 export function PageHeader({
   kicker,
@@ -43,10 +41,6 @@ export function SectionLabel({ children }: { children: string }) {
   return <Text style={styles.sectionLabel}>{children}</Text>;
 }
 
-export function Hairline({ inset = 0 }: { inset?: number }) {
-  return <View style={[styles.hairline, { marginLeft: inset }]} />;
-}
-
 export function CheckCircle({
   checked,
   onPress,
@@ -69,85 +63,6 @@ export function CheckCircle({
         {checked ? <Ionicons name="checkmark" size={13} color={colors.textOnAccent} /> : null}
       </View>
     </Pressable>
-  );
-}
-
-export function Chevron() {
-  return <Ionicons name="chevron-forward" size={17} color={colors.textDisabled} />;
-}
-
-export function InlineAddRow({
-  placeholder,
-  accessibilityLabel,
-  onAdd,
-  disabled,
-}: {
-  placeholder: string;
-  accessibilityLabel: string;
-  onAdd: (value: string) => Promise<unknown>;
-  disabled?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async () => {
-    const trimmed = value.trim();
-    if (!trimmed || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onAdd(trimmed);
-      setValue('');
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not add. Try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!open) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        onPress={() => setOpen(true)}
-        style={styles.addRow}
-      >
-        <View style={styles.addPlus}>
-          <Ionicons name="add" size={15} color={colors.accentText} />
-        </View>
-        <Text style={styles.addRowText}>{placeholder}</Text>
-      </Pressable>
-    );
-  }
-
-  return (
-    <View>
-      <View style={styles.addInputRow}>
-        <View style={styles.addPlus}>
-          <Ionicons name="add" size={15} color={colors.accentText} />
-        </View>
-        <TextInput
-          autoFocus
-          value={value}
-          onChangeText={setValue}
-          onSubmitEditing={submit}
-          editable={!busy && !disabled}
-          placeholder={placeholder}
-          placeholderTextColor={colors.textTertiary}
-          returnKeyType="done"
-          accessibilityLabel={accessibilityLabel}
-          style={styles.addInput}
-        />
-        {busy ? <ActivityIndicator size="small" color={colors.accentText} /> : null}
-      </View>
-      {error ? <Text style={styles.inlineError}>{error}</Text> : null}
-      <Pressable onPress={() => setOpen(false)} style={styles.addCancel} accessibilityRole="button">
-        <Text style={styles.addCancelText}>Cancel</Text>
-      </Pressable>
-    </View>
   );
 }
 
@@ -264,6 +179,7 @@ export function StateView({
   message?: string;
   onRetry?: () => void;
 }) {
+  const { t } = useTranslation();
   if (kind === 'loading') {
     return (
       <View style={styles.state}>
@@ -279,45 +195,16 @@ export function StateView({
         size={22}
         color={colors.textTertiary}
       />
-      <Text style={styles.stateText}>{message ?? (kind === 'error' ? 'Something went wrong.' : 'Nothing here yet.')}</Text>
+      <Text style={styles.stateText}>{message ?? t(kind === 'error' ? 'common.loadFailed' : 'common.empty')}</Text>
       {kind === 'error' && onRetry ? <TextButton label="Try again" onPress={onRetry} /> : null}
     </View>
   );
-}
-
-export function MetaText({
-  children,
-  style,
-}: {
-  children: string;
-  style?: StyleProp<TextStyle>;
-}) {
-  return <Text style={[type.meta, style]}>{children}</Text>;
 }
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { paddingHorizontal: spacing.page },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center' },
-  rowTitle: { ...type.rowTitle, flexShrink: 1 },
-  iconButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.full,
-  },
-  whiteInput: {
-    backgroundColor: colors.surfaceFloating,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    borderRadius: radius.xs,
-    color: colors.ink,
-    minHeight: 44,
-    paddingHorizontal: 12,
-    fontSize: 15,
-    fontFamily: type.body.fontFamily,
-  },
 });
 
 const styles = StyleSheet.create({
@@ -372,43 +259,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.successAccent,
     borderColor: colors.successAccent,
   },
-  addRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderTopWidth: hairline,
-    borderTopColor: colors.borderSubtle,
-  },
-  addRowText: { ...type.rowTitle, color: colors.textTertiary },
-  addPlus: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1,
-    borderColor: colors.accentSoft,
-    backgroundColor: colors.accentBg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addInputRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderTopWidth: hairline,
-    borderTopColor: colors.borderSubtle,
-  },
-  addInput: {
-    flex: 1,
-    minHeight: 44,
-    color: colors.ink,
-    fontFamily: type.body.fontFamily,
-    fontSize: 15,
-  },
-  addCancel: { minHeight: 40, justifyContent: 'center' },
-  addCancelText: { ...type.meta, color: colors.textTertiary },
-  inlineError: { ...type.meta, color: colors.errorText, marginBottom: spacing.sm },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -452,4 +302,3 @@ const styles = StyleSheet.create({
   },
   stateText: { ...type.body, color: colors.textTertiary, textAlign: 'center' },
 });
-

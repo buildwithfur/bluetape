@@ -3,6 +3,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Alert,
@@ -34,6 +35,7 @@ async function resizeTo(uri: string, width: number, height: number, longEdge: nu
 }
 
 export default function NewNoteScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const createNote = useCreateNote();
   const [title, setTitle] = useState('');
@@ -56,7 +58,7 @@ export default function NewNoteScreen() {
       setPhotoIds({ photoId: full.fileId, thumbnailPhotoId: thumb.fileId });
     } catch (cause) {
       setPhotoUri(null);
-      setError(cause instanceof Error ? cause.message : 'Photo upload failed.');
+      setError(cause instanceof Error ? cause.message : t('page.photo.uploadFailed'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -65,7 +67,7 @@ export default function NewNoteScreen() {
   const pickFromLibrary = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Photo access needed', 'Allow photo access to attach a photo to this note.');
+      Alert.alert(t('page.photo.libraryRequired'));
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -80,7 +82,7 @@ export default function NewNoteScreen() {
   const takePhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Camera access needed', 'Allow camera access to photograph this note.');
+      Alert.alert(t('page.photo.cameraRequired'));
       return;
     }
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
@@ -100,7 +102,7 @@ export default function NewNoteScreen() {
       });
       router.back();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not save the note.');
+      setError(cause instanceof Error ? cause.message : t('common.saveFailed'));
     }
   };
 
@@ -169,7 +171,7 @@ export default function NewNoteScreen() {
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="What should this note be called?"
+            placeholder="Name"
             placeholderTextColor={colors.textTertiary}
             autoFocus
             maxLength={200}

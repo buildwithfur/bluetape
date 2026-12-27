@@ -33,6 +33,7 @@ const queryClient = new QueryClient({
 
 const publishableKey = (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '').trim();
 
+// copy-ok-file: only a developer with a missing setting sees these.
 function ConfigurationError({ detail }: { detail: string }) {
   return (
     <View style={styles.configScreen}>

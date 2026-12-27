@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +10,7 @@ import { formatShortDateInSingapore } from '../../../src/dates';
 import { colors, radius, spacing, type } from '../../../src/theme';
 
 export default function NoteDetailScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const page = usePage(id);
 
@@ -20,7 +22,7 @@ export default function NoteDetailScreen() {
       ) : page.isError || !page.data ? (
         <StateView
           kind="error"
-          message={page.error instanceof Error ? page.error.message : 'This note could not be loaded.'}
+          message={page.error instanceof Error ? page.error.message : t('page.loadFailed')}
           onRetry={() => void page.refetch()}
         />
       ) : (
@@ -40,7 +42,7 @@ export default function NoteDetailScreen() {
           </Text>
           <View style={styles.body}>
             {page.data.content.trim().length === 0 ? (
-              <Text style={styles.emptyBody}>No details yet.</Text>
+              <Text style={styles.emptyBody}>No details</Text>
             ) : (
               page.data.content.split(/\n{2,}/).map((paragraph, index) => (
                 <Text key={index} style={styles.paragraph}>

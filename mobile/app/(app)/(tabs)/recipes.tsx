@@ -73,7 +73,7 @@ export default function RecipesScreen() {
             onRetry={() => void recipes.refetch()}
           />
         ) : !recipes.data || recipes.data.length === 0 ? (
-          <StateView kind="empty" message="No recipes yet." />
+          <StateView kind="empty" message="No recipes" />
         ) : (
           recipes.data.map((recipe, index) => (
             <View key={recipe.id}>

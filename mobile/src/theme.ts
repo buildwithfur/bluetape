@@ -19,6 +19,8 @@ export const colors = {
   borderSubtle: '#E3E6EC',
   border: '#E3E6EC',
   borderStrong: '#C5CBD6',
+  /** Edges of inputs and empty check circles. */
+  outline: '#8791A5',
 
   ink: '#0C1A30',
   ink700: '#0E4DB0',
