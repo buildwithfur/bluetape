@@ -3,7 +3,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { authErrorMessage } from '../../src/authErrors';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
 import { colors, spacing } from '../../src/theme';
