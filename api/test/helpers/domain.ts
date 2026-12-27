@@ -59,6 +59,7 @@ export async function addMember(
     timezone: 'Asia/Singapore',
     currentFamilyId: input.activeFamilyId ?? input.familyId,
     autoTranslateEnabled: false,
+    aiConsentAt: NOW,
     username: null,
   });
 }

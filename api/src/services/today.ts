@@ -301,6 +301,7 @@ export async function getSync(
       timezone: profile.timezone,
       currentFamilyId: profile.currentFamilyId,
       autoTranslateEnabled: profile.autoTranslateEnabled,
+      aiConsent: profile.aiConsentAt !== null,
       username: profile.username,
     },
     family: { id: member.family.id, name: member.family.name },

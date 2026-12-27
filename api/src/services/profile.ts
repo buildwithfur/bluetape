@@ -11,8 +11,6 @@ import {
   type ProfileRow,
 } from './permissions.js';
 
-export { getProfile };
-
 const DEFAULT_DISPLAY_NAME = 'Member';
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_TIMEZONE = 'Asia/Singapore';
@@ -26,8 +24,15 @@ function toProfile(row: ProfileRow): Profile {
     timezone: row.timezone,
     currentFamilyId: row.currentFamilyId,
     autoTranslateEnabled: row.autoTranslateEnabled,
+    aiConsent: row.aiConsentAt !== null,
     username: row.username,
   };
+}
+
+/** The caller's profile, or null before it is made. */
+export async function readProfile(db: Database, userId: string): Promise<Profile | null> {
+  const row = await getProfile(db, userId);
+  return row && toProfile(row);
 }
 
 function requireDisplayName(value: string): string {
@@ -133,6 +138,10 @@ export async function updateProfile(
   }
   if (input.timezone !== undefined) {
     patch.timezone = input.timezone.trim();
+  }
+
+  if (input.aiConsent !== undefined) {
+    patch.aiConsentAt = input.aiConsent ? (profile.aiConsentAt ?? Date.now()) : null;
   }
 
   if (Object.keys(patch).length === 0) {

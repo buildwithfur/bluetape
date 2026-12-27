@@ -153,6 +153,14 @@ describe('auth boundary', () => {
 });
 
 describe('profile', () => {
+  it('turns AI consent on and off', async () => {
+    await request('POST', '/api/v1/profile/ensure', 'user_a', {});
+    for (const aiConsent of [true, false]) {
+      const response = await request('PATCH', '/api/v1/profile', 'user_a', { aiConsent });
+      expect(await response.json()).toMatchObject({ aiConsent });
+    }
+  });
+
   it('ensures and gets a profile with defaults', async () => {
     const created = await ensureProfile('user_a', 'Alice');
 
@@ -163,6 +171,7 @@ describe('profile', () => {
       timezone: 'Asia/Singapore',
       currentFamilyId: null,
       autoTranslateEnabled: false,
+      aiConsent: false,
       username: null,
     });
     expect(created.id).toBeTruthy();

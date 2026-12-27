@@ -22,7 +22,8 @@ export async function ensureUserRow(
     .onConflictDoNothing();
 }
 
-/** Loads a profile row, or null when the user has not ensured one yet. */export async function getProfile(
+/** Loads a profile row, or null when the user has not ensured one yet. */
+export async function getProfile(
   db: Database,
   userId: string,
 ): Promise<ProfileRow | null> {
@@ -43,6 +44,13 @@ export async function requireProfile(
     throw new AppError(404, 'not_found', 'Profile not found');
   }
   return profile;
+}
+
+/** Call this before any person's text goes to an outside AI provider. */
+export function requireAiConsent(profile: Pick<ProfileRow, 'aiConsentAt'>): void {
+  if (profile.aiConsentAt === null) {
+    throw new AppError(403, 'ai_consent_required', 'AI is not allowed for this account');
+  }
 }
 
 /** A user's membership in a family, or null if not a member. */

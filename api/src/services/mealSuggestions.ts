@@ -20,7 +20,7 @@ import {
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
 import { brokenDietEntries } from './dietCheck.js';
-import { requireAdmin, requireProfile } from './permissions.js';
+import { requireAdmin, requireAiConsent, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
 export const DEFAULT_MEALS_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
@@ -167,7 +167,9 @@ async function planMeals(
 ): Promise<SuggestedDish[]> {
   await requireAdmin(db, familyId, userId);
   requireFeature('mealPlans', userId);
-  const { locale } = await requireProfile(db, userId);
+  const profile = await requireProfile(db, userId);
+  requireAiConsent(profile);
+  const { locale } = profile;
 
   const dates = request.meals.map((slot) => slot.date).sort();
   const [planned, saved] = await Promise.all([

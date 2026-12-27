@@ -187,6 +187,7 @@ async function seedFamilies(): Promise<void> {
       userId: 'u_owner',
       displayName: 'Owner',
       locale: 'en',
+      aiConsentAt: now,
       currentFamilyId: 'fam_a',
     },
     {
@@ -194,6 +195,7 @@ async function seedFamilies(): Promise<void> {
       userId: 'u_admin',
       displayName: 'Admin',
       locale: 'en',
+      aiConsentAt: now,
       currentFamilyId: 'fam_a',
     },
     {
@@ -201,6 +203,7 @@ async function seedFamilies(): Promise<void> {
       userId: 'u_member',
       displayName: 'Member',
       locale: 'en',
+      aiConsentAt: now,
       currentFamilyId: 'fam_a',
     },
     {
@@ -208,6 +211,7 @@ async function seedFamilies(): Promise<void> {
       userId: 'u_member2',
       displayName: 'Other member',
       locale: 'en',
+      aiConsentAt: now,
       currentFamilyId: 'fam_a',
     },
     {
@@ -215,6 +219,7 @@ async function seedFamilies(): Promise<void> {
       userId: 'u_other',
       displayName: 'Other family',
       locale: 'en',
+      aiConsentAt: now,
       currentFamilyId: 'fam_b',
     },
   ]);

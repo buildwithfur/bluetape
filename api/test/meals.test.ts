@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type {
   PlannedDish,
   SuggestedDish,
 } from '@bluetape/core/contracts/meals';
 import type { GroceryItem } from '@bluetape/core/contracts/grocery';
-import { recipeIngredients, recipes } from '../src/db/schema.js';
+import { recipeIngredients, recipes, userProfiles } from '../src/db/schema.js';
 import { featuresFor } from '../src/lib/features.js';
 import { completeJson, ProviderError, type Complete } from '../src/lib/openrouter.js';
 import { createGroceryRoutes } from '../src/routes/grocery.js';
@@ -266,6 +267,23 @@ describe('meal suggestions', () => {
   const replyWith = (dishes: unknown[]) => {
     complete = async () => JSON.stringify({ dishes });
   };
+
+  it('sends nothing to the AI for someone who has not allowed it', async () => {
+    let calls = 0;
+    complete = async () => {
+      calls += 1;
+      return '{}';
+    };
+    await testDb.db
+      .update(userProfiles)
+      .set({ aiConsentAt: null })
+      .where(eq(userProfiles.userId, seed.ownerId));
+
+    const response = await suggest();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: { code: 'ai_consent_required' } });
+    expect(calls).toBe(0);
+  });
 
   it('puts each dish on its meal and saves nothing', async () => {
     replyWith([

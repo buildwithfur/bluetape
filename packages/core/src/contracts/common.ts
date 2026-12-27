@@ -56,6 +56,8 @@ export const API_ERROR_CODES = [
   'bad_request',
   'unauthorized',
   'forbidden',
+  /** The person has not allowed AI yet, so nothing was sent. */
+  'ai_consent_required',
   'not_found',
   'conflict',
   'unprocessable_entity',
