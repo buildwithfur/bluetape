@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Recipe } from '@bluetape/core/contracts';
 import { colors, hairline, radius, spacing, type } from '../theme';
-import { AuthedImage } from './AuthedImage';
 import { LineIcon } from './LineIcon';
+import { RecipePhoto } from './RecipePhoto';
 
 const SOURCE_LABEL: Record<string, string> = {
   tiktok: 'TikTok',
@@ -13,13 +13,27 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 /** A dish's photo, or a plate where there is none. */
-export function DishPhoto({ fileId, size }: { fileId: string | null | undefined; size: number }) {
+export function DishPhoto({
+  fileId,
+  url,
+  size,
+}: {
+  fileId: string | null | undefined;
+  url: string | null | undefined;
+  size: number;
+}) {
   const shape = { width: size, height: size, borderRadius: Math.round(size * 0.27) };
-  if (fileId) return <AuthedImage fileId={fileId} style={shape} />;
   return (
-    <View style={[styles.plate, shape]}>
-      <LineIcon name="meals" size={Math.round(size * 0.45)} color={colors.textSecondary} />
-    </View>
+    <RecipePhoto
+      fileId={fileId}
+      url={url}
+      style={shape}
+      fallback={
+        <View style={[styles.plate, shape]}>
+          <LineIcon name="meals" size={Math.round(size * 0.45)} color={colors.textSecondary} />
+        </View>
+      }
+    />
   );
 }
 
@@ -38,7 +52,11 @@ export function RecipeList({
       onPress={() => onSelect(recipe)}
       style={styles.row}
     >
-      <DishPhoto fileId={recipe.sourceImageStorageId} size={62} />
+      <DishPhoto
+        fileId={recipe.sourceImageStorageId}
+        url={recipe.sourceImageUrl}
+        size={62}
+      />
       <View style={styles.text}>
         <Text numberOfLines={2} style={type.rowTitle}>
           {recipe.title}

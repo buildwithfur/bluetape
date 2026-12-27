@@ -17,6 +17,7 @@ import { WeekStrip } from '../../../src/components/Calendar';
 import { FormError, PillButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { DishPhoto, RecipeList } from '../../../src/components/RecipeList';
+import { RecipePhoto } from '../../../src/components/RecipePhoto';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { addDays, shortDate, shortWeekday, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
 import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
@@ -116,7 +117,7 @@ function DayView({
           onPress={link?.open}
           style={styles.dishMain}
         >
-          <DishPhoto fileId={dish.recipe?.imageFileId} size={52} />
+          <DishPhoto fileId={dish.recipe?.imageFileId} url={dish.recipe?.imageUrl} size={52} />
           <View style={styles.dishText}>
             <Text style={styles.dishName}>{dish.name}</Text>
             {link ? <Text style={[type.meta, { color: link.color }]}>{link.label}</Text> : null}
@@ -225,7 +226,9 @@ function WeekView({
           </Text>
           {MEALS.map((meal) => {
             const planned = dishesAt(dishes, { date, meal });
-            const photo = planned.find((dish) => dish.recipe?.imageFileId)?.recipe?.imageFileId;
+            const pictured = planned.find(
+              ({ recipe }) => recipe?.imageFileId || recipe?.imageUrl,
+            )?.recipe;
             const names = planned.map((dish) => dish.name).join(', ');
             return (
               <Pressable
@@ -235,15 +238,18 @@ function WeekView({
                 onPress={() => onOpenDay(date)}
                 style={styles.cell}
               >
-                {photo ? (
-                  <DishPhoto fileId={photo} size={48} />
-                ) : (
-                  <View style={[styles.tile, planned.length === 0 && styles.tileEmpty]}>
-                    <Text numberOfLines={3} style={styles.tileText}>
-                      {planned[0]?.name}
-                    </Text>
-                  </View>
-                )}
+                <RecipePhoto
+                  fileId={pictured?.imageFileId}
+                  url={pictured?.imageUrl}
+                  style={styles.tilePhoto}
+                  fallback={
+                    <View style={[styles.tile, planned.length === 0 && styles.tileEmpty]}>
+                      <Text numberOfLines={3} style={styles.tileText}>
+                        {planned[0]?.name}
+                      </Text>
+                    </View>
+                  }
+                />
               </Pressable>
             );
           })}
@@ -419,6 +425,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tilePhoto: { width: 48, height: 48, borderRadius: 13 },
   tileEmpty: {
     borderWidth: 1,
     borderStyle: 'dashed',

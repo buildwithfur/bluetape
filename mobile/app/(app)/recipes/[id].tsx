@@ -1,38 +1,14 @@
 import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Recipe } from '@bluetape/core/contracts';
 import { useAddRecipeToShopping, useRecipe } from '../../../src/api';
-import { AuthedImage } from '../../../src/components/AuthedImage';
 import { PillButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
+import { RecipePhoto } from '../../../src/components/RecipePhoto';
 import { RoundButton, StateView, ui } from '../../../src/components/ui';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
-
-function Photo({ recipe }: { recipe?: Recipe }) {
-  const [failed, setFailed] = useState(false);
-  if (recipe?.sourceImageStorageId) {
-    return <AuthedImage fileId={recipe.sourceImageStorageId} style={styles.photo} />;
-  }
-  if (recipe?.sourceImageUrl && !failed) {
-    return (
-      <Image
-        source={{ uri: recipe.sourceImageUrl }}
-        style={styles.photo}
-        resizeMode="cover"
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  return (
-    <View style={[styles.photo, styles.noPhoto]}>
-      <LineIcon name="meals" size={72} weight={1.6} />
-    </View>
-  );
-}
 
 export default function RecipeScreen() {
   const { t } = useTranslation();
@@ -45,7 +21,16 @@ export default function RecipeScreen() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={ui.screen}>
       <View>
-        <Photo recipe={detail?.recipe} />
+        <RecipePhoto
+          fileId={detail?.recipe.sourceImageStorageId}
+          url={detail?.recipe.sourceImageUrl}
+          style={styles.photo}
+          fallback={
+            <View style={[styles.photo, styles.noPhoto]}>
+              <LineIcon name="meals" size={72} weight={1.6} />
+            </View>
+          }
+        />
         <View style={styles.photoActions}>
           <RoundButton icon="back" label={t('action.back')} onPress={() => router.back()} />
           {detail ? (

@@ -100,7 +100,7 @@ describe('reviewing a plan', () => {
   });
 
   it('saves only what was kept, under the same IDs each time', () => {
-    const recipe = { id: 'r1', imageFileId: null };
+    const recipe = { id: 'r1', imageFileId: null, imageUrl: null };
     const value = remove(
       startDraft(
         slots,

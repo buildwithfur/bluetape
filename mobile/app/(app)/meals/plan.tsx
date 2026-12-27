@@ -136,7 +136,7 @@ function Review({
         {dish.removed ? (
           <View style={styles.gap} />
         ) : (
-          <DishPhoto fileId={dish.recipe?.imageFileId} size={52} />
+          <DishPhoto fileId={dish.recipe?.imageFileId} url={dish.recipe?.imageUrl} size={52} />
         )}
         <View style={styles.rowText}>
           <Text style={[styles.dish, dish.removed && [styles.removed, styles.struck]]}>

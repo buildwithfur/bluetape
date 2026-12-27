@@ -170,11 +170,13 @@ describe('planned dishes', () => {
     expect(names(await week())).toEqual(['Fish soup']);
   });
 
-  it("shows a linked recipe's ingredients in place of the dish's own", async () => {
+  it("shows a linked recipe's photo and ingredients in place of the dish's own", async () => {
     const recipeId = await seedRecipe(seed.familyId, 'Fish soup', [
       '1 batang fish',
       '2 slices ginger',
     ]);
+    const imageUrl = 'https://photos.example/soup.jpg';
+    await testDb.db.update(recipes).set({ sourceImageUrl: imageUrl });
     const planned = dish('Fish soup', { ingredients: ['Fish'] });
     await save(seed.memberId, [planned]);
 
@@ -186,7 +188,7 @@ describe('planned dishes', () => {
       { recipeId },
     );
     expect(await bodyOf(linked)).toMatchObject({
-      recipe: { id: recipeId, imageFileId: null },
+      recipe: { id: recipeId, imageFileId: null, imageUrl },
       ingredients: ['1 batang fish', '2 slices ginger'],
     });
   });

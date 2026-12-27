@@ -13,10 +13,12 @@ export function AuthedImage({
   fileId,
   style,
   contentFit = 'cover',
+  onError,
 }: {
   fileId: string | null | undefined;
   style?: StyleProp<ImageStyle>;
   contentFit?: ImageContentFit;
+  onError?: () => void;
 }) {
   const { getToken } = useAuth();
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
@@ -37,30 +39,26 @@ export function AuthedImage({
     };
   }, [fileId, getToken]);
 
-  if (!fileId) return <View style={[styles.placeholder, style]} />;
+  if (!fileId) return <View style={[frame, style]} />;
 
   return (
-    <View style={[styles.frame, style]}>
+    <View style={[frame, style]}>
       <Image
         source={headers ? { uri: fileUrl(fileId), headers } : undefined}
         contentFit={contentFit}
         transition={120}
         style={StyleSheet.absoluteFill}
+        onError={onError}
         accessibilityIgnoresInvertColors
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+/** Holds a photo, and its place while it loads. */
+export const { frame } = StyleSheet.create({
   frame: {
     overflow: 'hidden',
-    backgroundColor: colors.backgroundAlt,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderSubtle,
-    borderRadius: radius.md,
-  },
-  placeholder: {
     backgroundColor: colors.backgroundAlt,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderSubtle,

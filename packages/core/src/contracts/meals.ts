@@ -41,7 +41,12 @@ export const plannedDishSchema = z.object({
   nameLocale: z.string().nullable(),
   /** The family's saved recipe for this dish. */
   recipe: z
-    .object({ id: idSchema, imageFileId: idSchema.nullable() })
+    .object({
+      id: idSchema,
+      imageFileId: idSchema.nullable(),
+      /** The source's own photo, which can stop working. */
+      imageUrl: z.string().nullable(),
+    })
     .nullable(),
   /** From the saved recipe when there is one, otherwise the dish's own list. */
   ingredients: z.array(z.string()),

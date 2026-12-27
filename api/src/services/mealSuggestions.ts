@@ -19,7 +19,7 @@ import {
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
 import { requireAdmin, requireProfile } from './permissions.js';
-import { ingredientsByRecipe } from './plannedDishes.js';
+import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
 export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
 /** Below the 60 seconds after which iOS drops a request with no reply. */
@@ -155,11 +155,7 @@ export async function suggestMeals(
         ),
       ),
     db
-      .select({
-        id: recipes.id,
-        title: recipes.title,
-        imageFileId: recipes.sourceImageStorageId,
-      })
+      .select(savedRecipeColumns)
       .from(recipes)
       .where(
         and(eq(recipes.familyId, familyId), eq(recipes.status, 'published')),
@@ -217,9 +213,7 @@ export async function suggestMeals(
     date: request.meals[dish.slot - 1].date,
     meal: request.meals[dish.slot - 1].meal,
     name: recipe?.title ?? dish.name,
-    recipe: recipe
-      ? { id: recipe.id, imageFileId: recipe.imageFileId }
-      : null,
+    recipe: recipe ? toDishRecipe(recipe) : null,
     ingredients: recipe ? (lines.get(recipe.id) ?? []) : dish.ingredients,
   }));
 }

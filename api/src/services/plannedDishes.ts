@@ -24,14 +24,22 @@ export interface SavedRecipe {
   title: string;
   titleLocale: string | null;
   imageFileId: string | null;
+  imageUrl: string | null;
 }
 
-const savedRecipeColumns = {
+export const savedRecipeColumns = {
   id: recipes.id,
   title: recipes.title,
   titleLocale: recipes.titleLocale,
   imageFileId: recipes.sourceImageStorageId,
+  imageUrl: recipes.sourceImageUrl,
 };
+
+export const toDishRecipe = ({
+  id,
+  imageFileId,
+  imageUrl,
+}: SavedRecipe): NonNullable<PlannedDish['recipe']> => ({ id, imageFileId, imageUrl });
 
 const distinct = (ids: Array<string | null | undefined>): string[] => [
   ...new Set(ids.filter((id): id is string => Boolean(id))),
@@ -83,32 +91,31 @@ async function toPlannedDishes(
   rows: DishRow[],
 ): Promise<PlannedDish[]> {
   const recipeIds = distinct(rows.map((row) => row.recipeId));
-  const images = new Map<string, string | null>();
+  const saved = new Map<string, SavedRecipe>();
   if (recipeIds.length > 0) {
     const found = await db
       .select(savedRecipeColumns)
       .from(recipes)
       .where(inArray(recipes.id, recipeIds));
-    for (const recipe of found) images.set(recipe.id, recipe.imageFileId);
+    for (const recipe of found) saved.set(recipe.id, recipe);
   }
   const ingredients = await ingredientsByRecipe(db, recipeIds);
 
-  return rows.map((row) => ({
-    id: row.id,
-    familyId: row.familyId,
-    date: row.date,
-    meal: row.meal as Meal,
-    name: row.name,
-    nameLocale: row.nameLocale,
-    recipe: row.recipeId
-      ? { id: row.recipeId, imageFileId: images.get(row.recipeId) ?? null }
-      : null,
-    ingredients: row.recipeId
-      ? (ingredients.get(row.recipeId) ?? [])
-      : row.ingredients,
-    createdBy: row.createdBy,
-    createdAt: row.createdAt,
-  }));
+  return rows.map((row) => {
+    const recipe = row.recipeId ? saved.get(row.recipeId) : undefined;
+    return {
+      id: row.id,
+      familyId: row.familyId,
+      date: row.date,
+      meal: row.meal as Meal,
+      name: row.name,
+      nameLocale: row.nameLocale,
+      recipe: recipe ? toDishRecipe(recipe) : null,
+      ingredients: recipe ? (ingredients.get(recipe.id) ?? []) : row.ingredients,
+      createdBy: row.createdBy,
+      createdAt: row.createdAt,
+    };
+  });
 }
 
 const inRange = (familyId: string, { from, to }: DateRange) =>
