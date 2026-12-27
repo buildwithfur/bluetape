@@ -61,7 +61,6 @@ cd mobile && npx expo-doctor
 
 - Search is not wired to a screen yet (the API supports `/api/v1/search`).
 - Recipe import/review is out of MVP scope.
-- Account deletion is an explanatory entry; the server endpoint is not shipped.
 - Notes show headings and bullets; links in them are not tappable.
 - Locale switching updates i18n and PATCHes `/api/v1/profile`; `id`/`my`
   strings come from the shared locale JSON.

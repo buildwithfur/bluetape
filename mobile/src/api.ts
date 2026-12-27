@@ -9,6 +9,7 @@ import type {
   SuggestMealsInput,
 } from '@bluetape/core/contracts/meals';
 import type {
+  AccountDeletionPreview,
   FamilyDetail,
   FamilyMember,
   FamilySummary,
@@ -105,6 +106,7 @@ export const qk = {
   recentlyBought: () => ['recently-bought'] as const,
   members: (familyId: string) => ['members', familyId] as const,
   families: () => ['families'] as const,
+  accountDeletion: () => ['account-deletion'] as const,
   family: (familyId: string) => ['families', familyId] as const,
 };
 
@@ -117,6 +119,16 @@ export function useFamilies() {
     enabled: Boolean(isSignedIn),
     queryKey: qk.families(),
     queryFn: ({ signal }) => apiClient.get<FamilySummary[]>('/api/v1/families', { signal }),
+    staleTime: 0,
+  });
+}
+
+/** What deleting the account does to the families the person owns. */
+export function useAccountDeletion() {
+  return useQuery({
+    queryKey: qk.accountDeletion(),
+    queryFn: ({ signal }) =>
+      apiClient.get<AccountDeletionPreview>('/api/v1/account/deletion', { signal }),
     staleTime: 0,
   });
 }

@@ -190,6 +190,7 @@ export function createApp({
     '/api/v1/webhooks/clerk',
     createClerkWebhookRoutes(db, {
       signingSecret: clerkWebhookSigningSecret,
+      fileStorage,
     }),
   );
 
@@ -197,7 +198,7 @@ export function createApp({
   app.use('/api/v1/*', authMiddleware(authProvider));
 
   app.route('/api/v1/profile', createProfileRoutes(db));
-  app.route('/api/v1/account', createAccountRoutes(db, { deleteClerkUser }));
+  app.route('/api/v1/account', createAccountRoutes(db, { deleteClerkUser, fileStorage }));
   app.route('/api/v1/families', createFamilyRoutes(db));
   app.route('/api/v1/families', createMemberRoutes(db));
   app.route('/api/v1/invites', createInviteRoutes(db));
