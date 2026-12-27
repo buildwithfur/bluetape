@@ -28,9 +28,10 @@ A plan is dishes on dates, in one table: `planned_dishes`. Adding a dish by hand
 ## Consequences
 
 - An unconfirmed plan is lost when the app closes. Store drafts on the server if two people need to review one, or if planning proves too slow to wait for.
+- Every suggested dish gets a second check against the diet, in a separate call that sees only the dishes. A meal with a dish that breaks the diet, or that got no verdict, comes back empty; a failed check fails the plan. The first real runs put gado-gado and kung pao chicken in a "No nuts" plan. This lowers the risk and is not a guarantee.
 - The last diet choices are kept on the planner's phone, not shared with the family.
 - Dish names are not translated for readers in another language yet.
-- `OPENROUTER_API_KEY` must be set on the API. `OPENROUTER_MEALS_MODEL` overrides the model. The default model has not been measured: run `api/scripts/try-meal-suggestions.ts` before relying on it.
+- `OPENROUTER_API_KEY` must be set on the API. `OPENROUTER_MEALS_MODEL` overrides the model. Run `api/scripts/try-meal-suggestions.ts` after changing the model or a prompt.
 
 ## Left out
 

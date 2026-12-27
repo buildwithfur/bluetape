@@ -6,11 +6,11 @@ import type {
 } from '@bluetape/core/contracts/meals';
 import type { GroceryItem } from '@bluetape/core/contracts/grocery';
 import { recipeIngredients, recipes } from '../src/db/schema.js';
-import { completeJson, ProviderError } from '../src/lib/openrouter.js';
+import { completeJson, ProviderError, type Complete } from '../src/lib/openrouter.js';
 import { createGroceryRoutes } from '../src/routes/grocery.js';
 import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
 import { createPlannedDishRoutes } from '../src/routes/plannedDishes.js';
-import type { Complete } from '../src/services/mealSuggestions.js';
+import { withUseUp } from '../src/services/mealSuggestions.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
   bodyOf,
@@ -334,6 +334,79 @@ describe('meal suggestions', () => {
     );
     expect(names(dishes)).toEqual([
       'Satay', 'Side 0', 'Side 1', 'Side 2', 'Side 3', 'Side 4',
+    ]);
+  });
+
+  describe('with a diet', () => {
+    /** The first call plans the meals, the second checks the dishes. */
+    const planThenCheck = (dishes: unknown[], check: () => string) => {
+      const inputs: unknown[] = [];
+      complete = async ({ input }) => {
+        inputs.push(input);
+        return inputs.length === 1 ? JSON.stringify({ dishes }) : check();
+      };
+      return inputs;
+    };
+    const plan = [
+      { slot: 1, name: 'Fish soup', ingredients: ['Fish'] },
+      { slot: 2, name: 'Gado-gado', ingredients: ['Tofu', 'Long beans'] },
+      { slot: 2, name: 'Kailan', ingredients: ['Kailan'] },
+    ];
+    const verdicts = (...breaks: Array<string | null>) =>
+      JSON.stringify({ dishes: breaks.map((entry, n) => ({ dish: n + 1, breaks: entry })) });
+    const diet = ['No nuts'];
+
+    it('leaves a whole meal empty when one of its dishes breaks the diet', async () => {
+      const inputs = planThenCheck(plan, () => verdicts(null, 'No nuts', null));
+      expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual(['Fish soup']);
+      expect(inputs[1]).toMatchObject({
+        diet,
+        dishes: [{ dish: 1, name: 'Fish soup' }, { dish: 2, name: 'Gado-gado' }, { dish: 3 }],
+      });
+    });
+
+    it('treats a dish without a verdict as unsafe', async () => {
+      planThenCheck(plan, () => verdicts(null));
+      expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual(['Fish soup']);
+    });
+
+    it('gives back nothing when the check fails or passes no dish', async () => {
+      const checks = [
+        () => 'All fine!',
+        () => '{}',
+        () => verdicts('No nuts', 'No nuts', 'No nuts'),
+        () => {
+          throw new ProviderError('provider_timeout');
+        },
+      ];
+      for (const check of checks) {
+        planThenCheck(plan, check);
+        expect((await suggest({ diet })).status).toBe(502);
+      }
+    });
+
+    it('checks a saved recipe by its real ingredients', async () => {
+      await seedRecipe(seed.familyId, 'Mum’s noodles', ['Peanut butter']);
+      const inputs = planThenCheck([{ slot: 1, name: 'Noodles', recipe: 1 }], () =>
+        verdicts('No nuts'),
+      );
+      expect((await suggest({ diet })).status).toBe(502);
+      expect(inputs[1]).toMatchObject({
+        dishes: [{ name: 'Mum’s noodles', ingredients: ['Peanut butter'] }],
+      });
+    });
+  });
+
+  it('gives each thing to use up its own meal', () => {
+    const week = Array.from({ length: 4 }, (_, slot) => ({ slot }));
+    expect(withUseUp(week, ['Eggs', 'Potatoes'])).toEqual([
+      { slot: 0, useUp: ['Eggs'] },
+      { slot: 1 },
+      { slot: 2, useUp: ['Potatoes'] },
+      { slot: 3 },
+    ]);
+    expect(withUseUp(week.slice(0, 1), ['Eggs', 'Tofu'])).toEqual([
+      { slot: 0, useUp: ['Eggs', 'Tofu'] },
     ]);
   });
 

@@ -43,6 +43,12 @@ export interface CompletionOptions {
   signal?: AbortSignal;
 }
 
+/** Injected in tests; the default is `completeJson`. */
+export type Complete = (
+  request: CompletionRequest,
+  options: CompletionOptions,
+) => Promise<string>;
+
 interface OpenRouterResponse {
   choices?: Array<{
     finish_reason?: string;

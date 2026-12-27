@@ -14,24 +14,19 @@ import {
   completeJson,
   envValue,
   ProviderError,
-  type CompletionOptions,
+  type Complete,
   type CompletionRequest,
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
+import { passesDiet } from './dietCheck.js';
 import { requireAdmin, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
 export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
-/** Below the 60 seconds after which iOS drops a request with no reply. */
-const TIMEOUT_MS = 50_000;
+/** With the diet check, below the 60 seconds after which iOS drops a request. */
+const TIMEOUT_MS = 40_000;
 const RECENT_DAYS = 14;
 const MAX_SAVED_RECIPES = 100;
-
-/** Injected in tests; the default calls OpenRouter. */
-export type Complete = (
-  request: CompletionRequest,
-  options: CompletionOptions,
-) => Promise<string>;
 
 const EFFORT_RULES: Record<Effort, string> = {
   low: 'Dishes that are naturally quick: under 30 minutes, few steps, common ingredients, such as stir-fries, one-pot dishes and simple rice or noodles. No long marinating, slow braising, stock from scratch or skewering.',
@@ -44,14 +39,14 @@ function systemPrompt(effort: Effort, language: string): string {
 
 Dishes
 - Suggest real, well-known dishes with published recipes. Give the plain dish name, with no notes in brackets.
-- Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
+- Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
-- Follow every entry in "diet" strictly. It can hold allergies.
+- Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. "No nuts" also rules out peanuts, so no gado-gado, satay, pecel, karedok or kung pao.
 - Prefer "cuisines" when any are given.
-- Use each ingredient in "useUp" in one or two dishes, no more, unless "diet" rules it out.
+- A slot's "useUp" lists food to use in that slot, unless "diet" rules it out. Do not use that food in any other slot.
 - Never suggest a dish in "rejected" or a variation of it.
-- Do not repeat a dish in "planned" or "kept", or within your own reply. Plain staples such as steamed rice may repeat.
-- Vary the main protein from one meal to the next.
+- Do not repeat a dish in "planned" or "kept", or within your own reply, under any name or variation. If fried rice is planned, nasi goreng and egg fried rice are repeats.
+- Vary the main protein from one meal to the next: poultry, fish, beef, tofu, seafood, eggs. Egg is the main protein in at most two meals.
 - Reuse vegetables and seasonings across dishes where it suits them, so there is less to buy.
 
 Effort: ${EFFORT_RULES[effort]}
@@ -69,12 +64,28 @@ Reply with JSON only, covering every slot. Each dish is its own entry, so a main
 {"dishes":[{"slot":number,"name":string,"recipe":number|null,"ingredients":[string]}]}`;
 }
 
+/** Gives each thing to use up its own meal, spread over the plan. Asked for a
+ * number of uses instead, the model put eggs in half the meals. */
+export function withUseUp<T extends object>(
+  slots: T[],
+  useUp: string[],
+): Array<T & { useUp?: string[] }> {
+  return slots.map((slot, index) => {
+    const own = useUp.filter(
+      (_, item) => Math.floor((item * slots.length) / useUp.length) === index,
+    );
+    return own.length > 0 ? { ...slot, useUp: own } : slot;
+  });
+}
+
+const mealsModel = () => envValue('OPENROUTER_MEALS_MODEL') ?? DEFAULT_MEALS_MODEL;
+
 /** The whole request except what the household asked for. */
 export const mealsRequest = (
   effort: Effort,
   locale: string,
   input: unknown,
-  model = envValue('OPENROUTER_MEALS_MODEL') ?? DEFAULT_MEALS_MODEL,
+  model = mealsModel(),
 ): CompletionRequest => ({
   model,
   reasoningEffort: 'low',
@@ -134,6 +145,16 @@ export function parseSuggestions(
 
 /** Suggests dishes for the given meals. Saves nothing. */
 export async function suggestMeals(
+  ...args: Parameters<typeof planMeals>
+): Promise<SuggestedDish[]> {
+  try {
+    return await planMeals(...args);
+  } catch (error) {
+    throw toAppError(error);
+  }
+}
+
+async function planMeals(
   db: Database,
   userId: string,
   familyId: string,
@@ -165,41 +186,25 @@ export async function suggestMeals(
       .limit(MAX_SAVED_RECIPES),
   ]);
 
-  let dishes: ReplyDish[];
-  try {
-    const content = await complete(
-      mealsRequest(request.effort, locale, {
-        slots: request.meals.map((slot, index) => ({
-          slot: index + 1,
-          ...slot,
-        })),
-        cuisines: request.cuisines,
-        diet: request.diet,
-        useUp: request.useUp,
-        planned: planned.map((dish) => dish.name),
-        kept: request.kept,
-        rejected: request.rejected,
-        savedRecipes: saved.map((recipe, index) => ({
-          recipe: index + 1,
-          title: recipe.title,
-        })),
-      }),
-      { signal },
-    );
-    dishes = parseSuggestions(content, request.meals.length, request.rejected);
-  } catch (error) {
-    if (!(error instanceof ProviderError)) throw error;
-    console.warn(
-      JSON.stringify({
-        level: 'warn',
-        msg: 'meal_suggestions_failed',
-        code: error.code,
-      }),
-    );
-    throw error.code === 'provider_not_configured'
-      ? new AppError(501, 'not_implemented', 'Meal suggestions are not set up')
-      : new AppError(502, 'request_failed', 'No meal suggestions came back');
-  }
+  const content = await complete(
+    mealsRequest(request.effort, locale, {
+      slots: withUseUp(
+        request.meals.map((slot, index) => ({ slot: index + 1, ...slot })),
+        request.useUp,
+      ),
+      cuisines: request.cuisines,
+      diet: request.diet,
+      planned: planned.map((dish) => dish.name),
+      kept: request.kept,
+      rejected: request.rejected,
+      savedRecipes: saved.map((recipe, index) => ({
+        recipe: index + 1,
+        title: recipe.title,
+      })),
+    }),
+    { signal },
+  );
+  const dishes = parseSuggestions(content, request.meals.length, request.rejected);
 
   // A number the model made up finds no recipe, and the dish stands on its own.
   const matched = dishes.map((dish) => ({
@@ -210,11 +215,41 @@ export async function suggestMeals(
     db,
     matched.flatMap(({ recipe }) => (recipe ? [recipe.id] : [])),
   );
-  return matched.map(({ dish, recipe }) => ({
+  const suggested = matched.map(({ dish, recipe }) => ({
+    slot: dish.slot,
     date: request.meals[dish.slot - 1].date,
     meal: request.meals[dish.slot - 1].meal,
     name: recipe?.title ?? dish.name,
     recipe: recipe ? toDishRecipe(recipe) : null,
     ingredients: recipe ? (lines.get(recipe.id) ?? []) : dish.ingredients,
   }));
+  const passes = await passesDiet(suggested, request.diet, mealsModel(), { complete, signal });
+  const kept = withoutBrokenMeals(suggested, passes);
+  if (kept.length === 0) throw new ProviderError('provider_no_usable_dishes');
+  return kept.map(({ slot: _slot, ...dish }) => dish);
+}
+
+/** A main whose side broke the diet is half a meal, so the whole meal goes and
+ * shows as a gap to fill again. */
+export function withoutBrokenMeals<T extends { slot: number }>(
+  dishes: T[],
+  passes: boolean[],
+): T[] {
+  const broken = new Set(dishes.filter((_, index) => !passes[index]).map(({ slot }) => slot));
+  return dishes.filter(({ slot }) => !broken.has(slot));
+}
+
+/** What the person is told when a call to the model fails. */
+function toAppError(error: unknown): unknown {
+  if (!(error instanceof ProviderError)) return error;
+  console.warn(
+    JSON.stringify({
+      level: 'warn',
+      msg: 'meal_suggestions_failed',
+      code: error.code,
+    }),
+  );
+  return error.code === 'provider_not_configured'
+    ? new AppError(501, 'not_implemented', 'Meal suggestions are not set up')
+    : new AppError(502, 'request_failed', 'No meal suggestions came back');
 }
