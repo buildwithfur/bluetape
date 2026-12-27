@@ -214,7 +214,7 @@ export function createApp({
   app.route('/api/v1/account', createAccountRoutes(db, { deleteClerkUser, fileStorage }));
   app.route('/api/v1/families', createFamilyRoutes(db, fileStorage));
   app.on(
-    ['POST', 'PUT'],
+    'POST',
     ['/api/v1/families/:id/logins', '/api/v1/families/:id/members/:userId/password'],
     limitPerUser(LOGIN_LIMIT),
   );
@@ -261,6 +261,7 @@ export function createApp({
     // the app shell, and stay reachable without authentication.
     app.get('/privacy', serveStatic({ root: webRoot, path: 'privacy.html' }));
     app.get('/support', serveStatic({ root: webRoot, path: 'support.html' }));
+    app.get('/about', serveStatic({ root: webRoot, path: 'about.html' }));
     app.get('/terms', serveStatic({ root: webRoot, path: 'terms.html' }));
 
     app.use('*', async (c, next) => {

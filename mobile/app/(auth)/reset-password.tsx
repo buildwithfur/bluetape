@@ -1,3 +1,4 @@
+import { MIN_PASSWORD_LENGTH } from '@bluetape/core/contracts';
 import { useAuth, useSignIn } from '@clerk/expo';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -5,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
 import { spacing } from '../../src/theme';
-import { MIN_PASSWORD_LENGTH, useAuthStep } from '../../src/useAuthStep';
+import { useAuthStep } from '../../src/useAuthStep';
 
 export default function ResetPasswordScreen() {
   const { t } = useTranslation();

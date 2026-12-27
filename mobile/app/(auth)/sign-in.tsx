@@ -7,14 +7,17 @@ import { useTranslation } from 'react-i18next';
 import { Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { authErrorMessage } from '../../src/authErrors';
-import { FormError, LinkButton, PillButton, TapeRoll } from '../../src/components/form';
+import { FormError, LinkButton, PillButton, SmallButton, TapeRoll } from '../../src/components/form';
+import { LanguageSheet } from '../../src/components/LanguageSheet';
+import { LineIcon } from '../../src/components/LineIcon';
+import { languageOptions } from '../../src/i18n';
 import { finishSocialSignUp } from '../../src/socialSignUp';
 import { colors, radius, spacing, type } from '../../src/theme';
 
 const ROLL_MAX_HEIGHT = 430;
 
 export default function WelcomeScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -23,6 +26,7 @@ export default function WelcomeScreen() {
   const { startAppleAuthenticationFlow } = useSignInWithApple();
   const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
 
   useEffect(() => {
@@ -65,6 +69,14 @@ export default function WelcomeScreen() {
       bounces={false}
     >
       <TapeRoll height={Math.min(ROLL_MAX_HEIGHT, height * 0.5)} />
+      <View style={[styles.language, { top: insets.top + 12 }]}>
+        <SmallButton
+          icon={<LineIcon name="globe" />}
+          label={languageOptions.find(({ locale }) => locale === i18n.language)?.nativeName ?? ''}
+          onPress={() => setLanguageOpen(true)}
+        />
+      </View>
+      <LanguageSheet open={languageOpen} onClose={() => setLanguageOpen(false)} />
       <View style={styles.body}>
         <Text accessibilityRole="header" style={styles.title}>
           {t('app.name')}
@@ -96,7 +108,7 @@ export default function WelcomeScreen() {
             }
           />
           <View style={styles.links}>
-            <LinkButton label={t('login.username')} onPress={() => router.push('/username')} />
+            <LinkButton label={t('auth.identifier')} onPress={() => router.push('/username')} />
             <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
           </View>
         </View>
@@ -115,6 +127,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
+  language: { position: 'absolute', right: spacing.page },
   title: { ...type.largeTitle, fontSize: 46, lineHeight: 50, letterSpacing: -1.4 },
   actions: { gap: 10 },
   links: { flexDirection: 'row', justifyContent: 'space-evenly' },

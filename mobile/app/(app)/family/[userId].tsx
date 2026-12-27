@@ -1,5 +1,6 @@
 import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,11 +14,13 @@ import {
 import { Choices, Group } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError } from '../../../src/components/form';
+import { LoginCard } from '../../../src/components/LoginCard';
 import { RollAvatar, toPeople } from '../../../src/components/people';
 import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import { shortDate, todayInSingapore } from '../../../src/dates';
 import { NOBODY } from '../../../src/dayView';
+import { useNewLogin } from '../../../src/newLogin';
 import { spacing, type } from '../../../src/theme';
 
 function Member({
@@ -34,7 +37,10 @@ function Member({
   const work = useAllWork(data.role);
   const setRole = useSetMemberRole(data.family.id);
   const remove = useRemoveMember(data.family.id);
-  const { userId, displayName } = member;
+  const { userId, displayName, username } = member;
+  const isOwner = data.role === 'owner';
+  const { login, forget } = useNewLogin();
+  useEffect(() => forget, [forget]);
   const tape = toPeople(members).find((person) => person.userId === userId)!.tape;
   const tasks = work.data?.filter((item) => item.assigneeId === userId).length;
   const role = setRole.isPending ? setRole.variables.role : member.role;
@@ -58,19 +64,30 @@ function Member({
           {displayName}
         </Text>
       </View>
-      <Group label={t('family.role')}>
-        <Choices
-          options={[
-            { value: 'user', label: t('family.role.user') },
-            { value: 'admin', label: t('family.role.admin') },
-          ]}
-          value={role === 'user' ? 'user' : 'admin'}
-          onChange={(next) => {
-            if (next !== role) setRole.mutate({ userId, role: next });
-          }}
+      {login?.userId === userId && username ? (
+        <LoginCard
+          family={data.family.name}
+          color={tape.color}
+          on={tape.on}
+          username={username}
+          password={login.password}
         />
-        <FormError message={setRole.isError ? t('common.saveFailed') : null} />
-      </Group>
+      ) : null}
+      {isOwner ? (
+        <Group label={t('family.role')}>
+          <Choices
+            options={[
+              { value: 'user', label: t('family.role.user') },
+              { value: 'admin', label: t('family.role.admin') },
+            ]}
+            value={role === 'user' ? 'user' : 'admin'}
+            onChange={(next) => {
+              if (next !== role) setRole.mutate({ userId, role: next });
+            }}
+          />
+          <FormError message={setRole.isError ? t('common.saveFailed') : null} />
+        </Group>
+      ) : null}
       <Rows>
         <ValueRow
           label={t('search.tasks')}
@@ -81,21 +98,30 @@ function Member({
           label={t('family.joined')}
           value={shortDate(todayInSingapore(new Date(member.joinedAt)), i18n.language)}
         />
-        <AskRow
-          label={t('family.remove')}
-          question={t('family.removeConfirm', { name: displayName, family: data.family.name })}
-          detail={tasks ? t('family.tasksConfirm', { count: tasks }) : undefined}
-          confirm={t('action.remove')}
-          busy={remove.isPending}
-          onConfirm={() => void removeNow()}
-        />
+        {username ? <ValueRow label={t('login.username')} value={`@${username}`} /> : null}
+        {member.canResetPassword ? (
+          <ValueRow
+            label={t('login.resetPasswordAction')}
+            onPress={() => router.push({ pathname: '/family/password', params: { userId } })}
+          />
+        ) : null}
+        {isOwner ? (
+          <AskRow
+            label={t('family.remove')}
+            question={t('family.removeConfirm', { name: displayName, family: data.family.name })}
+            detail={tasks ? t('family.tasksConfirm', { count: tasks }) : undefined}
+            confirm={t('action.remove')}
+            busy={remove.isPending}
+            onConfirm={() => void removeNow()}
+          />
+        ) : null}
       </Rows>
       <FormError message={remove.isError ? t('family.removeFailed') : null} />
     </ScrollView>
   );
 }
 
-/** One person, for the owner. */
+/** One person, for the owner, or for an admin who can reset their password. */
 export default function MemberScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const sync = useSync();

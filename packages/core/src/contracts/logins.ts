@@ -12,7 +12,7 @@ export const usernameSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[a-z0-9_-]{4,32}$/);
+  .regex(/^[a-z0-9_-]{3,32}$/);
 
 export const createLoginSchema = z.object({
   /** Made once per form, so sending the form again gives the same login. */

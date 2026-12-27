@@ -12,11 +12,11 @@ export function Rows({ children }: { children: ReactNode }) {
 
 export function ValueRow({
   label,
-  value,
+  value = '',
   onPress,
 }: {
   label: string;
-  value: string;
+  value?: string;
   onPress?: () => void;
 }) {
   return (

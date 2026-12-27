@@ -34,6 +34,7 @@ const SHAPES = {
       <Path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
     </>
   ),
+  refresh: <Path d="M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5" />,
   pin: <Path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7" />,
   camera: (
     <>

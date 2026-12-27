@@ -11,6 +11,7 @@ import type {
 import type {
   AcceptInviteResult,
   AccountDeletionPreview,
+  CreateLoginInput,
   FamilyContents,
   FamilyDetail,
   FamilyMember,
@@ -339,6 +340,20 @@ export const useRemoveMember = (familyId: string) =>
   useChangeFamily((userId: string) =>
     apiClient.delete<void>(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
   );
+
+export const useCreateLogin = (familyId: string) =>
+  useChangeFamily((input: CreateLoginInput) =>
+    apiClient.post<FamilyMember>(familyPath(familyId, '/logins'), input),
+  );
+
+export const useResetPassword = (familyId: string) =>
+  useMutation({
+    mutationFn: ({ userId, password }: { userId: string; password: string }) =>
+      apiClient.post<void>(
+        familyPath(familyId, `/members/${encodeURIComponent(userId)}/password`),
+        { password },
+      ),
+  });
 
 export function useSearch(query: string) {
   const q = query.trim();

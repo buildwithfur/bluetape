@@ -67,7 +67,7 @@ export function createMemberRoutes(db: Database, clerk?: ClerkLogins): Hono<AppE
     );
   });
 
-  routes.put('/:id/members/:userId/password', async (c) => {
+  routes.post('/:id/members/:userId/password', async (c) => {
     const callerUserId = requireUserId(c);
     const { password } = await parseJsonBody(c, resetPasswordSchema);
     await resetPassword(

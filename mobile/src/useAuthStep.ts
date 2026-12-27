@@ -2,9 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { authErrorMessage } from './authErrors';
 
-/** Matches the password rule set in Clerk. */
-export const MIN_PASSWORD_LENGTH = 15;
-
 /** Runs one step of a sign-in form at a time and keeps the message to show. */
 export function useAuthStep() {
   const { t } = useTranslation();

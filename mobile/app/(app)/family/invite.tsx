@@ -1,6 +1,5 @@
 import type { FamilyDetail } from '@bluetape/core/contracts';
-import * as Clipboard from 'expo-clipboard';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,19 +9,15 @@ import { FormError, PillButton } from '../../../src/components/form';
 import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
 import { Tape } from '../../../src/components/Tape';
 import { StateView, ui } from '../../../src/components/ui';
+import { useCopy } from '../../../src/useCopy';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 
 function Invite({ family }: { family: FamilyDetail }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const replace = useNewInviteCode(family.id);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const link = `${apiBaseUrl}/invite/${family.inviteToken}`;
-
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -48,11 +43,12 @@ function Invite({ family }: { family: FamilyDetail }) {
           <PillButton
             tone="outline"
             label={t(copied ? 'invite.copied' : 'invite.copy')}
-            onPress={() => void Clipboard.setStringAsync(link).then(() => setCopied(true))}
+            onPress={() => copy(link)}
           />
         </View>
         <Rows>
           <ValueRow label={t('invite.joinAs')} value={t('family.role.user')} />
+          <ValueRow label={t('login.make')} onPress={() => router.push('/family/login')} />
           {family.role === 'owner' ? (
             <AskRow
               // Starts closed again once there is a new link.

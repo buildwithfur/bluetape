@@ -1,9 +1,10 @@
+import { useUser } from '@clerk/expo';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiPermission } from '../../../src/aiPermission';
 import {
   apiClient,
@@ -20,63 +21,14 @@ import {
 import { useSignOut } from '../../../src/auth';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, PillButton, SmallButton } from '../../../src/components/form';
+import { LanguageSheet } from '../../../src/components/LanguageSheet';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RollAvatar, toPeople } from '../../../src/components/people';
 import { AskRow, SwitchRow } from '../../../src/components/rows';
 import { LinkRow, RoundButton, StateView, ui } from '../../../src/components/ui';
-import {
-  isSupportedLocale,
-  languageOptions,
-  setLocale,
-  type SupportedLocale,
-} from '../../../src/i18n';
+import { isSupportedLocale, languageOptions, type SupportedLocale } from '../../../src/i18n';
 import { useNotesView } from '../../../src/notesView';
-import { colors, fonts, radius, spacing, type } from '../../../src/theme';
-
-function LanguageSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
-  const insets = useSafeAreaInsets();
-
-  const choose = async (locale: SupportedLocale) => {
-    onClose();
-    try {
-      await setLocale(locale);
-      await apiClient.patch('/api/v1/profile', { locale });
-    } catch {
-      Alert.alert(t('settings.languageFailed'));
-    }
-  };
-
-  return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        accessibilityLabel={t('action.close')}
-        style={styles.backdrop}
-        onPress={onClose}
-      />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
-        <Text accessibilityRole="header" style={styles.sheetTitle}>
-          {t('settings.language')}
-        </Text>
-        {languageOptions.map((option) => {
-          const selected = i18n.language === option.locale;
-          return (
-            <Pressable
-              key={option.locale}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              onPress={() => void choose(option.locale)}
-              style={ui.row}
-            >
-              <Text style={[ui.rowTitle, ui.rowText]}>{option.nativeName}</Text>
-              {selected ? <LineIcon name="check" color={colors.accent} weight={2.8} /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
-    </Modal>
-  );
-}
+import { colors, fonts, spacing, type } from '../../../src/theme';
 
 /** The family's name, which the owner can change in place. */
 function FamilyName({ id, name, isOwner }: { id: string; name: string; isOwner: boolean }) {
@@ -89,9 +41,7 @@ function FamilyName({ id, name, isOwner }: { id: string; name: string; isOwner: 
       <DetailBar
         title={name}
         right={
-          isOwner ? (
-            <SmallButton label={t('family.rename')} onPress={() => setDraft(name)} />
-          ) : null
+          isOwner ? <SmallButton label={t('family.rename')} onPress={() => setDraft(name)} /> : null
         }
       />
     );
@@ -140,6 +90,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const signOut = useSignOut();
+  const { user } = useUser();
   const { showTab } = useNotesView();
   const { withAi } = useAiPermission();
   const members = useMembers(data.family.id);
@@ -154,8 +105,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
   const isOwner = data.role === 'owner';
   const locale = isSupportedLocale(i18n.language) ? i18n.language : 'en';
   const others = families.data?.filter(({ id }) => id !== data.family.id) ?? [];
-  const myTasks =
-    work.data?.filter((item) => item.assigneeId === data.profile.userId).length ?? 0;
+  const myTasks = work.data?.filter((item) => item.assigneeId === data.profile.userId).length ?? 0;
 
   const confirmSignOut = () => {
     Alert.alert(t('account.signOutConfirm'), undefined, [
@@ -191,7 +141,8 @@ function FamilyContent({ data }: { data: SyncResponse }) {
           />
         ) : (
           toPeople(members.data).map((person) => {
-            const canOpen = isOwner && !person.you;
+            const member = members.data.find(({ userId }) => userId === person.userId);
+            const canOpen = !person.you && (isOwner || member?.canResetPassword);
             return (
               <Pressable
                 key={person.userId}
@@ -205,7 +156,10 @@ function FamilyContent({ data }: { data: SyncResponse }) {
                 <RollAvatar label={person.name} tape={person.tape} size={48} />
                 <View style={ui.rowText}>
                   <Text style={styles.name}>{person.you ? t('family.you') : person.name}</Text>
-                  <Text style={styles.role}>{t(`family.role.${person.role}`)}</Text>
+                  <Text style={styles.role}>
+                    {t(`family.role.${person.role}`)}
+                    {member?.username ? ` · @${member.username}` : ''}
+                  </Text>
                 </View>
                 {canOpen ? <LineIcon name="next" size={20} /> : null}
               </Pressable>
@@ -241,6 +195,9 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             value={languageOptions.find((option) => option.locale === locale)?.nativeName}
             onPress={() => setLanguageOpen(true)}
           />
+          {user?.passwordEnabled ? (
+            <LinkRow label={t('login.change')} onPress={() => router.push('/account/password')} />
+          ) : null}
           <View style={ui.content}>
             <SwitchRow
               label={t('ai.features')}
@@ -266,9 +223,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
                 label={t('family.leave')}
                 last={false}
                 question={t('family.leaveConfirm', { family: data.family.name })}
-                detail={
-                  myTasks > 0 ? t('family.leaveTasksConfirm', { count: myTasks }) : undefined
-                }
+                detail={myTasks > 0 ? t('family.leaveTasksConfirm', { count: myTasks }) : undefined}
                 keep={t('action.stay')}
                 confirm={t('action.leave')}
                 busy={leave.isPending}
@@ -285,7 +240,11 @@ function FamilyContent({ data }: { data: SyncResponse }) {
           />
         </View>
       </ScrollView>
-      <LanguageSheet open={languageOpen} onClose={() => setLanguageOpen(false)} />
+      <LanguageSheet
+        open={languageOpen}
+        onClose={() => setLanguageOpen(false)}
+        onChange={(next: SupportedLocale) => apiClient.patch('/api/v1/profile', { locale: next })}
+      />
     </>
   );
 }
@@ -327,13 +286,4 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.sansBold, fontSize: 18, lineHeight: 24, color: colors.ink },
   role: { ...type.meta, fontSize: 15, lineHeight: 20 },
   links: { marginTop: spacing.lg },
-  backdrop: { flex: 1, backgroundColor: 'rgba(12,26,48,0.4)' },
-  sheet: {
-    paddingTop: spacing.lg,
-    backgroundColor: colors.background,
-    borderTopLeftRadius: radius.md,
-    borderTopRightRadius: radius.md,
-    marginTop: -radius.md,
-  },
-  sheetTitle: { ...type.title, paddingHorizontal: spacing.page, paddingBottom: spacing.sm },
 });

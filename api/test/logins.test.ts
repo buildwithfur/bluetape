@@ -61,7 +61,7 @@ const make = (userId: string, values?: object, familyId = family.familyId) =>
   send('POST', `${familyId}/logins`, userId, form(values));
 
 const reset = (userId: string, targetId: string, familyId = family.familyId) =>
-  send('PUT', `${familyId}/members/${targetId}/password`, userId, {
+  send('POST', `${familyId}/members/${targetId}/password`, userId, {
     password: 'tiger-cloud-spoon-17',
   });
 
