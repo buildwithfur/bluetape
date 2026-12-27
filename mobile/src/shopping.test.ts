@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import type { GroceryItem } from '@bluetape/core/contracts';
+import { inListOrder, quantityOf } from './shopping';
+
+const item = (values: Partial<GroceryItem>) =>
+  ({ id: 'i', status: 'pending', count: 1, quantity: null, createdAt: 0, ...values }) as GroceryItem;
+
+describe('shopping list', () => {
+  it('puts the newest thing to buy first and bought things last', () => {
+    const items = [
+      item({ id: 'milk', status: 'bought', createdAt: 9 }),
+      item({ id: 'eggs', createdAt: 1 }),
+      item({ id: 'soap', createdAt: 5 }),
+    ];
+    expect(inListOrder(items).map((row) => row.id)).toEqual(['soap', 'eggs', 'milk']);
+  });
+
+  it('shows the count, or the older text quantity', () => {
+    expect(quantityOf(item({ count: 6 }))).toBe('6');
+    expect(quantityOf(item({ count: null }))).toBe('1');
+    expect(quantityOf(item({ count: null, quantity: '2 kg' }))).toBe('2 kg');
+  });
+});

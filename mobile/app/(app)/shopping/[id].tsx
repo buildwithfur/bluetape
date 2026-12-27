@@ -6,9 +6,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiClient, useGroceryItem } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { PrimaryButton, StateView, Stepper } from '../../../src/components/ui';
-import { formatTimeInSingapore } from '../../../src/dates';
-import { colors, spacing, type } from '../../../src/theme';
+import { FormError, PillButton } from '../../../src/components/form';
+import { StateView, Stepper, ui } from '../../../src/components/ui';
+import { plainText } from '../../../src/text';
+import { spacing, type } from '../../../src/theme';
 
 export default function ShoppingDetailScreen() {
   const { t } = useTranslation();
@@ -17,77 +18,52 @@ export default function ShoppingDetailScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (action: () => Promise<unknown>) => {
+  const change = async (action: string, body?: { delta: number }) => {
     setBusy(true);
     setError(null);
     try {
-      await action();
+      await apiClient.post(`/api/v1/grocery-items/${encodeURIComponent(id)}/${action}`, body);
       await item.refetch();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('shopping.updateFailed'));
+    } catch {
+      setError(t('shopping.updateFailed'));
     } finally {
       setBusy(false);
     }
   };
 
+  const bought = item.data?.status === 'bought';
+
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
-      <DetailBar title="Shopping item" />
-      {item.isPending ? (
-        <StateView kind="loading" />
-      ) : item.isError || !item.data ? (
+    <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={item.data ? plainText(item.data.name) : t('nav.shopping')} />
+      {!item.data ? (
         <StateView
-          kind="error"
-          message={item.error instanceof Error ? item.error.message : t('shopping.loadFailed')}
+          kind={item.isPending ? 'loading' : 'error'}
+          message={item.isError ? t('shopping.loadFailed') : undefined}
           onRetry={() => void item.refetch()}
         />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={item.data.status === 'bought' ? styles.titleDone : styles.title}>
-            {item.data.name}
-          </Text>
-          <Text style={styles.meta}>
-            {item.data.status === 'bought'
-              ? item.data.boughtAt
-                ? `Bought ${formatTimeInSingapore(item.data.boughtAt)}`
-                : 'Bought today'
-              : 'To buy'}
-          </Text>
-
-          {item.data.status === 'pending' ? (
-            <View style={styles.stepperRow}>
-              <Text style={styles.label}>Quantity</Text>
+          {bought ? null : (
+            <View style={styles.quantity}>
+              <Text style={type.section}>{t('shopping.quantity')}</Text>
               <Stepper
                 count={item.data.count ?? 1}
                 disabled={busy}
-                onDecrease={() =>
-                  void run(() =>
-                    apiClient.post(`/api/v1/grocery-items/${encodeURIComponent(item.data!.id)}/count`, { delta: -1 }),
-                  )
-                }
-                onIncrease={() =>
-                  void run(() =>
-                    apiClient.post(`/api/v1/grocery-items/${encodeURIComponent(item.data!.id)}/count`, { delta: 1 }),
-                  )
-                }
+                onDecrease={() => void change('count', { delta: -1 })}
+                onIncrease={() => void change('count', { delta: 1 })}
               />
             </View>
-          ) : null}
-
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-
-          <PrimaryButton
-            label={item.data.status === 'bought' ? 'Mark not bought' : 'Mark bought'}
-            loading={busy}
+          )}
+          <FormError message={error} />
+          <PillButton
+            tone="accent"
+            label={t(bought ? 'shopping.unmarkBought' : 'shopping.markBought')}
+            busy={busy}
             onPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-              void run(() =>
-                apiClient.post(
-                  `/api/v1/grocery-items/${encodeURIComponent(item.data!.id)}/${item.data!.status === 'bought' ? 'unbought' : 'bought'}`,
-                ),
-              );
+              void change(bought ? 'unbought' : 'bought');
             }}
-            style={styles.action}
           />
         </ScrollView>
       )}
@@ -96,13 +72,6 @@ export default function ShoppingDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.page, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  title: { ...type.title, fontSize: 28, lineHeight: 34 },
-  titleDone: { ...type.title, fontSize: 28, lineHeight: 34, color: colors.textTertiary, textDecorationLine: 'line-through' },
-  meta: { ...type.meta, marginTop: spacing.sm },
-  stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.xl },
-  label: { ...type.section },
-  error: { ...type.meta, color: colors.errorText, marginTop: spacing.md },
-  action: { marginTop: spacing.xl },
+  content: { gap: spacing.lg, paddingHorizontal: spacing.page, paddingVertical: spacing.lg },
+  quantity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });

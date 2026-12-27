@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Recipe } from '@bluetape/core/contracts';
 import { colors, hairline, radius, spacing, type } from '../theme';
 import { AuthedImage } from './AuthedImage';
+import { LineIcon } from './LineIcon';
 
 const SOURCE_LABEL: Record<string, string> = {
   tiktok: 'TikTok',
@@ -18,7 +18,7 @@ export function DishPhoto({ fileId, size }: { fileId: string | null | undefined;
   if (fileId) return <AuthedImage fileId={fileId} style={shape} />;
   return (
     <View style={[styles.plate, shape]}>
-      <Ionicons name="restaurant-outline" size={Math.round(size * 0.4)} color={colors.textSecondary} />
+      <LineIcon name="meals" size={Math.round(size * 0.45)} color={colors.textSecondary} />
     </View>
   );
 }
@@ -51,7 +51,7 @@ export function RecipeList({
           {t('recipe.counts', { ingredients: recipe.ingredientCount, steps: recipe.stepCount })}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textDisabled} />
+      <LineIcon name="next" size={20} color={colors.textSecondary} />
     </Pressable>
   ));
 }

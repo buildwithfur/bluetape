@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
+import { RoundButton } from './ui';
 
 const ROLL_WIDTH = 390;
 const ROLL_HEIGHT = 430;
@@ -98,22 +99,19 @@ export function ModalHeader({
 }: {
   title: string;
   onClose: () => void;
-  icon?: 'close' | 'chevron-back';
+  icon?: 'close' | 'back';
 }) {
   const { t } = useTranslation();
   const button = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t(icon === 'close' ? 'action.close' : 'action.back')}
+    <RoundButton
+      icon={icon}
+      label={t(icon === 'close' ? 'action.close' : 'action.back')}
       onPress={onClose}
-      style={styles.modalClose}
-    >
-      <Ionicons name={icon} size={24} color={colors.ink} />
-    </Pressable>
+    />
   );
   return (
     <View style={styles.modalHeader}>
-      {icon === 'chevron-back' ? button : null}
+      {icon === 'back' ? button : null}
       <Text accessibilityRole="header" style={styles.modalTitle}>
         {title}
       </Text>
@@ -314,8 +312,9 @@ const styles = StyleSheet.create({
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.backgroundAlt,
+    borderWidth: 1.5,
+    borderColor: colors.outline,
+    borderRadius: 14,
   },
   input: {
     flex: 1,
@@ -333,14 +332,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
   },
   modalTitle: { ...type.largeTitle, flex: 1, fontSize: 30, lineHeight: 36 },
-  modalClose: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.backgroundAlt,
-  },
   group: { gap: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 15 },

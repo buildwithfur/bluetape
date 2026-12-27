@@ -1,56 +1,45 @@
-import { useTranslation } from 'react-i18next';
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { usePage } from '../../../src/api';
 import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { StateView } from '../../../src/components/ui';
-import { formatShortDateInSingapore } from '../../../src/dates';
-import { colors, radius, spacing, type } from '../../../src/theme';
+import { StateView, ui } from '../../../src/components/ui';
+import { shortDate, todayInSingapore } from '../../../src/dates';
+import { plainText } from '../../../src/text';
+import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
-export default function NoteDetailScreen() {
-  const { t } = useTranslation();
+/** A note or a house rule. */
+export default function PageScreen() {
+  const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const page = usePage(id);
+  const content = page.data ? plainText(page.data.content).trim() : '';
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
-      <DetailBar title={page.data?.type === 'rule' ? 'Rule' : 'Note'} />
-      {page.isPending ? (
-        <StateView kind="loading" />
-      ) : page.isError || !page.data ? (
+    <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={page.data ? plainText(page.data.title) : ''} />
+      {!page.data ? (
         <StateView
-          kind="error"
-          message={page.error instanceof Error ? page.error.message : t('page.loadFailed')}
+          kind={page.isPending ? 'loading' : 'error'}
+          message={page.isError ? t('page.loadFailed') : undefined}
           onRetry={() => void page.refetch()}
         />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           {page.data.photoId ? (
             <AuthedImage fileId={page.data.photoId} style={styles.photo} />
-          ) : (
-            <View style={[styles.photo, styles.placeholder]} />
-          )}
-          <Text style={styles.kicker}>{page.data.type === 'rule' ? 'Household rule' : 'Household note'}</Text>
-          <Text accessibilityRole="header" style={styles.title}>
-            {page.data.title}
+          ) : null}
+          {page.data.location ? (
+            <Text style={styles.location}>{plainText(page.data.location)}</Text>
+          ) : null}
+          {content ? <Text style={styles.body}>{content}</Text> : null}
+          <Text style={type.meta}>
+            {t('page.updated', {
+              date: shortDate(todayInSingapore(new Date(page.data.updatedAt)), i18n.language),
+            })}
           </Text>
-          <Text style={styles.meta}>
-            Updated {formatShortDateInSingapore(page.data.updatedAt)}
-            {page.data.location ? ` · ${page.data.location}` : ''}
-          </Text>
-          <View style={styles.body}>
-            {page.data.content.trim().length === 0 ? (
-              <Text style={styles.emptyBody}>No details</Text>
-            ) : (
-              page.data.content.split(/\n{2,}/).map((paragraph, index) => (
-                <Text key={index} style={styles.paragraph}>
-                  {paragraph}
-                </Text>
-              ))
-            )}
-          </View>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -58,14 +47,13 @@ export default function NoteDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.page, paddingTop: spacing.md, paddingBottom: spacing.xxl },
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md, marginBottom: spacing.lg },
-  placeholder: { backgroundColor: colors.backgroundAlt, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderSubtle },
-  kicker: { ...type.section, marginBottom: 6 },
-  title: { ...type.title, fontSize: 28, lineHeight: 33 },
-  meta: { ...type.meta, marginTop: 8 },
-  body: { marginTop: spacing.lg, gap: spacing.md },
-  paragraph: { ...type.body, fontSize: 15.5, lineHeight: 25 },
-  emptyBody: { ...type.body, color: colors.textTertiary },
+  content: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.page,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xxl,
+  },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.md },
+  location: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 23, color: colors.ink },
+  body: { ...type.body, fontSize: 17, lineHeight: 25 },
 });

@@ -5,9 +5,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMembers, useSync, useToggleTask } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { CheckCircle, StateView } from '../../../src/components/ui';
+import { CheckCircle, StateView, ui } from '../../../src/components/ui';
 import { shortDate } from '../../../src/dates';
 import { clockParts } from '../../../src/day';
+import { plainText } from '../../../src/text';
 import { colors, spacing, type } from '../../../src/theme';
 
 export default function TaskDetailScreen() {
@@ -19,6 +20,8 @@ export default function TaskDetailScreen() {
   const members = useMembers(sync.data?.family.id);
   const person = members.data?.find((member) => member.userId === task?.assigneeId);
   const time = task?.timeOfDay ? clockParts(task.timeOfDay) : null;
+  const done = task?.status === 'done';
+  const title = plainText(task?.title ?? '');
   const details = [
     person?.displayName,
     task?.dueDate ? t('task.due', { date: shortDate(task.dueDate, i18n.language) }) : null,
@@ -28,31 +31,28 @@ export default function TaskDetailScreen() {
     .join(' · ');
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
+    <SafeAreaView edges={['top']} style={ui.screen}>
       <DetailBar title={t('task.title')} />
-      {sync.isPending ? (
-        <StateView kind="loading" />
-      ) : !task ? (
-        <StateView kind="error" message={t('task.notFound')} />
+      {!task ? (
+        <StateView
+          kind={sync.isPending ? 'loading' : 'error'}
+          message={sync.data ? t('task.notFound') : undefined}
+        />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.head}>
             <CheckCircle
-              checked={task.status === 'done'}
-              label={t(task.status === 'done' ? 'today.markNotDone' : 'today.markDone', { title: task.title })}
+              checked={done}
+              label={t(done ? 'today.markNotDone' : 'today.markDone', { title })}
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
                 toggleTask.mutate(task.id);
               }}
             />
-            <Text style={task.status === 'done' ? styles.titleDone : styles.title}>{task.title}</Text>
+            <Text style={[styles.title, done && ui.done]}>{title}</Text>
           </View>
-          {details ? <Text style={styles.meta}>{details}</Text> : null}
-          {task.note ? (
-            <View style={styles.note}>
-              <Text style={styles.noteText}>{task.note}</Text>
-            </View>
-          ) : null}
+          {details ? <Text style={styles.details}>{details}</Text> : null}
+          {task.note ? <Text style={styles.note}>{plainText(task.note)}</Text> : null}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -60,12 +60,9 @@ export default function TaskDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.page, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  title: { ...type.title, flex: 1, marginTop: 5, fontSize: 28, lineHeight: 34 },
-  titleDone: { ...type.title, flex: 1, marginTop: 5, fontSize: 28, lineHeight: 34, color: colors.textTertiary, textDecorationLine: 'line-through' },
-  meta: { ...type.meta, marginTop: spacing.sm, marginLeft: 44 },
-  note: { marginTop: spacing.lg, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.borderSubtle },
-  noteText: { ...type.body, fontSize: 15.5, lineHeight: 24 },
+  content: { gap: spacing.md, paddingHorizontal: spacing.page, paddingVertical: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  title: { ...type.title, flex: 1, marginTop: 7 },
+  details: { ...type.body, color: colors.textSecondary, marginLeft: 44 },
+  note: { ...type.body, fontSize: 17, lineHeight: 25, marginLeft: 44 },
 });

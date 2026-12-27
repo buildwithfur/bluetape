@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Crypto from 'expo-crypto';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
@@ -41,6 +40,7 @@ import {
   PillButton,
   TapeRoll,
 } from '../../../src/components/form';
+import { LineIcon } from '../../../src/components/LineIcon';
 import { DishPhoto } from '../../../src/components/RecipeList';
 import { allTags, TagField, type Tags } from '../../../src/components/TagField';
 import { StateView } from '../../../src/components/ui';
@@ -430,7 +430,7 @@ export default function PlanMealsScreen() {
         return (
           <>
             <View accessibilityRole="alert" style={styles.middle}>
-              <Ionicons name="alert-circle-outline" size={64} color={colors.ink} />
+              <LineIcon name="alert" size={64} weight={1.6} />
               <Text style={styles.big}>
                 {t(phase.notSetUp ? 'meals.aiOff' : 'meals.planFailed')}
               </Text>
@@ -461,7 +461,7 @@ export default function PlanMealsScreen() {
       >
         <ModalHeader
           title={t(phase.name === 'review' ? 'meals.review' : 'meals.planMeals')}
-          icon={phase.name === 'review' ? 'chevron-back' : 'close'}
+          icon={phase.name === 'review' ? 'back' : 'close'}
           onClose={phase.name === 'review' ? toForm : () => router.back()}
         />
         {body()}

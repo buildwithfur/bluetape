@@ -1,4 +1,5 @@
 import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
+import { plainText } from './text';
 
 /** One line on a day's list. Tasks and routines look the same to the person doing them. */
 export interface DayItem {
@@ -30,8 +31,8 @@ export function buildDay(
       key: `routine-${routine.id}`,
       kind: 'routine' as const,
       id: routine.id,
-      title: routine.title,
-      detail: routine.description,
+      title: plainText(routine.title),
+      detail: routine.description && plainText(routine.description),
       frequency: routine.frequency,
       done: routine.isDone,
       assigneeId: routine.assigneeId,
@@ -42,8 +43,8 @@ export function buildDay(
       key: `task-${task.id}`,
       kind: 'task' as const,
       id: task.id,
-      title: task.title,
-      detail: task.note,
+      title: plainText(task.title),
+      detail: task.note && plainText(task.note),
       frequency: null,
       done: task.status === 'done',
       assigneeId: task.assigneeId,

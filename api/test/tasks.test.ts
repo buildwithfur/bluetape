@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Task } from '@bluetape/core/contracts/tasks';
 import { createTaskRoutes } from '../src/routes/tasks.js';
+import { createSyncRoutes } from '../src/routes/today.js';
 import { removeMember } from '../src/services/families.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
@@ -21,6 +22,7 @@ beforeAll(async () => {
   testDb = await createTestDatabase();
   app = createTestApp((routes) => {
     routes.route('/tasks', createTaskRoutes(testDb.db));
+    routes.route('/', createSyncRoutes(testDb.db));
   });
 });
 
@@ -253,6 +255,30 @@ describe('who does a task and when', () => {
       assigneeId: null,
       timeOfDay: null,
     });
+  });
+
+  it('shows a timed task on the Today of the person doing it, who can tick it off', async () => {
+    const dueDate = '2026-12-27';
+    const { id } = await addTask(seed.ownerId, {
+      title: 'Thaw the chicken',
+      assigneeId: otherMemberId,
+      timeOfDay: '15:00',
+      dueDate,
+    });
+    const onToday = async () => {
+      const response = await request(app, 'GET', `/sync?date=${dueDate}&includeUndated=true`, otherMemberId);
+      expect(response.status).toBe(200);
+      return (await bodyOf<{ tasks: Task[] }>(response)).tasks.find((task) => task.id === id);
+    };
+    expect(await onToday()).toMatchObject({
+      assigneeId: otherMemberId,
+      timeOfDay: '15:00',
+      status: 'pending',
+    });
+
+    const toggled = await request(app, 'POST', `/tasks/${id}/toggle`, otherMemberId);
+    expect(toggled.status).toBe(200);
+    expect((await bodyOf<Task>(toggled)).status).toBe('done');
   });
 
   it('defaults to anyone, at any time', async () => {

@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddRoutine, useAddTask, useMembers, useSync } from '../../../src/api';
 import { Choices, FormError, Group, ModalHeader, PillButton } from '../../../src/components/form';
+import { LineIcon } from '../../../src/components/LineIcon';
 import { PLAIN_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { formatTimeInSingapore, todayInSingapore } from '../../../src/dates';
 import { clockParts, shiftTime } from '../../../src/day';
@@ -45,6 +45,12 @@ export default function NewTaskScreen() {
   const canRepeat = sync.data ? sync.data.role !== 'user' : false;
   const busy = addTask.isPending || addRoutine.isPending;
   const clock = clockParts(time);
+  const assignee = people.find((person) => person.userId === assigneeId);
+  const addLabel = !assignee
+    ? t('action.add')
+    : assignee.you
+      ? t('task.addToMine')
+      : t('task.addToPerson', { name: assignee.name });
 
   const save = async () => {
     if (busy) return;
@@ -90,7 +96,7 @@ export default function NewTaskScreen() {
           <Group label={t('task.who')}>
             <View style={styles.people}>
               {[
-                { userId: null, name: t('task.anyone'), tape: PLAIN_TAPE },
+                { userId: null, name: t('task.anyone'), you: false, tape: PLAIN_TAPE },
                 ...people,
               ].map((person) => {
                 const selected = person.userId === assigneeId;
@@ -109,7 +115,7 @@ export default function NewTaskScreen() {
                       size={42}
                     />
                     <Text numberOfLines={2} style={styles.personName}>
-                      {person.name}
+                      {person.you ? t('family.you') : person.name}
                     </Text>
                   </Pressable>
                 );
@@ -134,7 +140,7 @@ export default function NewTaskScreen() {
                   onPress={() => setTime((value) => shiftTime(value, -15))}
                   style={styles.round}
                 >
-                  <Ionicons name="remove" size={24} color={colors.ink} />
+                  <LineIcon name="remove" size={24} />
                 </Pressable>
                 <Text accessibilityLiveRegion="polite" style={styles.time}>
                   {clock.clock}
@@ -146,7 +152,7 @@ export default function NewTaskScreen() {
                   onPress={() => setTime((value) => shiftTime(value, 15))}
                   style={styles.round}
                 >
-                  <Ionicons name="add" size={24} color={colors.ink} />
+                  <LineIcon name="add" size={24} />
                 </Pressable>
               </View>
             ) : null}
@@ -169,7 +175,7 @@ export default function NewTaskScreen() {
 
         <View style={styles.footer}>
           <FormError message={error} />
-          <PillButton tone="accent" label={t('action.add')} busy={busy} onPress={() => void save()} />
+          <PillButton tone="accent" label={addLabel} busy={busy} onPress={() => void save()} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -199,7 +205,9 @@ const styles = StyleSheet.create({
   },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   person: {
-    width: 80,
+    flexGrow: 1,
+    flexBasis: '22%',
+    maxWidth: '25%',
     minHeight: 88,
     borderRadius: 16,
     borderWidth: 2,

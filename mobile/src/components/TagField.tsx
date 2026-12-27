@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { withTag } from '../meals';
 import { colors, fonts, spacing } from '../theme';
 import { Chips, Group } from './form';
+import { LineIcon } from './LineIcon';
 
 export interface Tags {
   selected: string[];
@@ -66,7 +66,7 @@ export function TagField({
             onPress={add}
             style={styles.add}
           >
-            <Ionicons name="add" size={24} color={colors.textOnAccent} />
+            <LineIcon name="add" size={24} color={colors.textOnAccent} />
           </Pressable>
         ) : null}
       </View>

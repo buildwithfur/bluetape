@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,8 +14,9 @@ import {
   useSync,
 } from '../../../src/api';
 import { FormError, PillButton } from '../../../src/components/form';
+import { LineIcon } from '../../../src/components/LineIcon';
 import { DishPhoto, RecipeList } from '../../../src/components/RecipeList';
-import { StateView, ui } from '../../../src/components/ui';
+import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { addDays, shortDate, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
 import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
 import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
@@ -55,23 +55,23 @@ function Views({ value, onChange }: { value: View_; onChange: (view: View_) => v
 
 function WeekBar({ week, onMove }: { week: string[]; onMove: (days: number) => void }) {
   const { t, i18n } = useTranslation();
-  const arrow = (label: string, icon: 'chevron-back' | 'chevron-forward', days: number) => (
+  const arrow = (label: string, icon: 'back' | 'next', days: number) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={() => onMove(days)}
       style={styles.icon}
     >
-      <Ionicons name={icon} size={22} color={colors.ink} />
+      <LineIcon name={icon} />
     </Pressable>
   );
   return (
     <View style={styles.weekBar}>
-      {arrow(t('meals.previousWeek'), 'chevron-back', -7)}
+      {arrow(t('meals.previousWeek'), 'back', -7)}
       <Text accessibilityLiveRegion="polite" style={styles.weekLabel}>
         {shortDate(week[0]!, i18n.language)} – {shortDate(week[6]!, i18n.language)}
       </Text>
-      {arrow(t('meals.nextWeek'), 'chevron-forward', 7)}
+      {arrow(t('meals.nextWeek'), 'next', 7)}
     </View>
   );
 }
@@ -133,7 +133,7 @@ function DayView({
             onPress={() => remove.mutate(dish.id)}
             style={styles.icon}
           >
-            <Ionicons name="close" size={22} color={colors.textSecondary} />
+            <LineIcon name="close" size={20} color={colors.textSecondary} />
           </Pressable>
         ) : null}
       </View>
@@ -176,7 +176,7 @@ function DayView({
               onPress={() => add({ date, meal })}
               style={styles.icon}
             >
-              <Ionicons name="add" size={26} color={colors.accent} />
+              <LineIcon name="add" size={24} color={colors.accent} />
             </Pressable>
           </View>
           {dishesAt(dishes, { date, meal }).map(row)}
@@ -192,11 +192,11 @@ function IngredientsCard({ lines }: { lines: string[] }) {
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={type.section}>
-        {t('meals.ingredients')}
+        {t('recipe.ingredients')}
       </Text>
       <Text style={type.body}>{lines.join(', ')}</Text>
       <PillButton
-        label={t('meals.addToShopping')}
+        label={t('recipe.addToCart')}
         busy={add.isPending}
         onPress={() => add.mutate(lines)}
       />
@@ -205,7 +205,7 @@ function IngredientsCard({ lines }: { lines: string[] }) {
           {!add.data
             ? t('recipe.addToCartFailed')
             : add.data.length > 0
-              ? t('meals.added', { count: add.data.length })
+              ? t('recipe.added', { count: add.data.length })
               : t('meals.alreadyListed')}
         </Text>
       ) : null}
@@ -351,22 +351,14 @@ export default function MealsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
-      <View style={styles.header}>
-        <Text accessibilityRole="header" style={type.largeTitle}>
-          {t('nav.meals')}
-        </Text>
-        {view === 'week' && canPlan && dishes.data?.length ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('meals.reset')}
-            disabled={reset.isPending}
-            onPress={confirmReset}
-            style={[styles.icon, styles.round]}
-          >
-            <Ionicons name="trash-outline" size={20} color={colors.ink} />
-          </Pressable>
-        ) : null}
-      </View>
+      <PageHeader
+        title={t('nav.meals')}
+        right={
+          view === 'week' && canPlan && dishes.data?.length ? (
+            <RoundButton icon="trash" label={t('meals.reset')} onPress={confirmReset} />
+          ) : null
+        }
+      />
       <Views value={view} onChange={setView} />
       {view === 'recipes' ? null : (
         <WeekBar week={week} onMove={(days) => setDate(addDays(date, days))} />
@@ -410,17 +402,7 @@ export default function MealsScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  header: {
-    minHeight: 74,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.page,
-    paddingTop: spacing.md,
-    paddingBottom: 14,
-  },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  round: { borderRadius: 22, backgroundColor: colors.backgroundAlt },
   views: {
     flexDirection: 'row',
     marginHorizontal: spacing.page,

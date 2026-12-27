@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
@@ -14,13 +13,14 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { uploadImage, useCreateNote } from '../../../src/api';
-import { PrimaryButton } from '../../../src/components/ui';
-import { colors, hairline, radius, spacing, type } from '../../../src/theme';
+import { DetailBar } from '../../../src/components/DetailBar';
+import { Field, FormError, PillButton } from '../../../src/components/form';
+import { ui } from '../../../src/components/ui';
+import { colors, radius, spacing, type } from '../../../src/theme';
 
 async function resizeTo(uri: string, width: number, height: number, longEdge: number) {
   const ratio = Math.min(1, longEdge / Math.max(width, height));
@@ -32,6 +32,14 @@ async function resizeTo(uri: string, width: number, height: number, longEdge: nu
     { compress: 0.82, format: SaveFormat.JPEG },
   );
   return result.uri;
+}
+
+function PhotoButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.photoButton}>
+      <Text style={styles.photoButtonText}>{label}</Text>
+    </Pressable>
+  );
 }
 
 export default function NewNoteScreen() {
@@ -56,9 +64,9 @@ export default function NewNoteScreen() {
       ]);
       const [full, thumb] = await Promise.all([uploadImage(photo), uploadImage(thumbnail)]);
       setPhotoIds({ photoId: full.fileId, thumbnailPhotoId: thumb.fileId });
-    } catch (cause) {
+    } catch {
       setPhotoUri(null);
-      setError(cause instanceof Error ? cause.message : t('page.photo.uploadFailed'));
+      setError(t('page.photo.uploadFailed'));
     } finally {
       setUploadingPhoto(false);
     }
@@ -101,160 +109,97 @@ export default function NewNoteScreen() {
         thumbnailPhotoId: photoIds?.thumbnailPhotoId ?? null,
       });
       router.back();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('common.saveFailed'));
+    } catch {
+      setError(t('common.saveFailed'));
     }
   };
 
-  const canSave = title.trim().length > 0 && !uploadingPhoto && !createNote.isPending;
+  const canSave = title.trim().length > 0 && !uploadingPhoto;
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
+    <SafeAreaView style={ui.screen}>
       <KeyboardAvoidingView
-        style={styles.safe}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={ui.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.topBar}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.topBarButton}>
-            <Text style={styles.cancel}>Cancel</Text>
-          </Pressable>
-          <Text style={styles.topBarTitle}>New note</Text>
-          <View style={styles.topBarButton} />
-        </View>
-
+        <DetailBar title={t('note.new')} />
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Add a photo"
-            onPress={pickFromLibrary}
-            style={styles.photoFrame}
-          >
+          <Field
+            label={t('note.name')}
+            value={title}
+            onChangeText={setTitle}
+            autoFocus
+            maxLength={200}
+            returnKeyType="done"
+          />
+          {photoUri ? (
+            <View style={styles.photo}>
+              <Image
+                source={{ uri: photoUri }}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+                accessibilityLabel={t('note.photo')}
+              />
+              {uploadingPhoto ? (
+                <View style={styles.uploading}>
+                  <ActivityIndicator color={colors.ink} />
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          <View style={styles.actions}>
+            <PhotoButton label={t('page.photo.take')} onPress={() => void takePhoto()} />
+            <PhotoButton label={t('page.photo.upload')} onPress={() => void pickFromLibrary()} />
             {photoUri ? (
-              <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-            ) : (
-              <View style={styles.photoPlaceholder}>
-                <Ionicons name="image-outline" size={26} color={colors.textTertiary} />
-                <Text style={styles.photoHint}>Add a photo</Text>
-              </View>
-            )}
-            {uploadingPhoto ? (
-              <View style={styles.uploadOverlay}>
-                <ActivityIndicator color={colors.ink} />
-              </View>
-            ) : null}
-          </Pressable>
-
-          <View style={styles.photoActions}>
-            <Pressable accessibilityRole="button" onPress={takePhoto} style={styles.photoButton}>
-              <Ionicons name="camera-outline" size={17} color={colors.ink700} />
-              <Text style={styles.photoButtonText}>Camera</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={pickFromLibrary} style={styles.photoButton}>
-              <Ionicons name="images-outline" size={17} color={colors.ink700} />
-              <Text style={styles.photoButtonText}>Photo library</Text>
-            </Pressable>
-            {photoUri ? (
-              <Pressable
-                accessibilityRole="button"
+              <PhotoButton
+                label={t('page.photo.remove')}
                 onPress={() => {
                   setPhotoUri(null);
                   setPhotoIds(null);
                 }}
-                style={styles.photoButton}
-              >
-                <Text style={styles.removePhoto}>Remove</Text>
-              </Pressable>
+              />
             ) : null}
           </View>
-
-          <Text style={styles.label}>Title</Text>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Name"
-            placeholderTextColor={colors.textTertiary}
-            autoFocus
-            maxLength={200}
-            accessibilityLabel="Note title"
-            style={styles.titleInput}
-          />
-
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
-
-          <PrimaryButton
-            label="Save note"
-            onPress={save}
-            disabled={!canSave}
-            loading={createNote.isPending}
-            style={styles.save}
-          />
         </ScrollView>
+        <View style={styles.footer}>
+          <FormError message={error} />
+          <PillButton
+            tone="accent"
+            label={t('action.save')}
+            disabled={!canSave}
+            busy={createNote.isPending}
+            onPress={() => void save()}
+          />
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  topBar: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.page,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.borderSubtle,
-  },
-  topBarButton: { minWidth: 64, minHeight: 44, justifyContent: 'center' },
-  topBarTitle: { ...type.button, color: colors.ink },
-  cancel: { ...type.body, color: colors.textSecondary, fontSize: 15 },
-  content: { paddingHorizontal: spacing.page, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  photoFrame: {
+  content: { gap: spacing.page, paddingHorizontal: spacing.page, paddingVertical: spacing.md },
+  photo: {
     width: '100%',
     aspectRatio: 4 / 3,
     borderRadius: radius.md,
-    borderWidth: hairline,
-    borderColor: colors.border,
     overflow: 'hidden',
     backgroundColor: colors.backgroundAlt,
   },
-  photoPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  photoHint: { ...type.meta, color: colors.textTertiary },
-  uploadOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(245,242,235,0.7)',
+  uploading: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255,255,255,0.7)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoActions: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   photoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 44,
+    minHeight: 46,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
   },
-  photoButtonText: { ...type.meta, color: colors.ink700, fontSize: 12.5 },
-  removePhoto: { ...type.meta, color: colors.errorText, fontSize: 12.5 },
-  label: { ...type.section, marginTop: spacing.lg, marginBottom: 6 },
-  titleInput: {
-    minHeight: 48,
-    backgroundColor: colors.surfaceFloating,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    borderRadius: radius.xs,
-    paddingHorizontal: 12,
-    color: colors.ink,
-    fontFamily: type.body.fontFamily,
-    fontSize: 16,
-  },
-  error: { ...type.meta, color: colors.errorText, marginTop: spacing.md },
-  save: { marginTop: spacing.lg },
+  photoButtonText: { ...type.button, fontSize: 15, color: colors.ink },
+  footer: { gap: spacing.sm, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 });

@@ -1,241 +1,171 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { apiClient, useMembers, useSync } from '../../src/api';
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { SyncResponse } from '@bluetape/core/contracts';
+import { apiClient, useFamily, useMembers, useSync } from '../../src/api';
 import { useSignOut } from '../../src/auth';
 import { DetailBar } from '../../src/components/DetailBar';
-import { Avatar, SectionLabel, StateView, ui } from '../../src/components/ui';
-import i18n, { setLocale, languageOptions, isSupportedLocale, type SupportedLocale } from '../../src/i18n';
-import { colors, hairline, radius, spacing, type } from '../../src/theme';
+import { LineIcon } from '../../src/components/LineIcon';
+import { RollAvatar, toPeople } from '../../src/components/people';
+import { LinkRow, StateView, ui } from '../../src/components/ui';
+import {
+  isSupportedLocale,
+  languageOptions,
+  setLocale,
+  type SupportedLocale,
+} from '../../src/i18n';
+import { colors, fonts, radius, spacing, type } from '../../src/theme';
 
-function MoreRow({
-  label,
-  value,
-  onPress,
-  danger,
-}: {
-  label: string;
-  value?: string;
-  onPress?: () => void;
-  danger?: boolean;
-}) {
-  const content = (
-    <>
-      <Text style={[styles.rowLabel, danger && { color: colors.errorText }]}>{label}</Text>
-      <View style={styles.rowRight}>
-        {value ? <Text style={styles.rowValue}>{value}</Text> : null}
-        {onPress ? <Ionicons name="chevron-forward" size={16} color={colors.textDisabled} /> : null}
-      </View>
-    </>
-  );
+function LanguageSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const insets = useSafeAreaInsets();
 
-  if (!onPress) return <View style={styles.row}>{content}</View>;
+  const choose = async (locale: SupportedLocale) => {
+    onClose();
+    try {
+      await setLocale(locale);
+      await apiClient.patch('/api/v1/profile', { locale });
+    } catch {
+      Alert.alert(t('settings.languageFailed'));
+    }
+  };
+
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
-      {content}
-    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable
+        accessibilityLabel={t('action.close')}
+        style={styles.backdrop}
+        onPress={onClose}
+      />
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.md }]}>
+        <Text accessibilityRole="header" style={styles.sheetTitle}>
+          {t('settings.language')}
+        </Text>
+        {languageOptions.map((option) => {
+          const selected = i18n.language === option.locale;
+          return (
+            <Pressable
+              key={option.locale}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => void choose(option.locale)}
+              style={ui.row}
+            >
+              <Text style={[ui.rowTitle, ui.rowText]}>{option.nativeName}</Text>
+              {selected ? <LineIcon name="check" color={colors.accent} weight={2.8} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+    </Modal>
+  );
+}
+
+function FamilyContent({ data }: { data: SyncResponse }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const signOut = useSignOut();
+  const members = useMembers(data.family.id);
+  const family = useFamily(data.family.id);
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const inviteToken = family.data?.inviteToken;
+  const locale = isSupportedLocale(i18n.language) ? i18n.language : 'en';
+
+  const confirmSignOut = () => {
+    Alert.alert(t('account.signOutConfirm'), undefined, [
+      { text: t('action.cancel'), style: 'cancel' },
+      { text: t('action.signOut'), style: 'destructive', onPress: () => void signOut() },
+    ]);
+  };
+
+  return (
+    <>
+      <ScrollView contentContainerStyle={styles.content}>
+        {!members.data ? (
+          <StateView
+            kind={members.isPending ? 'loading' : 'error'}
+            onRetry={() => void members.refetch()}
+          />
+        ) : (
+          toPeople(members.data).map((person) => (
+            <View key={person.userId} style={[ui.row, styles.member]}>
+              <RollAvatar label={person.name} tape={person.tape} size={48} />
+              <View style={ui.rowText}>
+                <Text style={styles.name}>{person.you ? t('family.you') : person.name}</Text>
+                <Text style={styles.role}>{t(`family.role.${person.role}`)}</Text>
+              </View>
+            </View>
+          ))
+        )}
+
+        <View style={styles.links}>
+          <LinkRow label={t('family.routinesAndRules')} onPress={() => router.push('/routines')} />
+          <LinkRow
+            label={t('settings.language')}
+            value={languageOptions.find((option) => option.locale === locale)?.nativeName}
+            onPress={() => setLanguageOpen(true)}
+          />
+          {inviteToken ? (
+            <LinkRow
+              label={t('family.invite')}
+              onPress={() =>
+                void Share.share({
+                  message: t('family.inviteMessage', { family: data.family.name, code: inviteToken }),
+                }).catch(() => undefined)
+              }
+            />
+          ) : null}
+        </View>
+
+        <View style={styles.links}>
+          <LinkRow label={t('account.privacy')} onPress={() => router.push('/privacy')} />
+          <LinkRow label={t('action.signOut')} onPress={confirmSignOut} />
+          <LinkRow
+            danger
+            label={t('account.delete')}
+            onPress={() => router.push('/account/delete')}
+          />
+        </View>
+      </ScrollView>
+      <LanguageSheet open={languageOpen} onClose={() => setLanguageOpen(false)} />
+    </>
   );
 }
 
 export default function FamilyScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
   const sync = useSync();
-  const signOut = useSignOut();
-  const familyId = sync.data?.family.id;
-  const members = useMembers(familyId);
-  const [languageOpen, setLanguageOpen] = useState(false);
-
-  if (sync.isPending) {
-    return (
-      <SafeAreaView edges={['top']} style={ui.screen}>
-      <DetailBar title={t('family.title')} />
-        <View style={ui.content}>
-          <StateView kind="loading" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (sync.isError || !sync.data) {
-    return (
-      <SafeAreaView edges={['top']} style={ui.screen}>
-      <DetailBar title={t('family.title')} />
-        <View style={ui.content}>
-          <StateView
-            kind="error"
-            message={sync.error instanceof Error ? sync.error.message : undefined}
-            onRetry={() => void sync.refetch()}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const { profile, family, role } = sync.data;
-  const roleLabel = role.charAt(0).toUpperCase() + role.slice(1);
-  const activeLocale: SupportedLocale = isSupportedLocale(i18n.language) ? i18n.language : 'en';
-  const currentLanguage =
-    languageOptions.find((option) => option.locale === activeLocale)?.nativeName ?? 'English';
-
-  const chooseLanguage = async (locale: SupportedLocale) => {
-    setLanguageOpen(false);
-    try {
-      await setLocale(locale);
-      await apiClient.patch('/api/v1/profile', { locale });
-    } catch {
-      Alert.alert('Language not saved', undefined);
-    }
-  };
-
-  const confirmSignOut = () => {
-    Alert.alert('Sign out?', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', style: 'destructive', onPress: () => void signOut() },
-    ]);
-  };
 
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
       <DetailBar title={t('family.title')} />
-      <ScrollView contentContainerStyle={styles.scroll}>
-
-        <View style={styles.profile}>
-          <Avatar name={profile.displayName} size={44} />
-          <View style={styles.profileText}>
-            <Text style={styles.profileName}>{profile.displayName}</Text>
-            <Text style={styles.profileRole}>
-              {roleLabel} · {family.name}
-            </Text>
-          </View>
-        </View>
-
-        <SectionLabel>Household</SectionLabel>
-        <View style={styles.rows}>
-          <MoreRow
-            label="Members"
-            value={members.data ? `${members.data.length}` : undefined}
-            onPress={() => router.push('/members')}
-          />
-          <View style={styles.divider} />
-          <MoreRow label="Rules" onPress={() => router.push('/rules')} />
-          <View style={styles.divider} />
-          <MoreRow label="Routines" onPress={() => router.push('/routines')} />
-        </View>
-
-        <SectionLabel>Preferences</SectionLabel>
-        <View style={styles.rows}>
-          <MoreRow label="Language" value={currentLanguage} onPress={() => setLanguageOpen(true)} />
-        </View>
-
-        <SectionLabel>About</SectionLabel>
-        <View style={styles.rows}>
-          <MoreRow label="Privacy" onPress={() => router.push('/privacy')} />
-        </View>
-
-        <SectionLabel>Account</SectionLabel>
-        <View style={styles.rows}>
-          <MoreRow label="Sign out" onPress={confirmSignOut} />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Delete account"
-          onPress={() => router.push('/account/delete')}
-          style={styles.deleteRow}
-        >
-          <Text style={styles.deleteText}>Delete account</Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.errorText} />
-        </Pressable>
-        <Text style={styles.footer}>{t('app.name')}</Text>
-      </ScrollView>
-
-      <Modal
-        visible={languageOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setLanguageOpen(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setLanguageOpen(false)}>
-          <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
-            <Text style={styles.sheetTitle}>Language</Text>
-            {languageOptions.map((option) => {
-              const active = activeLocale === option.locale;
-              return (
-                <Pressable
-                  key={option.locale}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => void chooseLanguage(option.locale)}
-                  style={styles.languageRow}
-                >
-                  <Text style={[styles.languageName, active && styles.languageActive]}>
-                    {option.nativeName}
-                  </Text>
-                  {active ? <Ionicons name="checkmark" size={18} color={colors.accentText} /> : null}
-                </Pressable>
-              );
-            })}
-          </Pressable>
-        </Pressable>
-      </Modal>
+      {sync.data ? (
+        <FamilyContent data={sync.data} />
+      ) : (
+        <StateView
+          kind={sync.isPending ? 'loading' : 'error'}
+          onRetry={() => void sync.refetch()}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: spacing.page, paddingBottom: spacing.xxl },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: spacing.md },
-  profileText: { flex: 1, gap: 2 },
-  profileName: { ...type.title, fontSize: 20 },
-  profileRole: { ...type.meta, color: colors.textTertiary },
-  rows: { borderTopWidth: hairline, borderTopColor: colors.borderSubtle },
-  row: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 6,
-  },
-  rowLabel: { ...type.rowTitle, flex: 1 },
-  rowRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowValue: { ...type.meta, color: colors.textTertiary },
-  divider: { height: hairline, backgroundColor: colors.borderSubtle },
-  deleteRow: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.md,
-    paddingHorizontal: 14,
-    borderWidth: hairline,
-    borderColor: colors.errorBg,
-    borderRadius: radius.xs,
-    backgroundColor: colors.errorBg,
-  },
-  deleteText: { ...type.rowTitle, color: colors.errorText },
-  footer: { ...type.meta, color: colors.textDisabled, marginTop: spacing.xl, textAlign: 'center' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(10,41,80,0.28)', justifyContent: 'flex-end' },
+  content: { paddingBottom: spacing.xxl },
+  member: { minHeight: 74, gap: 14 },
+  name: { fontFamily: fonts.sansBold, fontSize: 18, lineHeight: 24, color: colors.ink },
+  role: { ...type.meta, fontSize: 15, lineHeight: 20 },
+  links: { marginTop: spacing.lg },
+  backdrop: { flex: 1, backgroundColor: 'rgba(12,26,48,0.4)' },
   sheet: {
-    backgroundColor: colors.surfaceFloating,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.page,
-    paddingBottom: spacing.xxl,
+    paddingTop: spacing.lg,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: radius.md,
+    borderTopRightRadius: radius.md,
+    marginTop: -radius.md,
   },
-  sheetTitle: { ...type.title, fontSize: 20, marginBottom: spacing.md },
-  languageRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: hairline, borderTopColor: colors.borderSubtle },
-  languageName: { ...type.rowTitle, color: colors.ink },
-  languageActive: { color: colors.accentText },
+  sheetTitle: { ...type.title, paddingHorizontal: spacing.page, paddingBottom: spacing.sm },
 });
