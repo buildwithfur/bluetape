@@ -1,58 +1,45 @@
 import { Platform } from 'react-native';
 
 /**
- * Native translation of DESIGN.md.
+ * Bluetape design tokens. Colours, type and spacing are settled; do not add
+ * one-off values in screens.
  *
- * Tokens are fixed by the design spec; do not add one-off colors in screens.
- * Satoshi is the brand face, but the repo has no font binaries, so native
- * falls back to the platform grotesque. Local-language text uses the platform
- * Noto Sans Myanmar build; JetBrains Mono falls back to the platform mono.
+ * Each font weight is its own font file, so styles pick a weight through
+ * `fonts.*` and never set `fontWeight` (Android would fake or drop the weight).
+ * The files are loaded in app/_layout.tsx.
  */
 export const colors = {
-  background: '#F5F2EB',
-  backgroundAlt: '#F0ECE4',
-  surface: '#FBF8F2',
-  surfaceHover: '#F8F4EE',
-  surfaceActive: '#F2EDE5',
+  background: '#FFFFFF',
+  backgroundAlt: '#F1F3F6',
+  surface: '#FFFFFF',
+  surfaceHover: '#F1F3F6',
+  surfaceActive: '#E9ECF1',
   surfaceFloating: '#FFFFFF',
 
-  borderSubtle: '#ECE5D9',
-  border: '#E2DACD',
-  borderStrong: '#D5CBB9',
+  borderSubtle: '#E3E6EC',
+  border: '#E3E6EC',
+  borderStrong: '#C5CBD6',
 
-  ink: '#0A2950',
-  ink700: '#173C68',
-  textPrimary: '#171A20',
-  textSecondary: '#5A5660',
-  textTertiary: '#756A58',
-  textDisabled: '#C9C0AE',
+  ink: '#0C1A30',
+  ink700: '#0E4DB0',
+  textPrimary: '#0C1A30',
+  textSecondary: '#56617A',
+  textTertiary: '#56617A',
+  textDisabled: '#A9B1C1',
   textOnAccent: '#FFFFFF',
 
-  accent: '#E3751B',
-  accentText: '#A34B0B',
-  accentHover: '#CC6412',
-  accentSoft: '#F7C99D',
-  accentBg: '#FFF7EF',
+  accent: '#1565E0',
+  accentText: '#0E4DB0',
+  accentHover: '#0E4DB0',
+  accentSoft: '#A9CBFA',
+  accentBg: '#F1F3F6',
 
-  navy900: '#06182E',
-  navy800: '#0A2950',
-  navy700: '#173C68',
-  navy600: '#29517E',
-  navy500: '#476C99',
-  navy400: '#7191B4',
-  navy300: '#A7BED6',
-  navy200: '#D5E3EF',
-  navy100: '#EEF5FA',
-
-  orange900: '#8E4308',
-  orange800: '#B7560F',
-  orange700: '#CC6412',
-  orange600: '#E3751B',
-  orange500: '#F08D39',
-  orange400: '#F5A55C',
-  orange300: '#F8C38F',
-  orange200: '#FBE1CA',
-  orange100: '#FEF5EC',
+  /** Tape colours: one per family member. Put ink text on yellow, coral and kraft. */
+  tapeBlue: '#1565E0',
+  tapeYellow: '#FFC933',
+  tapeCoral: '#FF8466',
+  tapeTeal: '#0B766C',
+  kraft: '#D9B27C',
 
   successBg: '#EEF8F2',
   successText: '#2A6B43',
@@ -75,7 +62,7 @@ export const spacing = {
   lg: 24,
   xl: 32,
   xxl: 48,
-  page: 22,
+  page: 20,
   gutter: 16,
 } as const;
 
@@ -94,11 +81,12 @@ const systemSans = Platform.select({
 });
 
 export const fonts = {
-  sans: systemSans,
-  sansMedium: systemSans,
-  sansSemiBold: systemSans,
-  display: systemSans,
-  mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+  sans: 'Figtree_400Regular',
+  sansMedium: 'Figtree_500Medium',
+  sansSemiBold: 'Figtree_600SemiBold',
+  sansBold: 'Figtree_700Bold',
+  display: 'FamiljenGrotesk_700Bold',
+  displayMedium: 'FamiljenGrotesk_500Medium',
   /** Local-language note names. Existing names were authored in Burmese. */
   local: Platform.select({
     ios: 'Myanmar Sangam MN',
@@ -107,72 +95,62 @@ export const fonts = {
   }),
 } as const;
 
-/** Native type scale from docs/design/native-flows.md. */
+/** Native type scale. */
 export const type = {
   largeTitle: {
     fontFamily: fonts.display,
-    fontSize: 34,
-    fontWeight: '600' as const,
-    letterSpacing: -1.0,
-    lineHeight: 38,
+    fontSize: 36,
+    letterSpacing: -0.72,
+    lineHeight: 40,
     color: colors.ink,
   },
   title: {
     fontFamily: fonts.display,
     fontSize: 24,
-    fontWeight: '600' as const,
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
     lineHeight: 29,
     color: colors.ink,
   },
   section: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    fontWeight: '500' as const,
-    letterSpacing: 1.3,
-    color: colors.textTertiary,
-    textTransform: 'uppercase' as const,
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 25,
+    color: colors.ink,
   },
   body: {
     fontFamily: fonts.sans,
-    fontSize: 15,
-    fontWeight: '400' as const,
-    lineHeight: 23,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.textPrimary,
   },
   rowTitle: {
-    fontFamily: fonts.sans,
-    fontSize: 15,
-    fontWeight: '400' as const,
-    lineHeight: 20,
+    fontFamily: fonts.sansMedium,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.ink,
   },
   rowTitleDone: {
-    fontFamily: fonts.sans,
-    fontSize: 15,
-    fontWeight: '400' as const,
-    lineHeight: 20,
+    fontFamily: fonts.sansMedium,
+    fontSize: 16,
+    lineHeight: 22,
     color: colors.textTertiary,
     textDecorationLine: 'line-through' as const,
   },
   meta: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
-    lineHeight: 15,
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    lineHeight: 19,
     color: colors.textTertiary,
   },
   button: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 15,
-    fontWeight: '500' as const,
-    lineHeight: 20,
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 16,
+    lineHeight: 22,
   },
   tab: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 10.5,
-    fontWeight: '500' as const,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase' as const,
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 13,
+    lineHeight: 17,
   },
 } as const;
 

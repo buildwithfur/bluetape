@@ -365,5 +365,20 @@
   "recipe.sourceType.instagram": "Instagram",
   "recipe.sourceType.youtube": "YouTube",
   "recipe.sourceType.website": "Website",
-  "error.boundaryTitle": "Something broke"
+  "error.boundaryTitle": "Something broke",
+  "auth.tagline": "Your home, held together.",
+  "auth.useUsername": "Use a username, or join with an invite",
+  "auth.identifier": "Username or email",
+  "auth.identifierRequired": "Enter your username or email, and your password.",
+  "auth.invalidCredentials": "That username, email or password isn’t right.",
+  "auth.showPassword": "Show password",
+  "auth.hidePassword": "Hide password",
+  "auth.unsupportedVerification": "This account needs a verification method the app doesn’t support yet.",
+  "auth.incomplete": "Sign-in couldn’t be finished. Ask your family’s owner for help.",
+  "auth.socialNeedsAccount": "There’s no Bluetape account for that sign-in yet. Create one with a username first.",
+  "auth.signUpDescription": "Next, start your family or join one with an invite.",
+  "auth.signUpRequired": "Enter your email, username and password.",
+  "auth.joinInstead": "Have an invite? Join a family",
+  "auth.createInstead": "No invite? Create a family",
+  "auth.loadFamilyFailed": "Couldn’t check your family. Check your connection and try again."
 }

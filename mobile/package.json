@@ -14,6 +14,8 @@
     "@bluetape/core": "*",
     "@clerk/expo": "^4.15.1",
     "@clerk/expo-native-components": "^0.4.4",
+    "@expo-google-fonts/familjen-grotesk": "^0.4.2",
+    "@expo-google-fonts/figtree": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@tanstack/react-query": "^5.106.1",
     "expo": "~58.0.23",
@@ -22,6 +24,7 @@
     "expo-auth-session": "~58.0.17",
     "expo-constants": "~58.0.15",
     "expo-crypto": "~58.0.7",
+    "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.7",
     "expo-image": "~58.0.18",
     "expo-image-manipulator": "~58.0.16",
@@ -40,7 +43,8 @@
     "react-i18next": "^17.0.8",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "~4.30.1"
+    "react-native-screens": "~4.30.1",
+    "react-native-svg": "^15.16.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

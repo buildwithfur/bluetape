@@ -20,7 +20,7 @@
       "package": "com.bluetape.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#F5F2EB"
+        "backgroundColor": "#FFFFFF"
       }
     },
     "plugins": [
@@ -40,7 +40,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "backgroundColor": "#F5F2EB",
+          "backgroundColor": "#FFFFFF",
           "imageWidth": 180
         }
       ],

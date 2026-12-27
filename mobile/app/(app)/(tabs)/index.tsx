@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddTask, useSync, useToggleRoutine, useToggleTask } from '../../../src/api';
 import { CheckCircle, InlineAddRow, PageHeader, SectionLabel, StateView, ui } from '../../../src/components/ui';
 import { dueLabel, kickerForDate, todayInSingapore } from '../../../src/dates';
-import { colors, hairline, radius, spacing, type } from '../../../src/theme';
+import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
 
 const FREQUENCY_LABEL: Record<string, string> = {
   daily: 'Daily',
@@ -213,9 +213,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: colors.navy100,
+    backgroundColor: colors.backgroundAlt,
     borderWidth: hairline,
-    borderColor: colors.navy200,
+    borderColor: colors.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
     gap: 9,
     backgroundColor: colors.warningBg,
     borderWidth: hairline,
-    borderColor: colors.orange300,
+    borderColor: colors.accentSoft,
     borderRadius: radius.xs,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -237,11 +237,11 @@ const styles = StyleSheet.create({
   progressBlock: { marginTop: spacing.xs, marginBottom: spacing.sm },
   progressTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 },
   progressLabel: { ...type.meta, color: colors.textSecondary },
-  progressStrong: { color: colors.ink, fontWeight: '600' },
+  progressStrong: { color: colors.ink, fontFamily: fonts.sansSemiBold },
   progressTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.navy100,
+    backgroundColor: colors.backgroundAlt,
     overflow: 'hidden',
   },
   progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.accent },

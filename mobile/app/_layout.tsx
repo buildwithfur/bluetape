@@ -1,9 +1,16 @@
 import { ClerkProvider } from '@clerk/expo';
+import { FamiljenGrotesk_500Medium } from '@expo-google-fonts/familjen-grotesk/500Medium';
+import { FamiljenGrotesk_700Bold } from '@expo-google-fonts/familjen-grotesk/700Bold';
+import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
+import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
+import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
+import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiTokenBridge } from '../src/auth';
@@ -40,19 +47,35 @@ function ConfigurationError({ detail }: { detail: string }) {
 }
 
 export default function RootLayout() {
+  const [localeReady, setLocaleReady] = useState(false);
+  const [fontsLoaded, fontError] = useFonts({
+    FamiljenGrotesk_500Medium,
+    FamiljenGrotesk_700Bold,
+    Figtree_400Regular,
+    Figtree_500Medium,
+    Figtree_600SemiBold,
+    Figtree_700Bold,
+  });
+  // A failed font load falls back to the system font rather than blocking the app.
+  const fontsSettled = fontsLoaded || fontError !== null;
+
   useEffect(() => {
     // Never let a slow SecureStore read hold the native splash forever.
-    const timer = setTimeout(() => {
-      void SplashScreen.hideAsync();
-    }, 1200);
+    const timer = setTimeout(() => setLocaleReady(true), 1200);
     void restoreLocale()
       .catch(() => undefined)
       .finally(() => {
         clearTimeout(timer);
-        void SplashScreen.hideAsync();
+        setLocaleReady(true);
       });
     return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (fontsSettled && localeReady) void SplashScreen.hideAsync();
+  }, [fontsSettled, localeReady]);
+
+  if (!fontsSettled) return null;
 
   if (!publishableKey) {
     return (

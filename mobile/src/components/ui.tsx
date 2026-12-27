@@ -428,7 +428,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     minHeight: 48,
     borderRadius: radius.xs,
-    backgroundColor: colors.orange800,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
@@ -437,13 +437,13 @@ const styles = StyleSheet.create({
   primaryButtonText: { ...type.button, color: colors.textOnAccent },
   textButton: { ...type.meta, color: colors.ink700, fontSize: 12, paddingVertical: 6 },
   avatar: {
-    backgroundColor: colors.navy100,
+    backgroundColor: colors.backgroundAlt,
     borderWidth: hairline,
-    borderColor: colors.navy200,
+    borderColor: colors.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: colors.ink, fontFamily: type.title.fontFamily, fontWeight: '600' },
+  avatarText: { color: colors.ink, fontFamily: type.title.fontFamily },
   state: {
     alignItems: 'center',
     justifyContent: 'center',

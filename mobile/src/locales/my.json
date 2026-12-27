@@ -365,5 +365,20 @@
   "recipe.sourceType.instagram": "Instagram",
   "recipe.sourceType.youtube": "YouTube",
   "recipe.sourceType.website": "ဝဘ်ဆိုက်",
-  "error.boundaryTitle": "တစ်ခုခု မှားယွင်းသွားသည်"
+  "error.boundaryTitle": "တစ်ခုခု မှားယွင်းသွားသည်",
+  "auth.tagline": "သင့်အိမ်ကို တစ်စုတစ်စည်းတည်း။",
+  "auth.useUsername": "အသုံးပြုသူအမည် သို့မဟုတ် ဖိတ်ကြားလင့်ခ်ဖြင့် ဝင်ရန်",
+  "auth.identifier": "အသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ်",
+  "auth.identifierRequired": "အသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ်နှင့် စကားဝှက်ကို ထည့်ပါ။",
+  "auth.invalidCredentials": "အသုံးပြုသူအမည်၊ အီးမေးလ် သို့မဟုတ် စကားဝှက် မမှန်ပါ။",
+  "auth.showPassword": "စကားဝှက်ကို ပြရန်",
+  "auth.hidePassword": "စကားဝှက်ကို ဖျောက်ရန်",
+  "auth.unsupportedVerification": "ဤအကောင့်လိုအပ်သော အတည်ပြုနည်းကို အက်ပ်က မပံ့ပိုးသေးပါ။",
+  "auth.incomplete": "အကောင့်ဝင်ခြင်း မပြီးဆုံးပါ။ မိသားစုပိုင်ရှင်ထံ အကူအညီတောင်းပါ။",
+  "auth.socialNeedsAccount": "ထိုနည်းလမ်းအတွက် Bluetape အကောင့် မရှိသေးပါ။ အသုံးပြုသူအမည်ဖြင့် အကောင့်ကို အရင်ဖန်တီးပါ။",
+  "auth.signUpDescription": "ပြီးလျှင် မိသားစုအသစ် ဖန်တီးပါ သို့မဟုတ် ဖိတ်ကြားလင့်ခ်ဖြင့် ဝင်ပါ။",
+  "auth.signUpRequired": "အီးမေးလ်၊ အသုံးပြုသူအမည်နှင့် စကားဝှက်ကို ထည့်ပါ။",
+  "auth.joinInstead": "ဖိတ်ကြားလင့်ခ် ရှိပါသလား။ မိသားစုသို့ ဝင်ပါ",
+  "auth.createInstead": "ဖိတ်ကြားလင့်ခ် မရှိဘူးလား။ မိသားစု ဖန်တီးပါ",
+  "auth.loadFamilyFailed": "သင့်မိသားစုကို စစ်ဆေး၍မရပါ။ အင်တာနက်ကို စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။"
 }

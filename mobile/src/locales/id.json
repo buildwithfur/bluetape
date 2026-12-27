@@ -365,5 +365,20 @@
   "recipe.sourceType.instagram": "Instagram",
   "recipe.sourceType.youtube": "YouTube",
   "recipe.sourceType.website": "Situs web",
-  "error.boundaryTitle": "Terjadi kesalahan"
+  "error.boundaryTitle": "Terjadi kesalahan",
+  "auth.tagline": "Rumah Anda, tetap menyatu.",
+  "auth.useUsername": "Pakai nama pengguna, atau gabung dengan undangan",
+  "auth.identifier": "Nama pengguna atau email",
+  "auth.identifierRequired": "Masukkan nama pengguna atau email, dan kata sandi Anda.",
+  "auth.invalidCredentials": "Nama pengguna, email, atau kata sandi salah.",
+  "auth.showPassword": "Tampilkan kata sandi",
+  "auth.hidePassword": "Sembunyikan kata sandi",
+  "auth.unsupportedVerification": "Akun ini memerlukan metode verifikasi yang belum didukung aplikasi.",
+  "auth.incomplete": "Proses masuk tidak selesai. Minta bantuan pemilik keluarga Anda.",
+  "auth.socialNeedsAccount": "Belum ada akun Bluetape untuk cara masuk itu. Buat akun dengan nama pengguna dulu.",
+  "auth.signUpDescription": "Setelah itu, buat keluarga atau gabung dengan undangan.",
+  "auth.signUpRequired": "Masukkan email, nama pengguna, dan kata sandi.",
+  "auth.joinInstead": "Punya undangan? Gabung keluarga",
+  "auth.createInstead": "Tidak punya undangan? Buat keluarga",
+  "auth.loadFamilyFailed": "Tidak dapat memeriksa keluarga Anda. Periksa koneksi lalu coba lagi."
 }

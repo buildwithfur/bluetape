@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
-const TIMEOUT_MS = 1500;
+const TIMEOUT_MS = 10_000;
 
 function withTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
   return new Promise((resolve) => {
