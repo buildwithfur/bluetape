@@ -67,6 +67,18 @@
     },
     "runtimeVersion": {
       "policy": "fingerprint"
+    },
+    "owner": "indiegolab",
+    "updates": {
+      "url": "https://u.expo.dev/c22e8752-67c4-4a0f-92cc-2b004b2ba7fb",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c22e8752-67c4-4a0f-92cc-2b004b2ba7fb"
+      }
     }
   }
 }

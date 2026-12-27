@@ -44,9 +44,12 @@ numbers for every upload to a store.
   `BLUETAPE_UPLOAD_STORE_FILE`, `BLUETAPE_UPLOAD_STORE_PASSWORD`,
   `BLUETAPE_UPLOAD_KEY_ALIAS` and `BLUETAPE_UPLOAD_KEY_PASSWORD`. Without them
   it is signed with the public debug key, which Google Play refuses.
-- Over-the-air updates: `expo-updates` is built in but off until `app.json` has
-  an `updates.url`. The runtime version is a fingerprint of the native code, so
-  an update only reaches builds it can run on.
+- Over-the-air updates: from `mobile/`, run
+  `npx eas-cli update --channel production --environment production --message "..."`
+  after merging. It ignores `mobile/.env`: both `EXPO_PUBLIC_` values come from
+  the project's `production` environment on expo.dev, and an update without them
+  cannot sign in or reach the server. The runtime version is a fingerprint of the
+  native code, so an update only reaches builds it can run on.
 
 ## Checks
 
