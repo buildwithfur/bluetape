@@ -3,12 +3,9 @@ import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { authErrorMessage } from '../../src/authErrors';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
 import { spacing } from '../../src/theme';
-
-/** Matches the password rule set in Clerk. */
-const MIN_PASSWORD_LENGTH = 15;
+import { MIN_PASSWORD_LENGTH, useAuthStep } from '../../src/useAuthStep';
 
 export default function SignUpScreen() {
   const { t } = useTranslation();
@@ -20,35 +17,14 @@ export default function SignUpScreen() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [needsCode, setNeedsCode] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run, failure, clearError } = useAuthStep();
 
   // The signed-in area sends people without a family on to onboarding.
   if (isSignedIn) return <Redirect href="/" />;
 
-  /** Runs one sign-up step. The step returns a message when it could not finish. */
-  const run = async (step: () => Promise<string | null>) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setError(await step());
-    } catch (cause) {
-      setError(authErrorMessage(cause, t));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const finish = async () => failure(await signUp.finalize());
 
-  const finish = async () => {
-    const { error: finalizeError } = await signUp.finalize();
-    return finalizeError ? authErrorMessage(finalizeError, t) : null;
-  };
-
-  const sendCode = async () => {
-    const { error: sendError } = await signUp.verifications.sendEmailCode();
-    return sendError ? authErrorMessage(sendError, t) : null;
-  };
+  const sendCode = async () => failure(await signUp.verifications.sendEmailCode());
 
   const create = () =>
     run(async () => {
@@ -56,12 +32,12 @@ export default function SignUpScreen() {
       if (password.length < MIN_PASSWORD_LENGTH) {
         return t('login.passwordRequirements', { count: MIN_PASSWORD_LENGTH });
       }
-      const { error: createError } = await signUp.password({
+      const createError = failure(await signUp.password({
         emailAddress: email.trim(),
         username: username.trim(),
         password,
-      });
-      if (createError) return authErrorMessage(createError, t);
+      }));
+      if (createError) return createError;
       if (signUp.status === 'complete') return finish();
 
       const sendError = await sendCode();
@@ -73,10 +49,10 @@ export default function SignUpScreen() {
   const verify = () =>
     run(async () => {
       if (!code.trim()) return t('login.codeRequirements', { count: 6 });
-      const { error: verifyError } = await signUp.verifications.verifyEmailCode({
+      const verifyError = failure(await signUp.verifications.verifyEmailCode({
         code: code.trim(),
-      });
-      if (verifyError) return authErrorMessage(verifyError, t);
+      }));
+      if (verifyError) return verifyError;
       return signUp.status === 'complete' ? finish() : t('login.error');
     });
 
@@ -87,7 +63,7 @@ export default function SignUpScreen() {
         description={email.trim()}
         onBack={() => {
           setNeedsCode(false);
-          setError(null);
+          clearError();
         }}
       >
         <Field

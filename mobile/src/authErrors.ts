@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 const MESSAGE_KEYS: Record<string, string> = {
   form_password_incorrect: 'auth.invalidCredentials',
   form_password_or_identifier_incorrect: 'auth.invalidCredentials',
-  form_identifier_not_found: 'auth.invalidCredentials',
+  form_identifier_not_found: 'auth.accountNotFound',
   form_code_incorrect: 'login.invalidCode',
   verification_expired: 'login.invalidCode',
   verification_failed: 'login.invalidCode',

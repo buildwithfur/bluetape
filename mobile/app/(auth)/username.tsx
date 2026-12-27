@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { authErrorMessage } from '../../src/authErrors';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
 import { colors, spacing } from '../../src/theme';
+import { useAuthStep } from '../../src/useAuthStep';
 
 export default function UsernameSignInScreen() {
   const { t } = useTranslation();
@@ -18,44 +18,23 @@ export default function UsernameSignInScreen() {
   const [revealPassword, setRevealPassword] = useState(false);
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run, failure, clearError } = useAuthStep();
 
   if (isSignedIn) return <Redirect href="/" />;
 
-  /** Runs one sign-in step. The step returns a message when it could not finish. */
-  const run = async (step: () => Promise<string | null>) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setError(await step());
-    } catch (cause) {
-      setError(authErrorMessage(cause, t));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const finish = async () => failure(await signIn.finalize());
 
-  const finish = async () => {
-    const { error: finalizeError } = await signIn.finalize();
-    return finalizeError ? authErrorMessage(finalizeError, t) : null;
-  };
-
-  const sendCode = async () => {
-    const { error: sendError } = await signIn.mfa.sendEmailCode();
-    return sendError ? authErrorMessage(sendError, t) : null;
-  };
+  const sendCode = async () => failure(await signIn.mfa.sendEmailCode());
 
   const submitPassword = () =>
     run(async () => {
       if (!identifier.trim() || !password) return t('auth.identifierRequired');
 
-      const { error: passwordError } = await signIn.password({
+      const passwordError = failure(await signIn.password({
         identifier: identifier.trim(),
         password,
-      });
-      if (passwordError) return authErrorMessage(passwordError, t);
+      }));
+      if (passwordError) return passwordError;
       if (signIn.status === 'complete') return finish();
 
       // Clerk asks for an emailed code the first time an account uses a new phone.
@@ -76,8 +55,8 @@ export default function UsernameSignInScreen() {
   const submitCode = () =>
     run(async () => {
       if (!code.trim()) return t('login.codeRequirements', { count: 6 });
-      const { error: codeError } = await signIn.mfa.verifyEmailCode({ code: code.trim() });
-      if (codeError) return authErrorMessage(codeError, t);
+      const codeError = failure(await signIn.mfa.verifyEmailCode({ code: code.trim() }));
+      if (codeError) return codeError;
       return signIn.status === 'complete' ? finish() : t('auth.incomplete');
     });
 
@@ -88,7 +67,7 @@ export default function UsernameSignInScreen() {
         description={codeSentTo}
         onBack={() => {
           setCodeSentTo(null);
-          setError(null);
+          clearError();
         }}
       >
         <Field
@@ -152,6 +131,12 @@ export default function UsernameSignInScreen() {
       <FormError message={error} />
       <View style={styles.actions}>
         <PillButton label={t('login.submit')} busy={busy} onPress={submitPassword} />
+        <LinkButton
+          label={t('login.forgotPassword')}
+          onPress={() =>
+            router.push({ pathname: '/reset-password', params: { identifier: identifier.trim() } })
+          }
+        />
         <LinkButton
           label={t('login.createAccount')}
           onPress={() => router.push('/sign-up')}

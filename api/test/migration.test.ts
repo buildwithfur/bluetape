@@ -479,6 +479,49 @@ describe('Clerk user planning', () => {
     expect(JSON.stringify(result)).not.toContain('sk_test_not_logged');
   });
 
+  it.each([
+    { status: 'verified', externalId: null, joins: true },
+    { status: 'unverified', externalId: null, joins: false },
+    { status: 'verified', externalId: 'someone_else', joins: false },
+  ])(
+    'joins an account made in the new app only by a free, verified email: %o',
+    async ({ status, externalId, joins }) => {
+      const exp = await loadFixture();
+      const plan = buildUserPlan(exp.tables.users ?? [], exp.tables.userProfiles ?? [], {
+        acceptUsernameRewrites: true,
+      });
+      const person = plan.candidates.find((candidate) => candidate.email)!;
+      const result = await migrateUsersToClerk(
+        { ...plan, candidates: [person] },
+        {
+          secretKey: 'sk_test_not_logged',
+          create: (() => ({
+            users: {
+              getUserList: async (params: { emailAddress?: string[] }) => ({
+                data: params.emailAddress
+                  ? [
+                      {
+                        id: 'user_signed_up',
+                        externalId,
+                        emailAddresses: [
+                          {
+                            emailAddress: person.email!.toUpperCase(),
+                            verification: { status },
+                          },
+                        ],
+                      },
+                    ]
+                  : [],
+              }),
+              createUser: async () => ({ id: 'user_created' }),
+            },
+          })) as never,
+        },
+      );
+      expect(result.map[person.convexUserId]).toBe(joins ? 'user_signed_up' : 'user_created');
+    },
+  );
+
   it('requires an explicit rewrite flag for Clerk-incompatible usernames', async () => {
     const exp = await loadFixture();
     const profiles = (exp.tables.userProfiles ?? []).map((profile) =>
