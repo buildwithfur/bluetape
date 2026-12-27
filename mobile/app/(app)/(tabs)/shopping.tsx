@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -14,211 +13,159 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { GroceryItem } from '@bluetape/core/contracts';
 import {
   useAddGroceryItem,
-  useAdjustGroceryCount,
+  useMembers,
   useShopping,
   useSync,
   useToggleGroceryBought,
 } from '../../../src/api';
-import {
-  CheckCircle,
-  PageHeader,
-  SectionLabel,
-  StateView,
-  Stepper,
-  TextButton,
-  ui,
-} from '../../../src/components/ui';
-import { formatTimeInSingapore, todayInSingapore } from '../../../src/dates';
-import { colors, hairline, radius, spacing, type } from '../../../src/theme';
+import { LineIcon } from '../../../src/components/LineIcon';
+import { CheckCircle, PageHeader, StateView, ui } from '../../../src/components/ui';
+import { inListOrder, quantityOf } from '../../../src/shopping';
+import { plainText } from '../../../src/text';
+import { colors, fonts, spacing, type } from '../../../src/theme';
+
+function ItemRow({
+  item,
+  addedBy,
+  onToggle,
+  onOpen,
+}: {
+  item: GroceryItem;
+  addedBy?: string;
+  onToggle: () => void;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const bought = item.status === 'bought';
+  const name = plainText(item.name);
+  return (
+    <View style={ui.row}>
+      <CheckCircle
+        checked={bought}
+        label={t(bought ? 'today.markNotDone' : 'today.markDone', { title: name })}
+        onPress={onToggle}
+      />
+      <Pressable accessibilityRole="button" onPress={onOpen} style={styles.open}>
+        <View style={ui.rowText}>
+          <Text style={[ui.rowTitle, bought && ui.done]}>{name}</Text>
+          {addedBy ? <Text style={type.meta}>{t('shopping.addedBy', { name: addedBy })}</Text> : null}
+        </View>
+        <Text style={[styles.quantity, bought && ui.done]}>{quantityOf(item)}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function ShoppingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const currentDate = todayInSingapore();
-  const shopping = useShopping(currentDate);
+  const shopping = useShopping();
   const sync = useSync();
+  const members = useMembers(sync.data?.family.id);
   const addItem = useAddGroceryItem();
   const toggleBought = useToggleGroceryBought();
-  const adjustCount = useAdjustGroceryCount();
   const [draft, setDraft] = useState('');
-  const [addError, setAddError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const haptic = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-  };
+  const items = inListOrder(shopping.data ?? []);
+  const toBuy = items.filter((item) => item.status === 'pending').length;
+  const others = members.data?.filter((member) => !member.you) ?? [];
+  const failure = addItem.isError
+    ? t('shopping.addFailed')
+    : toggleBought.isError
+      ? t('shopping.updateFailed')
+      : null;
 
-  const submitDraft = async () => {
+  const add = async () => {
     const name = draft.trim();
-    if (!name) return;
-    setAddError(null);
+    if (!name || addItem.isPending) return;
     try {
       await addItem.mutateAsync({ name, count: 1 });
       setDraft('');
-    } catch (cause) {
-      setAddError(cause instanceof Error ? cause.message : t('shopping.addFailed'));
+    } catch {
+      // The failure shows under the field, with the text still there.
     }
   };
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await Promise.all([shopping.refetch(), sync.refetch()]);
+    await shopping.refetch();
     setRefreshing(false);
   };
 
-  if (shopping.isPending) {
-    return (
-      <SafeAreaView edges={['top']} style={ui.screen}>
-        <View style={ui.content}>
-          <PageHeader title="Shopping" />
-          <StateView kind="loading" />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (shopping.isError || !shopping.data) {
-    return (
-      <SafeAreaView edges={['top']} style={ui.screen}>
-        <View style={ui.content}>
-          <PageHeader title="Shopping" />
-          <StateView
-            kind="error"
-            message={shopping.error instanceof Error ? shopping.error.message : undefined}
-            onRetry={() => void shopping.refetch()}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const items = shopping.data;
-  const pending = items.filter((item) => item.status === 'pending');
-  const bought = items.filter((item) => item.status === 'bought');
-  const profileUserId = sync.data?.profile.userId;
-  const mutationError =
-    (toggleBought.error instanceof Error && toggleBought.error.message) ||
-    (adjustCount.error instanceof Error && adjustCount.error.message) ||
-    null;
-
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
+      <PageHeader
+        title={t('nav.shopping')}
+        right={
+          toBuy > 0 ? <Text style={styles.count}>{t('shopping.toBuy', { count: toBuy })}</Text> : null
+        }
+      />
+      <View style={styles.add}>
+        <TextInput
+          value={draft}
+          onChangeText={setDraft}
+          onSubmitEditing={() => void add()}
+          submitBehavior="submit"
+          placeholder={t('shopping.addItem')}
+          placeholderTextColor={colors.textSecondary}
+          accessibilityLabel={t('shopping.addItem')}
+          maxLength={200}
+          returnKeyType="done"
+          style={[ui.input, styles.input]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('action.add')}
+          onPress={() => void add()}
+          style={({ pressed }) => [styles.addButton, pressed && { backgroundColor: colors.accentHover }]}
+        >
+          {addItem.isPending ? (
+            <ActivityIndicator color={colors.textOnAccent} />
+          ) : (
+            <LineIcon name="add" size={24} color={colors.textOnAccent} weight={2.5} />
+          )}
+        </Pressable>
+      </View>
+      {failure ? (
+        <Text accessibilityRole="alert" style={ui.error}>
+          {failure}
+        </Text>
+      ) : null}
+
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textTertiary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.textTertiary}
+          />
         }
       >
-        <PageHeader
-          kicker="Shared list"
-          title={t('nav.shopping', { defaultValue: 'Shopping' })}
-          subtitle={`${pending.length} to buy · ${bought.length} bought today`}
-        />
-
-        <View style={styles.addBar}>
-          <Ionicons name="add" size={17} color={colors.textTertiary} />
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            onSubmitEditing={submitDraft}
-            placeholder={t('shopping.addItem', { defaultValue: 'Add an item' })}
-            placeholderTextColor={colors.textTertiary}
-            returnKeyType="done"
-            accessibilityLabel="Add a shopping item"
-            style={styles.addInput}
-            editable={!addItem.isPending}
+        {!shopping.data ? (
+          <StateView
+            kind={shopping.isPending ? 'loading' : 'error'}
+            onRetry={() => void shopping.refetch()}
           />
-          {addItem.isPending ? <ActivityIndicator size="small" color={colors.textTertiary} /> : null}
-        </View>
-        {addError ? <Text style={styles.inlineError}>{addError}</Text> : null}
-
-        {mutationError ? (
-          <Text accessibilityRole="alert" style={styles.inlineError}>
-            {mutationError}
-          </Text>
-        ) : null}
-
-        <SectionLabel>To buy</SectionLabel>
-        {pending.length === 0 ? (
-          <Text style={styles.empty}>Nothing to buy</Text>
+        ) : items.length === 0 ? (
+          <StateView kind="empty" message={t('shopping.empty')} />
         ) : (
-          pending.map((item, index) => (
-            <View key={item.id}>
-              {index > 0 ? <View style={styles.hairline} /> : null}
-              <View style={ui.row}>
-                <CheckCircle
-                  checked={false}
-                  label={`Mark ${item.name} bought`}
-                  onPress={() => {
-                    haptic();
-                    toggleBought.mutate(item);
-                  }}
-                />
-                <Pressable
-                  style={styles.rowText}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${item.name}`}
-                  onPress={() => router.push(`/shopping/${item.id}`)}
-                >
-                  <Text style={type.rowTitle}>{item.name}</Text>
-                  <Text style={styles.rowMeta}>
-                    {item.count ?? 1} ×
-                    {item.addedBy && profileUserId && item.addedBy === profileUserId
-                      ? ' · Added by you'
-                      : ''}
-                  </Text>
-                </Pressable>
-                <Stepper
-                  count={item.count ?? 1}
-                  disabled={adjustCount.isPending}
-                  onDecrease={() => adjustCount.mutate({ itemId: item.id, delta: -1 })}
-                  onIncrease={() => adjustCount.mutate({ itemId: item.id, delta: 1 })}
-                />
-              </View>
-            </View>
-          ))
-        )}
-
-        <SectionLabel>Bought today</SectionLabel>
-        {bought.length === 0 ? (
-          <Text style={styles.empty}>Nothing bought</Text>
-        ) : (
-          bought.map((item, index) => (
-            <View key={item.id}>
-              {index > 0 ? <View style={styles.hairline} /> : null}
-              <View style={[ui.row, styles.boughtRow]}>
-                <CheckCircle
-                  checked
-                  label={`Mark ${item.name} not bought`}
-                  onPress={() => {
-                    haptic();
-                    toggleBought.mutate(item);
-                  }}
-                />
-                <Pressable
-                  style={styles.rowText}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Open ${item.name}`}
-                  onPress={() => router.push(`/shopping/${item.id}`)}
-                >
-                  <Text style={type.rowTitleDone}>{item.name}</Text>
-                  <Text style={styles.rowMeta}>
-                    {item.boughtAt ? `Bought ${formatTimeInSingapore(item.boughtAt)}` : 'Bought today'}
-                  </Text>
-                </Pressable>
-                <TextButton
-                  label="Undo"
-                  tone="muted"
-                  onPress={() => {
-                    haptic();
-                    toggleBought.mutate(item);
-                  }}
-                />
-              </View>
-            </View>
+          items.map((item) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              addedBy={others.find((member) => member.userId === item.addedBy)?.displayName}
+              onToggle={() => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+                toggleBought.mutate(item);
+              }}
+              onOpen={() => router.push(`/shopping/${item.id}`)}
+            />
           ))
         )}
       </ScrollView>
@@ -227,30 +174,18 @@ export default function ShoppingScreen() {
 }
 
 const styles = StyleSheet.create({
-  scroll: { paddingHorizontal: spacing.page, paddingBottom: spacing.xxl },
-  addBar: {
-    flexDirection: 'row',
+  count: { ...type.body, color: colors.textSecondary },
+  add: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.page },
+  input: { flex: 1, minWidth: 0 },
+  addButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
     alignItems: 'center',
-    gap: 8,
-    minHeight: 48,
-    backgroundColor: colors.surfaceFloating,
-    borderWidth: hairline,
-    borderColor: colors.border,
-    borderRadius: radius.xs,
-    paddingHorizontal: 12,
-    marginBottom: spacing.xs,
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
   },
-  addInput: {
-    flex: 1,
-    minHeight: 44,
-    fontFamily: type.body.fontFamily,
-    fontSize: 15,
-    color: colors.ink,
-  },
-  inlineError: { ...type.meta, color: colors.errorText, marginTop: spacing.sm },
-  empty: { ...type.body, color: colors.textTertiary, paddingVertical: spacing.md },
-  rowText: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center' },
-  rowMeta: { ...type.meta, color: colors.textTertiary },
-  hairline: { height: hairline, backgroundColor: colors.borderSubtle, marginLeft: 34 },
-  boughtRow: { minHeight: 52 },
+  list: { paddingTop: 10, paddingBottom: spacing.xl },
+  open: { flex: 1, minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  quantity: { fontFamily: fonts.display, fontSize: 20, lineHeight: 25, color: colors.ink },
 });

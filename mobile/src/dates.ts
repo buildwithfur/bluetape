@@ -40,11 +40,3 @@ export function formatTimeInSingapore(ms: number): string {
     hour12: false,
   }).format(new Date(ms));
 }
-
-export function formatShortDateInSingapore(ms: number): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone: SG_TIME_ZONE,
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(ms));
-}

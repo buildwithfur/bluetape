@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,11 +5,13 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import { useMembers, useSync, useToggleRoutine, useToggleTask } from '../../../src/api';
-import { DayRow, DaySection, TapeStrip } from '../../../src/components/day';
+import { DayRow, TapeStrip } from '../../../src/components/day';
 import { PLAIN_TAPE, RollAvatar, toPeople, type Person } from '../../../src/components/people';
-import { StateView, ui } from '../../../src/components/ui';
+import { RuleTape } from '../../../src/components/Tape';
+import { PageHeader, SectionLabel, StateView, ui } from '../../../src/components/ui';
 import { todayInSingapore, weekdayName } from '../../../src/dates';
 import { buildDay, type DayItem } from '../../../src/day';
+import { plainText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 const EVERYONE = 'everyone';
@@ -87,6 +88,7 @@ function DayScreen({
     return selected === EVERYONE || item.assigneeId === selected;
   });
   const left = day.anyTime.filter((item) => !item.done).length;
+  const nextUp = day.setTime.find((item) => !item.done);
   const empty = day.anyTime.length === 0 && day.setTime.length === 0;
 
   const toggle = (item: DayItem) => {
@@ -97,30 +99,32 @@ function DayScreen({
 
   return (
     <>
-      <View style={styles.header}>
-        <Text accessibilityRole="header" numberOfLines={1} style={[type.largeTitle, styles.title]}>
-          {ownDay
+      <PageHeader
+        title={
+          ownDay
             ? t('today.greeting', { name: data.profile.displayName })
-            : weekdayName(data.date, i18n.language)}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('family.title')}
-          onPress={() => router.push('/family')}
-          hitSlop={4}
-          style={ownDay ? undefined : styles.family}
-        >
-          {ownDay ? (
-            <RollAvatar
-              label={data.profile.displayName}
-              tape={me?.tape ?? PLAIN_TAPE}
-              size={44}
-            />
-          ) : (
-            <Text style={styles.familyText}>{t('family.title')}</Text>
-          )}
-        </Pressable>
-      </View>
+            : weekdayName(data.date, i18n.language)
+        }
+        right={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('family.title')}
+            onPress={() => router.push('/family')}
+            hitSlop={4}
+            style={ownDay ? undefined : styles.family}
+          >
+            {ownDay ? (
+              <RollAvatar
+                label={data.profile.displayName}
+                tape={me?.tape ?? PLAIN_TAPE}
+                size={44}
+              />
+            ) : (
+              <Text style={styles.familyText}>{t('family.title')}</Text>
+            )}
+          </Pressable>
+        }
+      />
 
       {!ownDay && people.length > 1 ? (
         <PeopleFilter people={people} selected={selected} onSelect={setSelected} />
@@ -140,10 +144,7 @@ function DayScreen({
             onPress={() => router.push(`/rules/${rule.id}`)}
             style={styles.rule}
           >
-            <Text numberOfLines={2} style={styles.ruleText}>
-              {rule.title}
-            </Text>
-            <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+            <RuleTape title={plainText(rule.title)} label={t('rule.house')} />
           </Pressable>
         ))}
 
@@ -151,7 +152,7 @@ function DayScreen({
 
         {day.anyTime.length > 0 ? (
           <>
-            <DaySection
+            <SectionLabel
               title={t('today.anyTime')}
               aside={left > 0 ? t('today.left', { count: left }) : undefined}
             />
@@ -169,10 +170,16 @@ function DayScreen({
 
         {day.setTime.length > 0 ? (
           <>
-            <DaySection title={t('today.setTime')} />
+            <SectionLabel title={t('today.setTime')} />
             {day.setTime.map((item) =>
               ownDay ? (
-                <TapeStrip key={item.key} item={item} person={personFor(item)} onToggle={toggle} />
+                <TapeStrip
+                  key={item.key}
+                  item={item}
+                  person={personFor(item)}
+                  next={item === nextUp}
+                  onToggle={toggle}
+                />
               ) : (
                 <DayRow
                   key={item.key}
@@ -216,16 +223,6 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingHorizontal: spacing.page,
-    paddingTop: spacing.md,
-    paddingBottom: 14,
-  },
-  title: { flexShrink: 1 },
   family: {
     height: 44,
     paddingHorizontal: spacing.md,
@@ -236,24 +233,12 @@ const styles = StyleSheet.create({
   familyText: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
   peopleRow: { flexGrow: 0 },
   people: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 16, gap: 4 },
-  person: { width: 66, paddingVertical: 6, borderRadius: 16, alignItems: 'center', gap: 4 },
-  personSelected: { backgroundColor: colors.border },
+  person: { width: 64, paddingVertical: 6, borderRadius: 16, alignItems: 'center', gap: 4 },
+  personSelected: { backgroundColor: colors.surfaceActive },
   personName: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 18, color: colors.ink },
   list: { flex: 1 },
   listContent: { paddingBottom: spacing.xl },
-  rule: {
-    minHeight: 48,
-    marginTop: spacing.sm,
-    marginHorizontal: spacing.page,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: radius.sm,
-    backgroundColor: colors.backgroundAlt,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  ruleText: { ...type.rowTitle, flex: 1 },
+  rule: { marginTop: spacing.sm },
   empty: {
     ...type.body,
     color: colors.textSecondary,

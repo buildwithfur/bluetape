@@ -1,19 +1,18 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs, useRouter } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LineIcon, type LineIconName } from '../../../src/components/LineIcon';
 import { colors, fonts, hairline } from '../../../src/theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
-  index: { label: 'nav.today', icon: 'calendar-outline', activeIcon: 'calendar' },
-  shopping: { label: 'nav.shopping', icon: 'basket-outline', activeIcon: 'basket' },
-  recipes: { label: 'nav.recipes', icon: 'restaurant-outline', activeIcon: 'restaurant' },
-  notes: { label: 'nav.notes', icon: 'document-text-outline', activeIcon: 'document-text' },
+const TABS: Record<string, { label: string; icon: LineIconName }> = {
+  index: { label: 'nav.today', icon: 'today' },
+  shopping: { label: 'nav.shopping', icon: 'shopping' },
+  recipes: { label: 'nav.recipes', icon: 'meals' },
+  notes: { label: 'nav.notes', icon: 'notes' },
 };
 
 /** Two tabs, the add button, then two more tabs. */
@@ -43,7 +42,7 @@ function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
         }}
         style={styles.tab}
       >
-        <Ionicons name={focused ? tab.activeIcon : tab.icon} size={24} color={color} />
+        <LineIcon name={tab.icon} size={24} color={color} weight={focused ? 2.4 : 2} />
         <Text numberOfLines={1} style={[styles.label, focused && styles.labelActive, { color }]}>
           {t(tab.label)}
         </Text>
@@ -60,7 +59,7 @@ function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
         onPress={() => router.push('/tasks/new')}
         style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.accentHover }]}
       >
-        <Ionicons name="add" size={34} color={colors.textOnAccent} />
+        <LineIcon name="add" size={30} color={colors.textOnAccent} weight={2.6} />
       </Pressable>
       {items.slice(2)}
     </View>

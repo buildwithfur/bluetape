@@ -1,60 +1,94 @@
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRoutines } from '../../src/api';
+import type { Routine } from '@bluetape/core/contracts';
+import { useMembers, useRoutines, useRules, useSync } from '../../src/api';
 import { DetailBar } from '../../src/components/DetailBar';
-import { StateView } from '../../src/components/ui';
+import { LineIcon } from '../../src/components/LineIcon';
+import { RollAvatar, toPeople } from '../../src/components/people';
+import { SectionLabel, StateView, ui } from '../../src/components/ui';
 import { weekdayName } from '../../src/dates';
-import { colors, hairline, spacing, type } from '../../src/theme';
+import { clockParts } from '../../src/day';
+import { plainText } from '../../src/text';
+import { colors, spacing, type } from '../../src/theme';
 
 /** 1 January 2023 was a Sunday, which is day 0. */
-const dayName = (day: number, locale: string) =>
-  weekdayName(`2023-01-0${day + 1}`, locale);
+const dayName = (day: number, locale: string) => weekdayName(`2023-01-0${day + 1}`, locale);
 
-export default function RoutinesScreen() {
+function useSchedule() {
   const { t, i18n } = useTranslation();
+  return (routine: Routine): string => {
+    const time = routine.timeOfDay ? clockParts(routine.timeOfDay) : null;
+    return [
+      routine.frequency === 'weekly' && routine.dayOfWeek !== null
+        ? dayName(routine.dayOfWeek, i18n.language)
+        : t(`routine.section.${routine.frequency}`),
+      routine.frequency === 'monthly' ? routine.dayOfMonth : null,
+      time ? `${time.clock} ${time.half}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
+}
+
+export default function RoutinesAndRulesScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const sync = useSync();
+  const members = useMembers(sync.data?.family.id);
   const routines = useRoutines();
+  const rules = useRules();
+  const schedule = useSchedule();
+  const people = toPeople(members.data ?? []);
 
   return (
-    <SafeAreaView edges={['top']} style={styles.safe}>
-      <DetailBar title="Routines" />
-      {routines.isPending ? (
-        <StateView kind="loading" />
-      ) : routines.isError || !routines.data ? (
+    <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={t('family.routinesAndRules')} />
+      {!routines.data || !rules.data ? (
         <StateView
-          kind="error"
-          message={routines.error instanceof Error ? routines.error.message : undefined}
-          onRetry={() => void routines.refetch()}
+          kind={routines.isError || rules.isError ? 'error' : 'loading'}
+          onRetry={() => void Promise.all([routines.refetch(), rules.refetch()])}
         />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {routines.data.length === 0 ? (
-            <StateView kind="empty" message="No routines" />
-          ) : (
-            routines.data.map((routine, index) => (
-              <View key={routine.id}>
-                {index > 0 ? <View style={styles.hairline} /> : null}
-                <View style={styles.row}>
-                  <View style={styles.rowText}>
-                    <Text style={type.rowTitle}>{routine.title}</Text>
-                    <Text style={styles.meta}>
-                      {[
-                        t(`routine.section.${routine.frequency}`),
-                        routine.frequency === 'weekly' && routine.dayOfWeek !== null
-                          ? dayName(routine.dayOfWeek, i18n.language)
-                          : null,
-                        routine.frequency === 'monthly' ? routine.dayOfMonth : null,
-                        routine.description,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
+          <SectionLabel title={t('routine.all')} />
+          {routines.data.length === 0 ? <StateView kind="empty" /> : null}
+          {routines.data.map((routine) => {
+            const person = people.find((row) => row.userId === routine.assigneeId);
+            return (
+              <View key={routine.id} style={ui.row}>
+                <View style={ui.rowText}>
+                  <Text style={ui.rowTitle}>{plainText(routine.title)}</Text>
+                  <Text style={type.meta}>{schedule(routine)}</Text>
+                  {routine.description ? (
+                    <Text style={[type.meta, styles.description]}>
+                      {plainText(routine.description)}
                     </Text>
-                  </View>
-                  {!routine.isActive ? <Text style={styles.inactive}>Inactive</Text> : null}
+                  ) : null}
                 </View>
+                {person ? (
+                  <View accessible accessibilityLabel={person.name}>
+                    <RollAvatar label={person.name} tape={person.tape} size={32} />
+                  </View>
+                ) : null}
               </View>
-            ))
-          )}
+            );
+          })}
+
+          <SectionLabel title={t('rule.all')} />
+          {rules.data.length === 0 ? <StateView kind="empty" /> : null}
+          {rules.data.map((rule) => (
+            <Pressable
+              key={rule.id}
+              accessibilityRole="button"
+              onPress={() => router.push(`/rules/${rule.id}`)}
+              style={ui.row}
+            >
+              <Text style={[ui.rowTitle, ui.rowText]}>{plainText(rule.title)}</Text>
+              <LineIcon name="next" size={20} color={colors.textSecondary} />
+            </Pressable>
+          ))}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -62,11 +96,6 @@ export default function RoutinesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.xxl },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rowText: { flex: 1, gap: 2 },
-  meta: { ...type.meta, color: colors.textTertiary },
-  inactive: { ...type.meta, color: colors.textDisabled },
-  hairline: { height: hairline, backgroundColor: colors.borderSubtle },
+  content: { paddingBottom: spacing.xxl },
+  description: { marginTop: 4 },
 });

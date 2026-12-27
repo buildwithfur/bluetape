@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import { colors } from '../theme';
+
+const SHAPES = {
+  today: (
+    <>
+      <Rect x={4} y={5} width={16} height={15} rx={3} />
+      <Path d="M4 10h16M9 3v4M15 3v4" />
+    </>
+  ),
+  shopping: (
+    <Path d="M4 8h16l-1.6 10.2a2 2 0 0 1-2 1.8H7.6a2 2 0 0 1-2-1.8zM8.5 8a3.5 3.5 0 0 1 7 0" />
+  ),
+  meals: <Path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM2 12h2M20 12h2M9 3v3M15 3v3" />,
+  notes: <Path d="M5 4h14v11l-5 5H5zM14 20v-5h5" />,
+  add: <Path d="M12 5v14M5 12h14" />,
+  remove: <Path d="M5 12h14" />,
+  close: <Path d="M6 6l12 12M18 6L6 18" />,
+  back: <Path d="M15 5l-7 7 7 7" />,
+  next: <Path d="M9 5l7 7-7 7" />,
+  check: <Path d="M5 12.5l4.5 4.5L19 7.5" />,
+  open: <Path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" />,
+  search: (
+    <>
+      <Circle cx={11} cy={11} r={6} />
+      <Path d="M16 16l4 4" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type LineIconName = keyof typeof SHAPES;
+
+/** Bluetape's own icons: one line weight, round ends. */
+export function LineIcon({
+  name,
+  size = 22,
+  color = colors.ink,
+  weight = 2,
+}: {
+  name: LineIconName;
+  size?: number;
+  color?: string;
+  weight?: number;
+}) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={weight}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      accessible={false}
+    >
+      {SHAPES[name]}
+    </Svg>
+  );
+}

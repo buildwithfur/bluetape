@@ -39,7 +39,7 @@ export default function RecipesScreen() {
     return (
       <SafeAreaView edges={['top']} style={ui.screen}>
         <View style={ui.content}>
-          <PageHeader title={t('nav.recipes', { defaultValue: 'Recipes' })} />
+          <PageHeader title={t('nav.recipes')} />
           <StateView kind="loading" />
         </View>
       </SafeAreaView>
@@ -54,17 +54,7 @@ export default function RecipesScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.textTertiary} />
         }
       >
-        <PageHeader
-          kicker="Family kitchen"
-          title={t('nav.recipes', { defaultValue: 'Recipes' })}
-          subtitle={
-            recipes.data
-              ? recipes.data.length === 1
-                ? '1 recipe'
-                : `${recipes.data.length} recipes`
-              : undefined
-          }
-        />
+        <PageHeader title={t('nav.recipes')} />
 
         {recipes.isError ? (
           <StateView

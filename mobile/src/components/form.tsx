@@ -208,8 +208,9 @@ const styles = StyleSheet.create({
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.sm,
-    backgroundColor: colors.backgroundAlt,
+    borderWidth: 1.5,
+    borderColor: colors.outline,
+    borderRadius: 14,
   },
   input: {
     flex: 1,

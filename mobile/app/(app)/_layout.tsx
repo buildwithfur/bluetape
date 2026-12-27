@@ -41,10 +41,8 @@ export default function AppLayout() {
       <Stack.Screen name="notes/new" options={{ presentation: 'modal' }} />
       <Stack.Screen name="recipes/[id]" />
       <Stack.Screen name="shopping/[id]" />
-      <Stack.Screen name="rules/index" />
       <Stack.Screen name="rules/[id]" />
       <Stack.Screen name="routines" />
-      <Stack.Screen name="members" />
       <Stack.Screen name="privacy" />
       <Stack.Screen name="account/delete" />
     </Stack>

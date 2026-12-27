@@ -97,6 +97,7 @@ export const qk = {
   members: (familyId: string) => ['members', familyId] as const,
   routines: () => ['routines'] as const,
   families: () => ['families'] as const,
+  family: (familyId: string) => ['families', familyId] as const,
 };
 
 // ─── Reads ─────────────────────────────────────────────────────────────
@@ -109,6 +110,15 @@ export function useFamilies() {
     queryKey: qk.families(),
     queryFn: ({ signal }) => apiClient.get<FamilySummary[]>('/api/v1/families', { signal }),
     staleTime: 0,
+  });
+}
+
+/** One household, with its invite code for owners and admins. */
+export function useFamily(familyId: string) {
+  return useQuery({
+    queryKey: qk.family(familyId),
+    queryFn: ({ signal }) =>
+      apiClient.get<FamilyDetail>(`/api/v1/families/${encodeURIComponent(familyId)}`, { signal }),
   });
 }
 
@@ -367,37 +377,6 @@ export function useToggleGroceryBought() {
       void queryClient.invalidateQueries({ queryKey: ['shopping'] });
       void queryClient.invalidateQueries({ queryKey: ['sync'] });
     },
-  });
-}
-
-export function useAdjustGroceryCount() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ itemId, delta }: { itemId: string; delta: -1 | 1 }) =>
-      apiClient.post<GroceryItem>(
-        `/api/v1/grocery-items/${encodeURIComponent(itemId)}/count`,
-        { delta },
-      ),
-    onMutate: async ({ itemId, delta }) => {
-      await queryClient.cancelQueries({ queryKey: ['shopping'] });
-      const snapshots = shoppingSnapshots(queryClient);
-      for (const [key, data] of snapshots) {
-        if (!data) continue;
-        queryClient.setQueryData(
-          key,
-          data.map((row) =>
-            row.id === itemId ? { ...row, count: Math.max(1, (row.count ?? 1) + delta) } : row,
-          ),
-        );
-      }
-      return { snapshots };
-    },
-    onError: (_error, _variables, context) => {
-      for (const [key, data] of context?.snapshots ?? []) {
-        queryClient.setQueryData(key, data);
-      }
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['shopping'] }),
   });
 }
 

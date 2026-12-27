@@ -24,6 +24,7 @@ export interface Person {
   userId: string;
   name: string;
   you: boolean;
+  role: FamilyMember['role'];
   tape: Tape;
 }
 
@@ -32,6 +33,7 @@ export function toPeople(members: FamilyMember[]): Person[] {
     userId: member.userId,
     name: member.displayName,
     you: member.you,
+    role: member.role,
     tape: TAPES[index % TAPES.length] ?? PLAIN_TAPE,
   }));
 }

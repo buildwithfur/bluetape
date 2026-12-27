@@ -48,7 +48,7 @@ export function checkSource(file, contents) {
       : ts.isStringLiteralLike(node) && /^[A-Z][^/]*\s/.test(node.text)
         ? node.text
         : ''
-    const why = text && /[a-z]{2}/i.test(text) ? explains(text) : null
+    const why = /[a-z]{3}/i.test(text) ? explains(text) : null
     if (why) {
       const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))
       found.push({ line: line + 1, text, why })

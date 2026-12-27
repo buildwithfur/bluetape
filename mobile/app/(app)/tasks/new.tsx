@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddRoutine, useAddTask, useMembers, useSync } from '../../../src/api';
 import { FormError, PillButton } from '../../../src/components/form';
 import { PLAIN_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
+import { RoundButton } from '../../../src/components/ui';
 import { formatTimeInSingapore, todayInSingapore } from '../../../src/dates';
 import { clockParts, shiftTime } from '../../../src/day';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
@@ -85,6 +86,12 @@ export default function NewTaskScreen() {
   const canRepeat = sync.data ? sync.data.role !== 'user' : false;
   const busy = addTask.isPending || addRoutine.isPending;
   const clock = clockParts(time);
+  const assignee = people.find((person) => person.userId === assigneeId);
+  const addLabel = !assignee
+    ? t('action.add')
+    : assignee.you
+      ? t('task.addToMine')
+      : t('task.addToPerson', { name: assignee.name });
 
   const save = async () => {
     if (busy) return;
@@ -113,14 +120,7 @@ export default function NewTaskScreen() {
           <Text accessibilityRole="header" style={styles.title}>
             {t('task.add')}
           </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('action.close')}
-            onPress={() => router.back()}
-            style={styles.round}
-          >
-            <Ionicons name="close" size={24} color={colors.ink} />
-          </Pressable>
+          <RoundButton icon="close" label={t('action.close')} onPress={() => router.back()} />
         </View>
 
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
@@ -142,7 +142,7 @@ export default function NewTaskScreen() {
           <Group label={t('task.who')}>
             <View style={styles.people}>
               {[
-                { userId: null, name: t('task.anyone'), tape: PLAIN_TAPE },
+                { userId: null, name: t('task.anyone'), you: false, tape: PLAIN_TAPE },
                 ...people,
               ].map((person) => {
                 const selected = person.userId === assigneeId;
@@ -161,7 +161,7 @@ export default function NewTaskScreen() {
                       size={42}
                     />
                     <Text numberOfLines={2} style={styles.personName}>
-                      {person.name}
+                      {person.you ? t('family.you') : person.name}
                     </Text>
                   </Pressable>
                 );
@@ -221,7 +221,7 @@ export default function NewTaskScreen() {
 
         <View style={styles.footer}>
           <FormError message={error} />
-          <PillButton tone="accent" label={t('action.add')} busy={busy} onPress={() => void save()} />
+          <PillButton tone="accent" label={addLabel} busy={busy} onPress={() => void save()} />
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -261,7 +261,9 @@ const styles = StyleSheet.create({
   },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   person: {
-    width: 80,
+    flexGrow: 1,
+    flexBasis: '22%',
+    maxWidth: '25%',
     minHeight: 88,
     borderRadius: 16,
     borderWidth: 2,
