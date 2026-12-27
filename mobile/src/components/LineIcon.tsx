@@ -28,6 +28,12 @@ const SHAPES = {
     </>
   ),
   open: <Path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" />,
+  globe: (
+    <>
+      <Circle cx={12} cy={12} r={9} />
+      <Path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+    </>
+  ),
   search: (
     <>
       <Circle cx={11} cy={11} r={6} />

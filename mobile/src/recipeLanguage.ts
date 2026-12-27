@@ -15,6 +15,34 @@ const base = (locale: string) => locale.trim().toLowerCase().split(/[-_]/)[0]!;
 export const sameLanguage = (a: string | null | undefined, b: string | null | undefined) =>
   Boolean(a && b) && base(a!) === base(b!);
 
+/** What each language calls itself. Phones can't be asked: Hermes has no `Intl.DisplayNames`. */
+const LANGUAGE_NAMES: Record<string, string> = {
+  ar: 'العربية',
+  de: 'Deutsch',
+  en: 'English',
+  es: 'Español',
+  fil: 'Filipino',
+  fr: 'Français',
+  hi: 'हिन्दी',
+  id: 'Bahasa Indonesia',
+  it: 'Italiano',
+  ja: '日本語',
+  ko: '한국어',
+  ms: 'Bahasa Melayu',
+  my: 'မြန်မာ',
+  pt: 'Português',
+  ru: 'Русский',
+  ta: 'தமிழ்',
+  th: 'ไทย',
+  tl: 'Tagalog',
+  tr: 'Türkçe',
+  vi: 'Tiếng Việt',
+  zh: '中文',
+};
+
+/** Null for a language that isn't known, or not listed above. */
+export const languageName = (locale: string): string | null => LANGUAGE_NAMES[base(locale)] ?? null;
+
 /** The language most of the saved recipe is in. Edits can leave a line in another. */
 export function savedLanguage({ recipe, ingredients, steps }: RecipeDetail): string | null {
   const counts = new Map<string, number>();

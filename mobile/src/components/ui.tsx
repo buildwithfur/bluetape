@@ -19,10 +19,13 @@ export function PageHeader({ title, right }: { title: string; right?: ReactNode 
 export function RoundButton({
   icon,
   label,
+  plain = false,
   onPress,
 }: {
   icon: LineIconName;
   label: string;
+  /** White, to stand on a photo. */
+  plain?: boolean;
   onPress: () => void;
 }) {
   return (
@@ -31,7 +34,11 @@ export function RoundButton({
       accessibilityLabel={label}
       hitSlop={4}
       onPress={onPress}
-      style={({ pressed }) => [styles.round, pressed && { backgroundColor: colors.border }]}
+      style={({ pressed }) => [
+        styles.round,
+        plain && { backgroundColor: colors.background },
+        pressed && { backgroundColor: colors.border },
+      ]}
     >
       <LineIcon name={icon} />
     </Pressable>
