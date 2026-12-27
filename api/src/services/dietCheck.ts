@@ -24,6 +24,7 @@ For each dish:
 Rules
 - A dish breaks an entry even if the forbidden food is only a garnish, or could be left out or swapped.
 - For a food that is forbidden, when you are not sure, the dish breaks the entry.
+- A name that is cut off, misspelt or not a dish you know can't be judged, so it breaks the first entry of "diet", because "unknown dish".
 - For halal, assume the meat and sauces bought are halal. Pork, lard, alcohol and blood break it.
 - For small children or "not spicy", a dish breaks it only when chilli is cooked into it as a rule. Chilli served on the side, or added only by some cooks, does not.${dietGuide(diet)}
 - Dishes in "forbidden", and dishes like them, break the diet.
