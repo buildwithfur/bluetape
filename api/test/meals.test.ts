@@ -158,7 +158,7 @@ describe('planned dishes', () => {
     const path = `/planned-dishes/${mine.id}`;
     for (const response of [
       await request(app, 'DELETE', path, seed.outsiderId),
-      await request(app, 'PATCH', path, seed.outsiderId, { recipeId: null }),
+      await request(app, 'PATCH', path, seed.outsiderId, { recipeId: 'any' }),
     ]) {
       expect(response.status).toBe(404);
     }
@@ -170,7 +170,7 @@ describe('planned dishes', () => {
     expect(names(await week())).toEqual(['Fish soup']);
   });
 
-  it("shows a linked recipe's ingredients, and the dish's own once unlinked", async () => {
+  it("shows a linked recipe's ingredients in place of the dish's own", async () => {
     const recipeId = await seedRecipe(seed.familyId, 'Fish soup', [
       '1 batang fish',
       '2 slices ginger',
@@ -178,26 +178,29 @@ describe('planned dishes', () => {
     const planned = dish('Fish soup', { ingredients: ['Fish'] });
     await save(seed.memberId, [planned]);
 
-    const link = (id: string | null) =>
-      request(app, 'PATCH', `/planned-dishes/${planned.id}`, seed.memberId, {
-        recipeId: id,
-      });
-    expect(await bodyOf(await link(recipeId))).toMatchObject({
+    const linked = await request(
+      app,
+      'PATCH',
+      `/planned-dishes/${planned.id}`,
+      seed.memberId,
+      { recipeId },
+    );
+    expect(await bodyOf(linked)).toMatchObject({
       recipe: { id: recipeId, imageFileId: null },
       ingredients: ['1 batang fish', '2 slices ginger'],
     });
-    expect(await bodyOf(await link(null))).toMatchObject({
-      recipe: null,
-      ingredients: ['Fish'],
-    });
   });
 
-  it('keeps the dish when its recipe is deleted', async () => {
-    const recipeId = await seedRecipe(seed.familyId, 'Fish soup', ['Fish']);
-    await save(seed.memberId, [dish('Fish soup', { recipeId })]);
+  it('keeps the dish and its own ingredients when its recipe is deleted', async () => {
+    const recipeId = await seedRecipe(seed.familyId, 'Fish soup', ['1 batang fish']);
+    await save(seed.memberId, [
+      dish('Fish soup', { recipeId, ingredients: ['Fish'] }),
+    ]);
     await testDb.db.delete(recipes);
 
-    expect(await week()).toMatchObject([{ name: 'Fish soup', recipe: null }]);
+    expect(await week()).toMatchObject([
+      { name: 'Fish soup', recipe: null, ingredients: ['Fish'] },
+    ]);
   });
 
   it('lets a member remove their own dish, and an admin remove any', async () => {

@@ -216,11 +216,11 @@ export async function linkRecipe(
   userId: string,
   familyId: string,
   dishId: string,
-  recipeId: string | null,
+  recipeId: string,
 ): Promise<PlannedDish> {
   await requireMember(db, familyId, userId);
   await loadDish(db, familyId, dishId);
-  await requireSavedRecipes(db, familyId, distinct([recipeId]));
+  await requireSavedRecipes(db, familyId, [recipeId]);
 
   const [updated] = await db
     .update(plannedDishes)

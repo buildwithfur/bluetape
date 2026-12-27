@@ -12,7 +12,7 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 const TABS: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
   index: { label: 'nav.today', icon: 'calendar-outline', activeIcon: 'calendar' },
   shopping: { label: 'nav.shopping', icon: 'basket-outline', activeIcon: 'basket' },
-  recipes: { label: 'nav.recipes', icon: 'restaurant-outline', activeIcon: 'restaurant' },
+  meals: { label: 'nav.meals', icon: 'restaurant-outline', activeIcon: 'restaurant' },
   notes: { label: 'nav.notes', icon: 'document-text-outline', activeIcon: 'document-text' },
 };
 
@@ -72,7 +72,7 @@ export default function TabsLayout() {
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="shopping" />
-      <Tabs.Screen name="recipes" />
+      <Tabs.Screen name="meals" />
       <Tabs.Screen name="notes" />
     </Tabs>
   );

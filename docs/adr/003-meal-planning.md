@@ -1,0 +1,37 @@
+# ADR 003: Meal planning
+
+## Status
+
+Accepted
+
+## Context
+
+A family settles three things about food: what to eat, what to buy and how to cook it. Bluetape already covers buying (Shopping) and cooking (Recipes). OurMenu, a separate app by the same owner, covers deciding. Its useful parts are rebuilt here from the need, not copied from its code.
+
+## Decision
+
+A plan is dishes on dates, in one table: `planned_dishes`. Adding a dish by hand and confirming an AI plan are the same call.
+
+| Question | OurMenu | Bluetape | Why |
+|---|---|---|---|
+| Where a suggested plan lives | Job and staging tables, polled | On the phone until it is confirmed | One person reviews it within minutes. No statuses, polling or cleanup |
+| Meals already planned | Asks to add or override | Fills only empty meals | Nothing is overwritten. "Reset week" covers starting over |
+| A dish's recipe | Web search for every dish | The family's saved recipes | One kind of recipe in the app |
+| Ingredients | A week list saved with the AI reply | Read from the dishes | The list always matches the dishes kept |
+| Food at home | A pantry list kept by hand | "Use up", offering recently bought items | The list had one use and goes stale |
+
+- Any member can read the plan, add dishes and link recipes. Removing someone else's dish, resetting a week and asking AI are for admins and the owner, as elsewhere in Bluetape.
+- The phone makes each dish's ID, so saving again after a lost reply adds nothing. A save is all or nothing.
+- The server checks every AI reply. Unusable dishes are dropped and leave a gap to regenerate; a reply with nothing usable is an error.
+- One request asks for at most a week and stops after 50 seconds, before iOS gives up at 60.
+
+## Consequences
+
+- An unconfirmed plan is lost when the app closes. Store drafts on the server if two people need to review one, or if planning proves too slow to wait for.
+- The last diet choices are kept on the planner's phone, not shared with the family.
+- Dish names are not translated for readers in another language yet.
+- `OPENROUTER_API_KEY` must be set on the API. `OPENROUTER_MEALS_MODEL` overrides the model. The default model has not been measured: run `api/scripts/try-meal-suggestions.ts` before relying on it.
+
+## Left out
+
+Credits, subscriptions, groups and OurMenu's sign-in, request history, leftovers, web recipe search, and moving OurMenu's saved meals.

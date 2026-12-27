@@ -1,6 +1,13 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createApiClient, type ApiClient } from '@bluetape/core/api';
+import type {
+  DateRange,
+  PlannedDish,
+  SaveDishesInput,
+  SuggestedDish,
+  SuggestMealsInput,
+} from '@bluetape/core/contracts/meals';
 import type { CreateRoutineInput } from '@bluetape/core/contracts/routines';
 import type { CreateTaskInput } from '@bluetape/core/contracts/tasks';
 import type {
@@ -94,6 +101,8 @@ export const qk = {
   rules: () => ['pages', 'rule'] as const,
   recipes: () => ['recipes'] as const,
   recipe: (id: string) => ['recipe', id] as const,
+  plannedDishes: (range: DateRange) => ['planned-dishes', range.from, range.to] as const,
+  recentlyBought: () => ['recently-bought'] as const,
   members: (familyId: string) => ['members', familyId] as const,
   routines: () => ['routines'] as const,
   families: () => ['families'] as const,
@@ -427,22 +436,17 @@ export function useCreateNote() {
 
 // ─── Recipes ───────────────────────────────────────────────────────────
 
-/** Adds every ingredient in the recipe as a shopping row (count 1). */
-export function useAddRecipeToShopping() {
+/** Adds the lines that are not already waiting to be bought. Gives back the new ones. */
+function useAddToShopping<T>(linesOf: (from: T) => string[]) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (detail: RecipeDetail) => {
-      const names = detail.ingredients
-        .map((ingredient) => ingredient.text.trim().slice(0, 200))
-        .filter((name) => name.length > 0);
-
+    mutationFn: async (from: T) => {
+      const names = linesOf(from)
+        .map((line) => line.trim().slice(0, 200))
+        .filter((name) => name.length > 0)
+        .slice(0, 300);
       if (names.length === 0) throw new Error('This recipe has no ingredients');
-
-      return Promise.all(
-        names.map((name) =>
-          apiClient.post<GroceryItem>('/api/v1/grocery-items', { name, count: 1 }),
-        ),
-      );
+      return apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', { names });
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['shopping'] });
@@ -450,6 +454,11 @@ export function useAddRecipeToShopping() {
     },
   });
 }
+
+export const useAddRecipeToShopping = () =>
+  useAddToShopping((detail: RecipeDetail) => detail.ingredients.map(({ text }) => text));
+
+export const useAddLinesToShopping = () => useAddToShopping((lines: string[]) => lines);
 
 export function useGroceryItem(itemId: string | undefined) {
   return useQuery({
@@ -468,5 +477,57 @@ export function useRoutines() {
         signal,
         query: { active: true },
       }),
+  });
+}
+
+// ─── Meals ─────────────────────────────────────────────────────────────
+
+const PLANNED_DISHES = '/api/v1/planned-dishes';
+
+export function usePlannedDishes(range: DateRange) {
+  return useQuery({
+    queryKey: qk.plannedDishes(range),
+    queryFn: ({ signal }) =>
+      apiClient.get<PlannedDish[]>(PLANNED_DISHES, { signal, query: { ...range } }),
+    refetchInterval: 15_000,
+  });
+}
+
+function useChangePlan<TInput, TResult>(change: (input: TInput) => Promise<TResult>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: change,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['planned-dishes'] }),
+  });
+}
+
+/** Adding one dish and confirming a whole plan are the same call. */
+export const useSaveDishes = () =>
+  useChangePlan((input: SaveDishesInput) => apiClient.post<PlannedDish[]>(PLANNED_DISHES, input));
+
+export const useLinkRecipe = () =>
+  useChangePlan(({ dishId, recipeId }: { dishId: string; recipeId: string }) =>
+    apiClient.patch<PlannedDish>(`${PLANNED_DISHES}/${encodeURIComponent(dishId)}`, { recipeId }),
+  );
+
+export const useRemoveDish = () =>
+  useChangePlan((dishId: string) =>
+    apiClient.delete<void>(`${PLANNED_DISHES}/${encodeURIComponent(dishId)}`),
+  );
+
+export const useResetPlan = () =>
+  useChangePlan((range: DateRange) =>
+    apiClient.delete<void>(PLANNED_DISHES, { query: { ...range } }),
+  );
+
+/** Dish ideas. The server saves nothing. */
+export const suggestMeals = (input: SuggestMealsInput, signal: AbortSignal) =>
+  apiClient.post<SuggestedDish[]>('/api/v1/meal-suggestions', input, { signal });
+
+/** Things bought in the last two weeks. */
+export function useRecentlyBought() {
+  return useQuery({
+    queryKey: qk.recentlyBought(),
+    queryFn: ({ signal }) => apiClient.get<string[]>('/api/v1/grocery-items/recent', { signal }),
   });
 }

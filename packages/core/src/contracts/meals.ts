@@ -17,10 +17,14 @@ export const MEAL_LIMITS = {
   ingredientLength: 200,
   /** Days in one read or reset. */
   days: 31,
-  /** Dishes in one save. */
-  dishes: 100,
   /** Meals in one suggestion request: a week of four. */
   suggestedMeals: 28,
+  /** Kept or rejected names in one suggestion request. */
+  names: 200,
+  /** Dishes suggested for one meal. */
+  dishesPerMeal: 5,
+  /** Dishes in one save: the largest plan that can be suggested. */
+  dishes: 140,
 } as const;
 
 const dishNameSchema = z.string().trim().min(1).max(MEAL_LIMITS.name);
@@ -77,7 +81,7 @@ export const saveDishesSchema = z.object({
 export type SaveDishesInput = z.infer<typeof saveDishesSchema>;
 
 /** `PATCH /planned-dishes/:id` */
-export const linkRecipeSchema = z.object({ recipeId: idSchema.nullable() });
+export const linkRecipeSchema = z.object({ recipeId: idSchema });
 export type LinkRecipeInput = z.infer<typeof linkRecipeSchema>;
 
 // ─── Suggestions ────────────────────────────────────────────────────
@@ -90,9 +94,18 @@ const tagsSchema = z.array(z.string().trim().min(1).max(60)).max(20);
 
 /** `POST /meal-suggestions` */
 export const suggestMealsSchema = z.object({
-  /** The empty meals to fill. */
+  /** The meals to fill. `with` holds the dishes a meal already has. */
   meals: z
-    .array(z.object({ date: calendarDateSchema, meal: mealSchema }))
+    .array(
+      z.object({
+        date: calendarDateSchema,
+        meal: mealSchema,
+        with: z
+          .array(dishNameSchema)
+          .max(MEAL_LIMITS.dishesPerMeal)
+          .optional(),
+      }),
+    )
     .min(1)
     .max(MEAL_LIMITS.suggestedMeals),
   cuisines: tagsSchema.default([]),
@@ -100,9 +113,9 @@ export const suggestMealsSchema = z.object({
   effort: effortSchema.default('low'),
   useUp: tagsSchema.default([]),
   /** Dishes kept in the draft. A staple side such as rice may repeat. */
-  kept: z.array(dishNameSchema).max(200).default([]),
+  kept: z.array(dishNameSchema).max(MEAL_LIMITS.names).default([]),
   /** Dishes turned down in the draft. These never come back. */
-  rejected: z.array(dishNameSchema).max(200).default([]),
+  rejected: z.array(dishNameSchema).max(MEAL_LIMITS.names).default([]),
 });
 
 export type SuggestMealsInput = z.input<typeof suggestMealsSchema>;

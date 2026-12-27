@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
@@ -14,57 +14,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAddRoutine, useAddTask, useMembers, useSync } from '../../../src/api';
-import { FormError, PillButton } from '../../../src/components/form';
+import { Choices, FormError, Group, ModalHeader, PillButton } from '../../../src/components/form';
 import { PLAIN_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { formatTimeInSingapore, todayInSingapore } from '../../../src/dates';
 import { clockParts, shiftTime } from '../../../src/day';
-import { colors, fonts, radius, spacing, type } from '../../../src/theme';
+import { colors, fonts, spacing } from '../../../src/theme';
 
 type Repeat = 'once' | 'daily' | 'weekdays';
 
 /** The next full hour, as a starting point for the time buttons. */
 function nextHour(): string {
   return shiftTime(`${formatTimeInSingapore(Date.now()).slice(0, 2)}:00`, 60);
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={styles.group}>
-      <Text style={styles.label}>{label}</Text>
-      {children}
-    </View>
-  );
-}
-
-function Choices<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: Array<{ value: T; label: string }>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <View style={styles.choices}>
-      {options.map((option) => {
-        const selected = option.value === value;
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="radio"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(option.value)}
-            style={[styles.choice, selected && styles.choiceSelected]}
-          >
-            <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}>
-              {option.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
 }
 
 export default function NewTaskScreen() {
@@ -109,19 +69,7 @@ export default function NewTaskScreen() {
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('task.add')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('action.close')}
-            onPress={() => router.back()}
-            style={styles.round}
-          >
-            <Ionicons name="close" size={24} color={colors.ink} />
-          </Pressable>
-        </View>
+        <ModalHeader title={t('task.add')} onClose={() => router.back()} />
 
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
           <Group label={t('task.title')}>
@@ -230,14 +178,6 @@ export default function NewTaskScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.page,
-    paddingTop: spacing.md,
-  },
-  title: { ...type.largeTitle, fontSize: 30, lineHeight: 36 },
   round: {
     width: 48,
     height: 48,
@@ -247,8 +187,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.backgroundAlt,
   },
   form: { gap: spacing.page, paddingHorizontal: spacing.page, paddingVertical: 14 },
-  group: { gap: spacing.sm },
-  label: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   input: {
     minHeight: 54,
     paddingHorizontal: spacing.md,
@@ -274,25 +212,6 @@ const styles = StyleSheet.create({
   },
   personSelected: { borderColor: colors.ink },
   personName: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 19, color: colors.ink, textAlign: 'center' },
-  choices: { flexDirection: 'row', gap: spacing.sm },
-  choice: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  choiceSelected: { borderColor: colors.ink, backgroundColor: colors.ink },
-  choiceText: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 15,
-    lineHeight: 20,
-    color: colors.ink,
-    textAlign: 'center',
-  },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',

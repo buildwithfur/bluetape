@@ -15,11 +15,28 @@ export function todayInSingapore(now = new Date()): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
-/** `Monday`, in the app's language where the phone knows it. */
-export function weekdayName(date: string, locale: string): string {
+/** Adds (or subtracts) whole days to a `YYYY-MM-DD` date. */
+export function addDays(date: string, days: number): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+}
+
+/** The seven dates of the week that holds this one, Monday first. */
+export function weekOf(date: string): string[] {
+  const sinceMonday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return Array.from({ length: 7 }, (_, index) => addDays(date, index - sinceMonday));
+}
+
+/** `Monday` or `Mon`, in the app's language where the phone knows it. */
+export function weekdayName(
+  date: string,
+  locale: string,
+  weekday: 'long' | 'short' = 'long',
+): string {
   return new Intl.DateTimeFormat([locale, 'en'], {
     timeZone: SG_TIME_ZONE,
-    weekday: 'long',
+    weekday,
   }).format(new Date(`${date}T12:00:00+08:00`));
 }
 
