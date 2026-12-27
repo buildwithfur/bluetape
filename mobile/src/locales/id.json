@@ -88,5 +88,11 @@
   "account.deleteConfirm": "Ketik DELETE untuk konfirmasi",
   "login.passwordMinimum": "Minimal {{count}} karakter",
   "task.due": "Jatuh tempo {{date}}",
-  "task.notFound": "Tidak ada di daftar hari ini"
+  "task.notFound": "Tidak ada di daftar hari ini",
+  "login.forgotPassword": "Lupa kata sandi?",
+  "login.sendResetCode": "Kirim kode pengaturan ulang",
+  "login.resetPasswordAction": "Atur ulang kata sandi",
+  "login.newPassword": "Kata sandi baru",
+  "auth.resetIdentifierRequired": "Masukkan nama pengguna atau email Anda.",
+  "auth.accountNotFound": "Tidak ada akun dengan nama pengguna atau email itu"
 }

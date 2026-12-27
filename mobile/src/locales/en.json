@@ -88,5 +88,11 @@
   "account.deleteConfirm": "Type DELETE to confirm",
   "login.passwordMinimum": "At least {{count}} characters",
   "task.due": "Due {{date}}",
-  "task.notFound": "Not on today’s list"
+  "task.notFound": "Not on today’s list",
+  "login.forgotPassword": "Forgot password?",
+  "login.sendResetCode": "Send reset code",
+  "login.resetPasswordAction": "Reset password",
+  "login.newPassword": "New password",
+  "auth.resetIdentifierRequired": "Enter your username or email.",
+  "auth.accountNotFound": "No account with that username or email"
 }

@@ -12,7 +12,7 @@ import ts from 'typescript'
 
 const MAX_WORDS = 6
 /** Locale keys whose text a person needs before losing data or to recover. */
-const ALLOWED_KEY = /(confirm|error|failed|invalid|required|requirements|warning|tooMany|unsupported|incomplete|needsAccount)/i
+const ALLOWED_KEY = /(confirm|error|failed|invalid|required|requirements|warning|tooMany|unsupported|incomplete|needsAccount|notFound)/i
 const EXPLAINING_KEY = /(hint|description|instructions|explanation|help)$/i
 const PATTERNS = [
   [/[a-z')][.!](\s|$)/i, 'is a sentence'],

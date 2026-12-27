@@ -213,6 +213,27 @@ export interface ClerkRunResult {
   }>;
 }
 
+/**
+ * Finds someone who signed up in the new app before the move, so their old data
+ * joins that account. Only a verified address proves that it is the same person.
+ */
+async function findByVerifiedEmail(
+  clerk: ReturnType<typeof createClerkClient>,
+  { email }: UserCandidate,
+) {
+  if (!email) return undefined;
+  const users = await clerk.users.getUserList({ emailAddress: [email], limit: 10 });
+  return users.data.find(
+    (user) =>
+      !user.externalId &&
+      user.emailAddresses.some(
+        (address) =>
+          address.emailAddress.toLowerCase() === email.toLowerCase() &&
+          address.verification?.status === 'verified',
+      ),
+  );
+}
+
 export async function migrateUsersToClerk(
   plan: UserMigrationPlan,
   options: {
@@ -249,7 +270,8 @@ export async function migrateUsersToClerk(
         externalId: [candidate.convexUserId],
         limit: 1,
       });
-      const match = existingUsers.data[0];
+      const match =
+        existingUsers.data[0] ?? (await findByVerifiedEmail(clerk, candidate));
       if (match) {
         map[candidate.convexUserId] = match.id;
         existing += 1;

@@ -88,5 +88,11 @@
   "account.deleteConfirm": "အတည်ပြုရန် DELETE ဟု ရိုက်ပါ",
   "login.passwordMinimum": "အနည်းဆုံး စာလုံး {{count}} လုံး",
   "task.due": "{{date}} တွင် ပြီးစီးရမည်",
-  "task.notFound": "ယနေ့စာရင်းတွင် မရှိပါ"
+  "task.notFound": "ယနေ့စာရင်းတွင် မရှိပါ",
+  "login.forgotPassword": "စကားဝှက် မေ့နေပါသလား။",
+  "login.sendResetCode": "ပြန်လည်သတ်မှတ်ရန်ကုဒ် ပို့ရန်",
+  "login.resetPasswordAction": "စကားဝှက် ပြန်လည်သတ်မှတ်ရန်",
+  "login.newPassword": "စကားဝှက်အသစ်",
+  "auth.resetIdentifierRequired": "အသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ် ထည့်ပါ။",
+  "auth.accountNotFound": "ထိုအသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ်ဖြင့် အကောင့် မရှိပါ"
 }
