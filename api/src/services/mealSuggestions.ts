@@ -44,7 +44,7 @@ Dishes
 - Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
 - Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. Never offer an adapted version either, such as "kung pao without nuts".
-- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, opor or sayur lodeh.
+- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, semur, opor or sayur lodeh.
 - When "diet" names small children or "not spicy", suggest only dishes that are mild as traditionally cooked: no rica-rica, balado, sambal goreng, dabu-dabu, rendang, mapo tofu or kung pao.
 - Prefer "cuisines" when any are given.
 - A slot's "useUp" lists food to use in that slot, unless "diet" rules it out. Do not use that food in any other slot.
