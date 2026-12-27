@@ -9,6 +9,7 @@ import { addCalendarDays, singaporeToday } from '../src/lib/date.js';
 import { completeJson } from '../src/lib/openrouter.js';
 import {
   DEFAULT_MEALS_MODEL,
+  dishKey,
   planWithinDiet,
   type PlanInput,
 } from '../src/services/mealSuggestions.js';
@@ -70,6 +71,11 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
       mealsWithoutSide: meals.filter(
         (_, index) => inSlot(index + 1).filter(({ name }) => !PLAIN_STAPLE.test(name)).length === 1,
       ).length,
+      repeats: namesOf(
+        dishes.filter(({ name }, index) =>
+          dishes.slice(0, index).some((other) => dishKey(other.name) === dishKey(name)),
+        ),
+      ),
       friedRiceAgain: namesOf(dishes.filter(({ name }) => FRIED_RICE.test(name))),
       withPotato: namesOf(using(/potato/i)),
       withEgg: namesOf(using(/\beggs?\b/i)),

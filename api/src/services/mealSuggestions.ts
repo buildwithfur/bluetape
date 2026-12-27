@@ -24,7 +24,7 @@ import { brokenDietEntries } from './dietCheck.js';
 import { requireAdmin, requireAiConsent, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
-export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
+export const DEFAULT_MEALS_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 const TIMEOUT_MS = 40_000;
 /** Below the 60 seconds after which iOS drops a request with no reply. */
 const DEADLINE_MS = 55_000;
@@ -42,12 +42,13 @@ function systemPrompt(effort: Effort, language: string): string {
 
 Dishes
 - Suggest real, well-known dishes with published recipes. Give the plain dish name, with no notes in brackets.
-- Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
+- Name one specific dish, in the words someone would search a recipe by: "cap cay", "garlic kailan", "steamed egg with minced pork". Never a description that fits many dishes, such as "chicken and vegetable stir-fry", "stir-fried greens" or "vegetable soup".
+- Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as garlic kailan. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
 - Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. Never offer an adapted version either, such as "kung pao without nuts".
-- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, semur, opor or sayur lodeh.
+- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, semur, opor, sayur lodeh, sayur asem, soto betawi or ayam goreng kalasan. Indonesian dishes made without them include sop ayam, sayur bening, tumis kangkung, ayam kecap, ikan bakar kecap, cap cay and perkedel.
 - When "diet" names small children or "not spicy", suggest only dishes that are mild as traditionally cooked: no rica-rica, balado, sambal goreng, dabu-dabu, rendang, mapo tofu or kung pao.
-- Prefer "cuisines" when any are given.
+- A slot's "cuisine" is the kind of main to plan there, with a side that suits it. Only when "diet" leaves nothing suitable, use another.
 - A slot's "useUp" lists food to use in that slot, unless "diet" rules it out. Do not use that food in any other slot.
 - Never suggest a dish in "rejected" or a variation of it.
 - Do not repeat a dish in "planned" or "kept", or within your own reply, under any name or variation. If fried rice is planned, nasi goreng and egg fried rice are repeats.
@@ -82,6 +83,33 @@ export function withUseUp<T extends object>(
     return own.length > 0 ? { ...slot, useUp: own } : slot;
   });
 }
+
+/**
+ * Gives each meal one of the cuisines, in fair shares that don't leave one of
+ * them with every lunch. Asked to prefer several, the model kept to one.
+ * Planning again after a rejection starts from the next cuisine.
+ */
+export function withCuisine<T extends object>(
+  slots: T[],
+  cuisines: string[],
+  start: number,
+): Array<T & { cuisine?: string }> {
+  const count = cuisines.length;
+  if (count === 0) return slots;
+  return slots.map((slot, index) => ({
+    ...slot,
+    cuisine: cuisines[(start + index + Math.floor(index / count)) % count],
+  }));
+}
+
+/** Equal for the same dish written another way: "Potato and chicken stew". */
+export const dishKey = (name: string): string =>
+  name
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
+    .filter((word) => word && !['a', 'and', 'dan', 'dengan', 'the', 'with'].includes(word))
+    .sort()
+    .join(' ');
 
 const mealsModel = () => envValue('OPENROUTER_MEALS_MODEL') ?? DEFAULT_MEALS_MODEL;
 
@@ -232,7 +260,8 @@ interface PlanDish {
 
 /**
  * Plans, checks every dish against the diet, and once more plans the meals that
- * broke it. What breaks it again stays empty, for the person to fill.
+ * broke it or repeat a dish. What breaks it again stays empty, for the person to
+ * fill. A repeat is only dull, so it stays when nothing better comes.
  */
 export async function planWithinDiet(
   { locale, planned, saved, model = mealsModel(), ...request }: PlanInput,
@@ -240,9 +269,13 @@ export async function planWithinDiet(
 ): Promise<{ dishes: PlanDish[]; broken: Array<PlanDish & { breaks: string }> }> {
   const deadline = AbortSignal.timeout(DEADLINE_MS);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
-  const slots = withUseUp(
-    request.meals.map((meal, index) => ({ slot: index + 1, ...meal })),
-    request.useUp,
+  const slots = withCuisine(
+    withUseUp(
+      request.meals.map((meal, index) => ({ slot: index + 1, ...meal })),
+      request.useUp,
+    ),
+    request.cuisines,
+    request.kept.length + request.rejected.length,
   );
 
   /** A dish that broke the diet once stays broken, whatever a later check says. */
@@ -254,7 +287,6 @@ export async function planWithinDiet(
         locale,
         {
           slots: asked,
-          cuisines: request.cuisines,
           diet: request.diet,
           planned,
           kept,
@@ -286,21 +318,40 @@ export async function planWithinDiet(
 
   const first = await attempt(slots, request.kept);
   let { dishes, broken } = first;
-  if (first.lost.size > 0) {
+  const repeats = repeatedSlots(dishes, [...planned, ...request.kept]);
+  if (first.lost.size > 0 || repeats.size > 0) {
     try {
       const second = await attempt(
-        slots.filter(({ slot }) => first.lost.has(slot)),
+        slots.filter(({ slot }) => first.lost.has(slot) || repeats.has(slot)),
         [...request.kept, ...dishes.map(({ name }) => name)],
       );
-      dishes = [...dishes, ...second.dishes].sort((a, b) => a.slot - b.slot);
+      const replaced = new Set(second.dishes.map(({ slot }) => slot));
+      dishes = [...dishes.filter(({ slot }) => !replaced.has(slot)), ...second.dishes].sort(
+        (a, b) => a.slot - b.slot,
+      );
       broken = [...broken, ...second.broken];
+      // The second check may turn down a dish that the first one let through.
+      const doubted = new Set(dishes.filter(({ name }) => unsafe.has(name)).map(({ slot }) => slot));
+      dishes = dishes.filter(({ slot }) => !doubted.has(slot));
     } catch (error) {
-      // The meals that passed are still good; the others stay empty.
+      // The meals that passed are still good; the unsafe ones stay empty.
       if (!(error instanceof ProviderError) || signal?.aborted) throw error;
     }
   }
   if (dishes.length === 0) throw new ProviderError('provider_no_usable_dishes');
   return { dishes, broken };
+}
+
+/** The meals with a dish that is planned already, or that an earlier meal has. */
+function repeatedSlots(dishes: PlanDish[], planned: string[]): Set<number> {
+  const seen = new Set(planned.map(dishKey));
+  const slots = new Set<number>();
+  for (const { slot, name } of dishes) {
+    const key = dishKey(name);
+    if (seen.has(key)) slots.add(slot);
+    seen.add(key);
+  }
+  return slots;
 }
 
 /** What the person is told when a call to the model fails. */

@@ -12,7 +12,7 @@ import { completeJson, ProviderError, type Complete } from '../src/lib/openroute
 import { createGroceryRoutes } from '../src/routes/grocery.js';
 import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
 import { createPlannedDishRoutes } from '../src/routes/plannedDishes.js';
-import { withUseUp } from '../src/services/mealSuggestions.js';
+import { withCuisine, withUseUp } from '../src/services/mealSuggestions.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
   bodyOf,
@@ -450,6 +450,62 @@ describe('meal suggestions', () => {
         dishes: [{ name: 'Mum’s noodles', ingredients: ['Peanut butter'] }],
       });
     });
+  });
+
+  describe('when a dish repeats', () => {
+    const twice = [
+      { slot: 1, name: 'Chicken and potato stew' },
+      { slot: 2, name: 'Potato and Chicken Stew' },
+      { slot: 2, name: 'Kailan' },
+    ];
+
+    it('plans the later meal once more', async () => {
+      const inputs: unknown[] = [];
+      const replies = [twice, [{ slot: 2, name: 'Omelette' }]];
+      complete = async ({ input }) =>
+        JSON.stringify({ dishes: replies[inputs.push(input) - 1] });
+      expect(names(await bodyOf<SuggestedDish[]>(await suggest({})))).toEqual([
+        'Chicken and potato stew',
+        'Omelette',
+      ]);
+      expect(inputs[1]).toMatchObject({ slots: [{ slot: 2 }] });
+    });
+
+    it('keeps the repeat when nothing better comes', async () => {
+      let calls = 0;
+      complete = async () => {
+        calls += 1;
+        if (calls > 1) throw new ProviderError('provider_timeout');
+        return JSON.stringify({ dishes: twice });
+      };
+      expect(await bodyOf<SuggestedDish[]>(await suggest({}))).toHaveLength(3);
+    });
+
+    it('drops a repeat that the second check turns down', async () => {
+      const verdicts = [
+        [null, null, null],
+        ['No nuts'],
+      ];
+      let checks = 0;
+      complete = async ({ input }) =>
+        'slots' in (input as object)
+          ? JSON.stringify({ dishes: checks === 0 ? twice : [twice[1]] })
+          : JSON.stringify({
+              dishes: verdicts[checks++]!.map((breaks, n) => ({ dish: n + 1, breaks })),
+            });
+      const dishes = await bodyOf<SuggestedDish[]>(await suggest({ diet: ['No nuts'] }));
+      expect(names(dishes)).toEqual(['Chicken and potato stew']);
+    });
+  });
+
+  it('shares the cuisines out, so none gets every lunch', () => {
+    const cuisines = (count: number, start = 0) =>
+      withCuisine(Array.from({ length: count }, () => ({})), ['Indonesian', 'Chinese'], start).map(
+        ({ cuisine }) => cuisine![0],
+      );
+    expect(cuisines(6).join('')).toBe('ICCIIC');
+    expect(cuisines(1, 1).join('')).toBe('C');
+    expect(withCuisine([{ slot: 1 }], [], 0)).toEqual([{ slot: 1 }]);
   });
 
   it('gives each thing to use up its own meal', () => {
