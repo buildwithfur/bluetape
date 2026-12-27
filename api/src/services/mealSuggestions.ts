@@ -44,14 +44,15 @@ function systemPrompt(effort: Effort, language: string): string {
 
 Dishes
 - Suggest real, well-known dishes with published recipes. Give the plain dish name, with no notes in brackets.
-- Lunch and dinner: a main, then at least one side that goes with it. Breakfast and snacks: one dish is enough.
+- Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
 - Follow every entry in "diet" strictly. It can hold allergies.
 - Prefer "cuisines" when any are given.
-- Use every ingredient in "useUp" somewhere, unless "diet" rules it out.
+- Use each ingredient in "useUp" in one or two dishes, no more, unless "diet" rules it out.
 - Never suggest a dish in "rejected" or a variation of it.
 - Do not repeat a dish in "planned" or "kept", or within your own reply. Plain staples such as steamed rice may repeat.
-- Reuse ingredients across dishes where it suits them, so there is less to buy.
+- Vary the main protein from one meal to the next.
+- Reuse vegetables and seasonings across dishes where it suits them, so there is less to buy.
 
 Effort: ${EFFORT_RULES[effort]}
 - Choose dishes that fit this as traditionally cooked. Never offer a quick or simplified version of a complex dish.
@@ -64,7 +65,7 @@ Ingredients
 
 Write names and ingredients in ${language}.
 
-Reply with JSON only, covering every slot:
+Reply with JSON only, covering every slot. Each dish is its own entry, so a main and its side are two entries with the same "slot":
 {"dishes":[{"slot":number,"name":string,"recipe":number|null,"ingredients":[string]}]}`;
 }
 

@@ -45,7 +45,13 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
       emptyMeals: slots.filter(({ slot }) => inSlot(slot) === 0).length,
       mealsWithoutSide: slots.filter(({ slot }) => inSlot(slot) === 1).length,
       repeatsPlanned: input.planned.filter((name) => text.includes(`"${name.toLowerCase()}"`)),
-      notUsedUp: useUp.filter((item) => !text.includes(item.toLowerCase().replace(/s$/, ''))),
+      dishesUsingUp: Object.fromEntries(
+        useUp.map((item) => {
+          const word = item.toLowerCase().replace(/(?<=o)es$|s$/, '');
+          const uses = dishes.filter((dish) => JSON.stringify(dish).toLowerCase().includes(word));
+          return [item, uses.length];
+        }),
+      ),
       mentionsNuts: /peanut|cashew|almond/.test(text),
       dishes: dishes.map((dish) => `${dish.slot}: ${dish.name}`),
     });
