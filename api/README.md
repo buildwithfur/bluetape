@@ -65,6 +65,7 @@ Validated by zod in `src/env.ts`.
 | `NODE_ENV` | no (`development`) | `development` \| `test` \| `production` |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | optional until file routes (L5) | All four are required together |
 | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | optional at boot | Both required for auth; protected routes return 503 without them |
+| `FEATURE_MEAL_PLANS` | optional | Who can ask AI for meal plans: user IDs separated by commas, or `everyone`. Unset is off |
 | `RECIPE_WORKER_SECRET`, `ALLOWED_ORIGINS` | optional | Wired in later lanes |
 
 `api/.env` is gitignored. Never commit real credentials.

@@ -39,12 +39,19 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
   const started = Date.now();
   try {
     let calls = 0;
+    let dollars = 0;
+    const counting: typeof fetch = async (...args) => {
+      const response = await fetch(...args);
+      const reply = (await response.clone().json()) as { usage?: { cost?: number } };
+      dollars += reply.usage?.cost ?? 0;
+      return response;
+    };
     const { dishes, broken } = await planWithinDiet(
       { ...input, model },
       {
         complete: (request, options) => {
           calls += 1;
-          return completeJson(request, options);
+          return completeJson(request, { ...options, fetchImpl: counting });
         },
       },
     );
@@ -56,6 +63,7 @@ for (const model of models.length > 0 ? models : [DEFAULT_MEALS_MODEL]) {
       model,
       seconds: (Date.now() - started) / 1000,
       calls,
+      dollars,
       brokeDiet: broken.map(({ slot, name, breaks }) => `${slot}: ${name} (${breaks})`),
       nutDishesLeft: namesOf(dishes.filter((dish) => NUT_DISHES.test(JSON.stringify(dish)))),
       emptyMeals: meals.filter((_, index) => inSlot(index + 1).length === 0).length,
