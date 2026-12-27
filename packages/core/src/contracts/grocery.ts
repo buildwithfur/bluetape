@@ -23,6 +23,13 @@ export const createGroceryItemSchema = z.object({
 
 export type CreateGroceryItemInput = z.infer<typeof createGroceryItemSchema>;
 
+/** `POST /grocery-items/batch`. Names already waiting to be bought are skipped. */
+export const createGroceryItemsSchema = z.object({
+  names: z.array(createGroceryItemSchema.shape.name).min(1).max(300),
+});
+
+export type CreateGroceryItemsInput = z.infer<typeof createGroceryItemsSchema>;
+
 /** `POST /grocery-items/:id/count` */
 export const adjustGroceryCountSchema = z.object({
   delta: z.union([z.literal(-1), z.literal(1)]),

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { and, asc, eq, gte, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
 import type {
   CreateGroceryItemInput,
   GroceryItem,
 } from '@bluetape/core/contracts/grocery';
-import { calendarDateSchema } from '@bluetape/core/contracts/today';
 import type { Database } from '../db/client.js';
-import { groceryItems } from '../db/schema.js';
+import { families, groceryItems } from '../db/schema.js';
+import { singaporeDayBounds } from '../lib/date.js';
 import { AppError } from '../lib/errors.js';
 import {
   assertFamily,
@@ -16,25 +16,9 @@ import {
 
 type GroceryRow = typeof groceryItems.$inferSelect;
 
-const SINGAPORE_OFFSET = '+08:00';
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * UTC instant bounds for a Singapore calendar date: `[start, end)`.
- * Lives here (not in `lib/date.ts`) because shopping is the only consumer in
- * this lane; the date still comes from the client and is never `new Date()`.
- */
-function singaporeDayBounds(date: string): { start: number; end: number } {
-  if (!calendarDateSchema.safeParse(date).success) {
-    throw new AppError(
-      400,
-      'bad_request',
-      'currentDate must be a real YYYY-MM-DD calendar date',
-    );
-  }
-  const start = Date.parse(`${date}T00:00:00${SINGAPORE_OFFSET}`);
-  return { start, end: start + DAY_MS };
-}
+const RECENT_DAYS = 14;
+const RECENT_LIMIT = 12;
 
 function toGroceryItem(row: GroceryRow): GroceryItem {
   return {
@@ -163,6 +147,95 @@ export async function addGroceryItem(
     .returning();
 
   return toGroceryItem(created);
+}
+
+const sameName = (name: string): string => name.trim().toLowerCase();
+
+/** The first of each name, ignoring case and surrounding spaces. */
+function distinctNames(names: string[], skip: string[] = []): string[] {
+  const seen = new Set(skip.map(sameName));
+  return names.filter((name) => {
+    const key = sameName(name);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Adds the names that are not already waiting to be bought and returns the new
+ * rows. The family row is locked, so two people adding the same list at once
+ * cannot both find a name missing.
+ */
+export async function addGroceryItems(
+  db: Database,
+  userId: string,
+  familyId: string,
+  names: string[],
+): Promise<GroceryItem[]> {
+  await requireMember(db, familyId, userId);
+  const profile = await requireProfile(db, userId);
+
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: families.id })
+      .from(families)
+      .where(eq(families.id, familyId))
+      .for('update');
+    const pending = await tx
+      .select({ name: groceryItems.name })
+      .from(groceryItems)
+      .where(
+        and(
+          eq(groceryItems.familyId, familyId),
+          eq(groceryItems.status, 'pending'),
+        ),
+      );
+    const missing = distinctNames(
+      names,
+      pending.map((row) => row.name),
+    );
+    if (missing.length === 0) return [];
+
+    const now = Date.now();
+    const created = await tx
+      .insert(groceryItems)
+      .values(
+        missing.map((name, index) => ({
+          id: randomUUID(),
+          familyId,
+          name,
+          nameLocale: profile.locale,
+          count: 1,
+          status: 'pending',
+          addedBy: userId,
+          createdAt: now + index,
+        })),
+      )
+      .returning();
+    return created.map(toGroceryItem);
+  });
+}
+
+/** Names bought in the last two weeks, newest first. */
+export async function listRecentlyBoughtNames(
+  db: Database,
+  userId: string,
+  familyId: string,
+): Promise<string[]> {
+  await requireMember(db, familyId, userId);
+  const rows = await db
+    .select({ name: groceryItems.name })
+    .from(groceryItems)
+    .where(
+      and(
+        eq(groceryItems.familyId, familyId),
+        eq(groceryItems.status, 'bought'),
+        gte(groceryItems.boughtAt, Date.now() - RECENT_DAYS * DAY_MS),
+      ),
+    )
+    .orderBy(desc(groceryItems.boughtAt));
+  return distinctNames(rows.map((row) => row.name)).slice(0, RECENT_LIMIT);
 }
 
 /** Pending items only; the count never drops below 1. */

@@ -22,6 +22,8 @@ import { createRoutineRoutes } from './routes/routines.js';
 import { createCompletionRoutes, createRoutineCompletionRoutes } from './routes/completions.js';
 import { createTaskRoutes } from './routes/tasks.js';
 import { createGroceryRoutes } from './routes/grocery.js';
+import { createMealSuggestionRoutes } from './routes/mealSuggestions.js';
+import { createPlannedDishRoutes } from './routes/plannedDishes.js';
 import { createProfileRoutes } from './routes/profile.js';
 import { createPublicApiRoutes } from './routes/publicApi.js';
 import {
@@ -208,6 +210,8 @@ export function createApp({
   app.route('/api/v1/routine-completions', createCompletionRoutes(db));
   app.route('/api/v1/tasks', createTaskRoutes(db));
   app.route('/api/v1/grocery-items', createGroceryRoutes(db));
+  app.route('/api/v1/planned-dishes', createPlannedDishRoutes(db));
+  app.route('/api/v1/meal-suggestions', createMealSuggestionRoutes(db));
   app.route('/api/v1/wiki', createWikiRoutes(db));
   app.route('/api/v1/search', createSearchRoutes(db));
   app.route('/api/v1', createRecipeRoutes(db));

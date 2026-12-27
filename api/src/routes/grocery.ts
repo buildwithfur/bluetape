@@ -1,42 +1,26 @@
 import { Hono } from 'hono';
-import type { Context } from 'hono';
-import type { z } from 'zod';
 import {
   adjustGroceryCountSchema,
   createGroceryItemSchema,
+  createGroceryItemsSchema,
   groceryListQuerySchema,
 } from '@bluetape/core/contracts/grocery';
 import type { Database } from '../db/client.js';
 import { requireUserId, type AppEnv } from '../auth/middleware.js';
 import { singaporeToday } from '../lib/date.js';
-import { AppError } from '../lib/errors.js';
-import { parseJsonBody } from '../lib/validate.js';
+import { parseJsonBody, parseQuery } from '../lib/validate.js';
 import {
   addGroceryItem,
+  addGroceryItems,
   adjustGroceryCount,
   getGroceryItem,
   listPendingGroceryItems,
+  listRecentlyBoughtNames,
   markGroceryItemBought,
   removeGroceryItem,
   unmarkGroceryItemBought,
 } from '../services/grocery.js';
 import { requireActiveFamily } from '../services/today.js';
-
-function parseQuery<TSchema extends z.ZodType>(
-  c: Context<AppEnv>,
-  schema: TSchema,
-): z.infer<TSchema> {
-  const result = schema.safeParse(c.req.query());
-  if (!result.success) {
-    throw new AppError(
-      400,
-      'bad_request',
-      'Invalid query parameters',
-      result.error.issues,
-    );
-  }
-  return result.data;
-}
 
 /** Shopping-list routes, mounted at `/grocery-items`. */
 export function createGroceryRoutes(db: Database): Hono<AppEnv> {
@@ -56,6 +40,12 @@ export function createGroceryRoutes(db: Database): Hono<AppEnv> {
     );
   });
 
+  routes.get('/recent', async (c) => {
+    const userId = requireUserId(c);
+    const { familyId } = await requireActiveFamily(db, userId);
+    return c.json(await listRecentlyBoughtNames(db, userId, familyId));
+  });
+
   routes.get('/:id', async (c) => {
     const userId = requireUserId(c);
     const { familyId } = await requireActiveFamily(db, userId);
@@ -69,6 +59,13 @@ export function createGroceryRoutes(db: Database): Hono<AppEnv> {
     const input = await parseJsonBody(c, createGroceryItemSchema);
     const { familyId } = await requireActiveFamily(db, userId);
     return c.json(await addGroceryItem(db, userId, familyId, input), 201);
+  });
+
+  routes.post('/batch', async (c) => {
+    const userId = requireUserId(c);
+    const { names } = await parseJsonBody(c, createGroceryItemsSchema);
+    const { familyId } = await requireActiveFamily(db, userId);
+    return c.json(await addGroceryItems(db, userId, familyId, names), 201);
   });
 
   routes.post('/:id/bought', async (c) => {

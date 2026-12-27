@@ -23,6 +23,7 @@ import {
   tasks,
 } from '../db/schema.js';
 import { AppError } from '../lib/errors.js';
+import { ProviderError } from '../lib/openrouter.js';
 import {
   protectTranslatableText,
   restoreTranslatedText,
@@ -30,7 +31,6 @@ import {
 } from '../translation/protection.js';
 import {
   translateBatch,
-  TranslationProviderError,
   type TranslateBatch,
   type TranslationProviderResult,
 } from '../translation/provider.js';
@@ -618,7 +618,7 @@ export async function processClaims(
       );
     } catch (error) {
       const errorCode =
-        error instanceof TranslationProviderError
+        error instanceof ProviderError
           ? error.code
           : 'translation_processing_failed';
       for (const item of batch) {

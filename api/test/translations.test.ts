@@ -8,15 +8,15 @@ import type {
   TranslationRequestResponse,
 } from '@bluetape/core/contracts/translations';
 import { createTranslationRoutes } from '../src/routes/translations.js';
+import { ProviderError } from '../src/lib/openrouter.js';
 import { processPendingTranslations } from '../src/services/translations.js';
 import {
   protectTranslatableText,
   restoreTranslatedText,
 } from '../src/translation/protection.js';
-import {
-  TranslationProviderError,
-  type TranslateBatch,
-  type TranslationProviderInput,
+import type {
+  TranslateBatch,
+  TranslationProviderInput,
 } from '../src/translation/provider.js';
 import { contentTranslations, tasks, userProfiles } from '../src/db/schema.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
@@ -252,7 +252,7 @@ describe('translation read-through cache', () => {
     const taskId = await seedTask({ title: 'Water plants' });
     const ref = taskRef(taskId, 'title');
     translateImpl = async () => {
-      throw new TranslationProviderError('provider_unavailable');
+      throw new ProviderError('provider_unavailable');
     };
 
     const requestBody = await bodyOf<TranslationRequestResponse>(
@@ -395,7 +395,7 @@ describe('translation activity', () => {
     translateImpl = echoTranslate();
     await postRequest(seed.memberId, [taskRef(readyId, 'title')], 'my');
     translateImpl = async () => {
-      throw new TranslationProviderError('provider_timeout');
+      throw new ProviderError('provider_timeout');
     };
     await postRequest(seed.memberId, [taskRef(failedId, 'title')], 'my');
 

@@ -39,3 +39,20 @@ export async function parseJsonBody<TSchema extends z.ZodType>(
 
   return result.data;
 }
+
+/** Parses and validates query parameters; failures are 400 `bad_request`. */
+export function parseQuery<TSchema extends z.ZodType>(
+  c: Context,
+  schema: TSchema,
+): z.infer<TSchema> {
+  const result = schema.safeParse(c.req.query());
+  if (!result.success) {
+    throw new AppError(
+      400,
+      'bad_request',
+      'Invalid query parameters',
+      result.error.issues,
+    );
+  }
+  return result.data;
+}

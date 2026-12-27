@@ -10,8 +10,7 @@ import {
 } from '@bluetape/core/contracts/today';
 import type { AppEnv } from '../auth/middleware.js';
 import type { Database } from '../db/client.js';
-import { AppError } from '../lib/errors.js';
-import { parseJsonBody } from '../lib/validate.js';
+import { parseJsonBody, parseQuery } from '../lib/validate.js';
 import {
   apiKeyMiddleware,
   requireApiKey,
@@ -54,22 +53,6 @@ function parseBody<TSchema extends z.ZodType>(
   schema: TSchema,
 ): Promise<z.infer<TSchema>> {
   return parseJsonBody(c as unknown as Context<AppEnv>, schema);
-}
-
-function parseQuery<TSchema extends z.ZodType>(
-  c: Context<ApiKeyEnv>,
-  schema: TSchema,
-): z.infer<TSchema> {
-  const result = schema.safeParse(c.req.query());
-  if (!result.success) {
-    throw new AppError(
-      400,
-      'bad_request',
-      'Invalid query parameters',
-      result.error.issues,
-    );
-  }
-  return result.data;
 }
 
 /**

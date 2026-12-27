@@ -1,6 +1,4 @@
 import { Hono } from 'hono';
-import type { Context } from 'hono';
-import type { z } from 'zod';
 import {
   createTaskSchema,
   taskListQuerySchema,
@@ -8,8 +6,7 @@ import {
 } from '@bluetape/core/contracts/tasks';
 import type { Database } from '../db/client.js';
 import { requireUserId, type AppEnv } from '../auth/middleware.js';
-import { AppError } from '../lib/errors.js';
-import { parseJsonBody } from '../lib/validate.js';
+import { parseJsonBody, parseQuery } from '../lib/validate.js';
 import {
   addTask,
   getTask,
@@ -19,22 +16,6 @@ import {
   updateTaskDetails,
 } from '../services/tasks.js';
 import { requireActiveFamily } from '../services/today.js';
-
-function parseQuery<TSchema extends z.ZodType>(
-  c: Context<AppEnv>,
-  schema: TSchema,
-): z.infer<TSchema> {
-  const result = schema.safeParse(c.req.query());
-  if (!result.success) {
-    throw new AppError(
-      400,
-      'bad_request',
-      'Invalid query parameters',
-      result.error.issues,
-    );
-  }
-  return result.data;
-}
 
 /** One-off task routes, mounted at `/tasks`. */
 export function createTaskRoutes(db: Database): Hono<AppEnv> {

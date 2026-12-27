@@ -530,6 +530,40 @@ export const groceryItems = pgTable(
   ],
 );
 
+// ─── Meal plan ──────────────────────────────────────────────────────
+
+/** A dish on a date. Together these rows are the meal plan. */
+export const plannedDishes = pgTable(
+  'planned_dishes',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(),
+    meal: text('meal').notNull(),
+    name: text('name').notNull(),
+    nameLocale: text('name_locale'),
+    recipeId: text('recipe_id').references(() => recipes.id, {
+      onDelete: 'set null',
+    }),
+    /** Used only while no recipe is linked; a recipe has its own list. */
+    ingredients: text('ingredients').array().notNull().default([]),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [
+    index('planned_dishes_family_date_idx').on(table.familyId, table.date),
+    index('planned_dishes_recipe_id_idx').on(table.recipeId),
+    check(
+      'planned_dishes_meal_check',
+      sql`${table.meal} in ('breakfast', 'lunch', 'dinner', 'snacks')`,
+    ),
+  ],
+);
+
 // ─── Profiles + translations ────────────────────────────────────────
 
 export const userProfiles = pgTable(

@@ -1,16 +1,19 @@
 /**
  * OpenRouter translation gateway.
  *
- * Ported from `convex/translation/provider.ts`. Native `fetch` is injected so
- * tests never call OpenRouter; production reads credentials and model overrides
- * from the environment because `env.ts` is owned by another lane.
+ * Owns the prompt, the model choice and the reply's validation. The call itself
+ * is in `lib/openrouter.ts`.
  */
+import {
+  completeJson,
+  envValue,
+  ProviderError,
+  type ReasoningEffort,
+} from '../lib/openrouter.js';
 
 const PROVIDER = 'openrouter';
 export const DEFAULT_TRANSLATION_MODEL = 'xiaomi/mimo-v2.5';
 export const DEFAULT_TRANSLATION_REASONING_EFFORT = 'none';
-export const OPENROUTER_ENDPOINT =
-  'https://openrouter.ai/api/v1/chat/completions';
 
 const TRANSLATION_REASONING_EFFORTS = [
   'none',
@@ -20,10 +23,7 @@ const TRANSLATION_REASONING_EFFORTS = [
   'high',
   'xhigh',
   'max',
-] as const;
-
-export type TranslationReasoningEffort =
-  (typeof TRANSLATION_REASONING_EFFORTS)[number];
+] as const satisfies readonly ReasoningEffort[];
 
 export type TranslationMode =
   | 'label'
@@ -61,13 +61,6 @@ export interface TranslateBatchOptions {
   timeoutMs?: number;
 }
 
-interface OpenRouterResponse {
-  choices?: Array<{
-    finish_reason?: string;
-    message?: { content?: string | null };
-  }>;
-}
-
 interface RawResult {
   id?: unknown;
   detectedSourceLocale?: unknown;
@@ -76,25 +69,15 @@ interface RawResult {
   sourceIsTarget?: unknown;
 }
 
-export class TranslationProviderError extends Error {
-  readonly code: string;
-
-  constructor(code: string) {
-    super(code);
-    this.name = 'TranslationProviderError';
-    this.code = code;
-  }
-}
-
 export function translationReasoningEffort(
   configured: string | undefined,
-): TranslationReasoningEffort {
+): ReasoningEffort {
   const effort =
     configured?.trim().toLowerCase() || DEFAULT_TRANSLATION_REASONING_EFFORT;
   if (!(TRANSLATION_REASONING_EFFORTS as readonly string[]).includes(effort)) {
-    throw new TranslationProviderError('provider_invalid_reasoning_effort');
+    throw new ProviderError('provider_invalid_reasoning_effort');
   }
-  return effort as TranslationReasoningEffort;
+  return effort as ReasoningEffort;
 }
 
 function baseLocale(locale: string): string {
@@ -116,7 +99,7 @@ const TARGET_LANGUAGE_BY_LOCALE: Record<
 function targetForLocale(locale: string): { language: string; tag: string } {
   const target = TARGET_LANGUAGE_BY_LOCALE[baseLocale(locale)];
   if (!target) {
-    throw new TranslationProviderError('provider_unsupported_target_locale');
+    throw new ProviderError('provider_unsupported_target_locale');
   }
   return target;
 }
@@ -138,15 +121,15 @@ export function parseProviderResults(
   try {
     parsed = JSON.parse(content);
   } catch {
-    throw new TranslationProviderError('provider_invalid_json');
+    throw new ProviderError('provider_invalid_json');
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    throw new TranslationProviderError('provider_invalid_shape');
+    throw new ProviderError('provider_invalid_shape');
   }
   const rawResults = (parsed as { results?: unknown }).results;
   if (!Array.isArray(rawResults) || rawResults.length !== inputs.length) {
-    throw new TranslationProviderError('provider_invalid_shape');
+    throw new ProviderError('provider_invalid_shape');
   }
 
   const byId = new Map(
@@ -167,13 +150,13 @@ export function parseProviderResults(
       !item.detectedSourceLocale.trim() ||
       !item.normalizedSource.trim()
     ) {
-      throw new TranslationProviderError('provider_invalid_shape');
+      throw new ProviderError('provider_invalid_shape');
     }
 
     const sourceIsTarget =
       baseLocale(item.detectedSourceLocale) === baseLocale(input.targetLocale);
     if (!sourceIsTarget && !item.translatedText.trim()) {
-      throw new TranslationProviderError('provider_empty_translation');
+      throw new ProviderError('provider_empty_translation');
     }
 
     return {
@@ -186,11 +169,6 @@ export function parseProviderResults(
       model,
     };
   });
-}
-
-function envValue(name: string): string | undefined {
-  const value = process.env[name];
-  return value === undefined || value.trim() === '' ? undefined : value.trim();
 }
 
 function systemPrompt(): string {
@@ -212,10 +190,6 @@ export async function translateBatch(
   inputs: TranslationProviderInput[],
   options: TranslateBatchOptions = {},
 ): Promise<TranslationProviderResult[]> {
-  const apiKey = options.apiKey ?? envValue('OPENROUTER_API_KEY');
-  if (!apiKey) {
-    throw new TranslationProviderError('provider_not_configured');
-  }
   if (inputs.length === 0) return [];
 
   const model =
@@ -226,68 +200,26 @@ export async function translateBatch(
     options.reasoningEffort ??
       envValue('OPENROUTER_TRANSLATION_REASONING_EFFORT'),
   );
-  const fetchImpl = options.fetchImpl ?? fetch;
 
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
-    options.timeoutMs ?? 20_000,
-  );
-  let response: Response;
-  try {
-    response = await fetchImpl(OPENROUTER_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
+  const content = await completeJson(
+    {
+      model,
+      reasoningEffort,
+      temperature: 0.1,
+      // Reasoning tokens count against the output budget. Preserve room for
+      // the same eight-field JSON batch when reasoning is enabled.
+      maxTokens: reasoningEffort === 'none' ? 1200 : 2400,
+      timeoutMs: options.timeoutMs ?? 20_000,
+      system: systemPrompt(),
+      input: {
+        items: inputs.map((input) => ({
+          ...input,
+          targetLocale: targetLanguageTagForLocale(input.targetLocale),
+          targetLanguage: targetLanguageForLocale(input.targetLocale),
+        })),
       },
-      body: JSON.stringify({
-        model,
-        reasoning: { effort: reasoningEffort },
-        temperature: 0.1,
-        // Reasoning tokens count against the output budget. Preserve room for
-        // the same eight-field JSON batch when reasoning is enabled.
-        max_tokens: reasoningEffort === 'none' ? 1200 : 2400,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt() },
-          {
-            role: 'user',
-            content: JSON.stringify({
-              items: inputs.map((input) => ({
-                ...input,
-                targetLocale: targetLanguageTagForLocale(input.targetLocale),
-                targetLanguage: targetLanguageForLocale(input.targetLocale),
-              })),
-            }),
-          },
-        ],
-      }),
-      signal: controller.signal,
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new TranslationProviderError('provider_timeout');
-    }
-    throw new TranslationProviderError('provider_network_error');
-  } finally {
-    clearTimeout(timeout);
-  }
-
-  if (!response.ok) {
-    const code =
-      response.status === 429
-        ? 'provider_rate_limited'
-        : response.status >= 500
-          ? 'provider_unavailable'
-          : 'provider_request_rejected';
-    throw new TranslationProviderError(code);
-  }
-
-  const payload = (await response.json()) as OpenRouterResponse;
-  const choice = payload.choices?.[0];
-  if (choice?.finish_reason !== 'stop' || !choice.message?.content) {
-    throw new TranslationProviderError('provider_incomplete_response');
-  }
-  return parseProviderResults(choice.message.content, inputs, model);
+    },
+    { apiKey: options.apiKey, fetchImpl: options.fetchImpl },
+  );
+  return parseProviderResults(content, inputs, model);
 }

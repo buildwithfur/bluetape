@@ -1,32 +1,14 @@
 import { Hono } from 'hono';
-import type { Context } from 'hono';
-import type { z } from 'zod';
 import {
   syncQuerySchema,
   upcomingQuerySchema,
 } from '@bluetape/core/contracts/today';
 import type { Database } from '../db/client.js';
 import { requireUserId, type AppEnv } from '../auth/middleware.js';
-import { AppError } from '../lib/errors.js';
+import { parseQuery } from '../lib/validate.js';
 import { getSync, getUpcoming } from '../services/today.js';
 
 /** Parses query-string values; failures are 400 `bad_request`. */
-function parseQuery<TSchema extends z.ZodType>(
-  c: Context<AppEnv>,
-  schema: TSchema,
-): z.infer<TSchema> {
-  const result = schema.safeParse(c.req.query());
-  if (!result.success) {
-    throw new AppError(
-      400,
-      'bad_request',
-      'Invalid query parameters',
-      result.error.issues,
-    );
-  }
-  return result.data;
-}
-
 /**
  * The Today aggregate, mounted at `/api/v1` so the route is `GET /api/v1/sync`.
  * The family comes from the caller's profile/membership, never the request.

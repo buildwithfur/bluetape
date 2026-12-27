@@ -1,0 +1,449 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type {
+  PlannedDish,
+  SuggestedDish,
+} from '@bluetape/core/contracts/meals';
+import type { GroceryItem } from '@bluetape/core/contracts/grocery';
+import { recipeIngredients, recipes } from '../src/db/schema.js';
+import { completeJson, ProviderError } from '../src/lib/openrouter.js';
+import { createGroceryRoutes } from '../src/routes/grocery.js';
+import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
+import { createPlannedDishRoutes } from '../src/routes/plannedDishes.js';
+import type { Complete } from '../src/services/mealSuggestions.js';
+import { createTestDatabase, type TestDatabase } from './helpers/db.js';
+import {
+  bodyOf,
+  createTestApp,
+  request,
+  seedFamily,
+  type FamilySetup,
+} from './helpers/domain.js';
+
+const MONDAY = '2026-12-28';
+const TUESDAY = '2026-12-29';
+const WEEK = '?from=2026-12-28&to=2027-01-03';
+
+let testDb: TestDatabase;
+let app: ReturnType<typeof createTestApp>;
+let seed: FamilySetup;
+let complete: Complete;
+
+beforeAll(async () => {
+  testDb = await createTestDatabase();
+  app = createTestApp((routes) => {
+    routes.route('/planned-dishes', createPlannedDishRoutes(testDb.db));
+    routes.route(
+      '/meal-suggestions',
+      createMealSuggestionRoutes(testDb.db, {
+        complete: (...args) => complete(...args),
+      }),
+    );
+    routes.route('/grocery-items', createGroceryRoutes(testDb.db));
+  });
+});
+
+beforeEach(async () => {
+  await testDb.reset();
+  seed = await seedFamily(testDb.db);
+});
+
+afterAll(async () => {
+  await testDb.close();
+});
+
+async function seedRecipe(
+  familyId: string,
+  title: string,
+  ingredients: string[],
+  status = 'published',
+): Promise<string> {
+  const id = randomUUID();
+  await testDb.db.insert(recipes).values({
+    id,
+    familyId,
+    title,
+    titleLocale: 'en',
+    status,
+    sourceUrl: `https://food.example/${id}`,
+    normalizedSourceUrl: `https://food.example/${id}`,
+    sourceType: 'website',
+    sourceDomain: 'food.example',
+    searchText: title.toLowerCase(),
+    ingredientCount: ingredients.length,
+    stepCount: 0,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+  if (ingredients.length > 0) {
+    await testDb.db.insert(recipeIngredients).values(
+      ingredients.map((text, sortOrder) => ({
+        id: randomUUID(),
+        familyId,
+        recipeId: id,
+        text,
+        sortOrder,
+      })),
+    );
+  }
+  return id;
+}
+
+const dish = (name: string, extra: Record<string, unknown> = {}) => ({
+  id: randomUUID(),
+  date: MONDAY,
+  meal: 'dinner',
+  name,
+  ...extra,
+});
+
+const save = (userId: string, dishes: unknown[]) =>
+  request(app, 'POST', '/planned-dishes', userId, { dishes });
+
+async function week(userId = seed.memberId): Promise<PlannedDish[]> {
+  const response = await request(app, 'GET', `/planned-dishes${WEEK}`, userId);
+  expect(response.status).toBe(200);
+  return bodyOf<PlannedDish[]>(response);
+}
+
+const names = (dishes: Array<{ name: string }>) => dishes.map((d) => d.name);
+
+describe('planned dishes', () => {
+  it('returns the dishes in the range by date, in the order they were sent', async () => {
+    await save(seed.memberId, [
+      dish('Satay', { date: TUESDAY }),
+      dish('Fish soup', { ingredients: ['Fish', 'Ginger'] }),
+      dish('Kailan'),
+      dish('Next week', { date: '2027-01-04' }),
+    ]);
+
+    const dishes = await week();
+    expect(names(dishes)).toEqual(['Fish soup', 'Kailan', 'Satay']);
+    expect(dishes[0]).toMatchObject({
+      ingredients: ['Fish', 'Ginger'],
+      recipe: null,
+      createdBy: seed.memberId,
+    });
+  });
+
+  it('adds nothing when the same save is sent again', async () => {
+    const dishes = [dish('Fish soup'), dish('Kailan')];
+    const first = await bodyOf<PlannedDish[]>(await save(seed.memberId, dishes));
+    const again = await save(seed.memberId, dishes);
+
+    expect(again.status).toBe(201);
+    expect(await bodyOf(again)).toEqual(first);
+    expect(await week()).toHaveLength(2);
+  });
+
+  it('saves none of the dishes when one is refused', async () => {
+    const theirs = await seedRecipe(seed.outsiderFamilyId, 'Theirs', []);
+    const draft = await seedRecipe(seed.familyId, 'Draft', [], 'draft');
+
+    for (const recipeId of [theirs, draft, 'missing']) {
+      const response = await save(seed.memberId, [
+        dish('Kailan'),
+        dish('Linked', { recipeId }),
+      ]);
+      expect(response.status).toBe(400);
+    }
+    expect(await week()).toEqual([]);
+  });
+
+  it('keeps families apart', async () => {
+    const mine = dish('Fish soup');
+    await save(seed.memberId, [mine]);
+
+    expect(await week(seed.outsiderId)).toEqual([]);
+    const path = `/planned-dishes/${mine.id}`;
+    for (const response of [
+      await request(app, 'DELETE', path, seed.outsiderId),
+      await request(app, 'PATCH', path, seed.outsiderId, { recipeId: null }),
+    ]) {
+      expect(response.status).toBe(404);
+    }
+    const reused = await save(seed.outsiderId, [dish('Other'), mine]);
+    expect(reused.status).toBe(409);
+    expect(await week(seed.outsiderId)).toEqual([]);
+
+    await request(app, 'DELETE', `/planned-dishes${WEEK}`, seed.outsiderId);
+    expect(names(await week())).toEqual(['Fish soup']);
+  });
+
+  it("shows a linked recipe's ingredients, and the dish's own once unlinked", async () => {
+    const recipeId = await seedRecipe(seed.familyId, 'Fish soup', [
+      '1 batang fish',
+      '2 slices ginger',
+    ]);
+    const planned = dish('Fish soup', { ingredients: ['Fish'] });
+    await save(seed.memberId, [planned]);
+
+    const link = (id: string | null) =>
+      request(app, 'PATCH', `/planned-dishes/${planned.id}`, seed.memberId, {
+        recipeId: id,
+      });
+    expect(await bodyOf(await link(recipeId))).toMatchObject({
+      recipe: { id: recipeId, imageFileId: null },
+      ingredients: ['1 batang fish', '2 slices ginger'],
+    });
+    expect(await bodyOf(await link(null))).toMatchObject({
+      recipe: null,
+      ingredients: ['Fish'],
+    });
+  });
+
+  it('keeps the dish when its recipe is deleted', async () => {
+    const recipeId = await seedRecipe(seed.familyId, 'Fish soup', ['Fish']);
+    await save(seed.memberId, [dish('Fish soup', { recipeId })]);
+    await testDb.db.delete(recipes);
+
+    expect(await week()).toMatchObject([{ name: 'Fish soup', recipe: null }]);
+  });
+
+  it('lets a member remove their own dish, and an admin remove any', async () => {
+    const byOwner = dish('Satay');
+    const byMember = dish('Kailan');
+    await save(seed.ownerId, [byOwner]);
+    await save(seed.memberId, [byMember]);
+    const remove = async (userId: string, id: string) =>
+      (await request(app, 'DELETE', `/planned-dishes/${id}`, userId)).status;
+
+    expect(await remove(seed.memberId, byOwner.id)).toBe(403);
+    expect(await remove(seed.memberId, byMember.id)).toBe(204);
+    expect(await remove(seed.adminId, byOwner.id)).toBe(204);
+    expect(await week()).toEqual([]);
+  });
+
+  it('resets only the given days, and only for an admin', async () => {
+    await save(seed.memberId, [
+      dish('Satay'),
+      dish('Next week', { date: '2027-01-04' }),
+    ]);
+    const reset = async (userId: string) =>
+      (await request(app, 'DELETE', `/planned-dishes${WEEK}`, userId)).status;
+
+    expect(await reset(seed.memberId)).toBe(403);
+    expect(await week()).toHaveLength(1);
+    expect(await reset(seed.adminId)).toBe(204);
+    expect(await week()).toEqual([]);
+    const later = await request(
+      app,
+      'GET',
+      '/planned-dishes?from=2027-01-04&to=2027-01-04',
+      seed.memberId,
+    );
+    expect(await bodyOf(later)).toHaveLength(1);
+  });
+
+  it('rejects dates that do not exist and ranges that are too long or reversed', async () => {
+    for (const query of [
+      '',
+      '?from=2026-02-30&to=2026-03-01',
+      '?from=2026-12-29&to=2026-12-28',
+      '?from=2026-01-01&to=2026-12-31',
+    ]) {
+      const read = await request(app, 'GET', `/planned-dishes${query}`, seed.ownerId);
+      const reset = await request(app, 'DELETE', `/planned-dishes${query}`, seed.ownerId);
+      expect([read.status, reset.status]).toEqual([400, 400]);
+    }
+  });
+});
+
+describe('meal suggestions', () => {
+  const slots = [
+    { date: MONDAY, meal: 'dinner' },
+    { date: TUESDAY, meal: 'dinner' },
+  ];
+  const suggest = (body: Record<string, unknown> = {}, userId = seed.ownerId) =>
+    request(app, 'POST', '/meal-suggestions', userId, { meals: slots, ...body });
+  const replyWith = (dishes: unknown[]) => {
+    complete = async () => JSON.stringify({ dishes });
+  };
+
+  it('puts each dish on its meal and saves nothing', async () => {
+    replyWith([
+      { slot: 2, name: 'Satay', recipe: null, ingredients: ['Chicken'] },
+      { slot: 1, name: 'Kailan', ingredients: ['Kailan', 'Garlic'] },
+    ]);
+    const response = await suggest();
+    expect(response.status).toBe(200);
+    expect(await bodyOf<SuggestedDish[]>(response)).toEqual([
+      { ...slots[1], name: 'Satay', recipe: null, ingredients: ['Chicken'] },
+      { ...slots[0], name: 'Kailan', recipe: null, ingredients: ['Kailan', 'Garlic'] },
+    ]);
+    expect(await week()).toEqual([]);
+  });
+
+  it("uses the family's saved recipes, and never another family's", async () => {
+    const recipeId = await seedRecipe(seed.familyId, 'Mum’s fish soup', ['Fish']);
+    await seedRecipe(seed.outsiderFamilyId, 'Secret stew', []);
+    await seedRecipe(seed.familyId, 'Half imported', [], 'draft');
+    let sent: unknown;
+    complete = async ({ input }) => {
+      sent = input;
+      return JSON.stringify({
+        dishes: [
+          { slot: 1, name: 'Fish soup', recipe: 1, ingredients: ['Wrong'] },
+          { slot: 2, name: 'Stew', recipe: 2, ingredients: ['Beef'] },
+        ],
+      });
+    };
+
+    expect(await bodyOf(await suggest())).toMatchObject([
+      { name: 'Mum’s fish soup', recipe: { id: recipeId }, ingredients: ['Fish'] },
+      { name: 'Stew', recipe: null, ingredients: ['Beef'] },
+    ]);
+    expect(sent).toMatchObject({
+      savedRecipes: [{ recipe: 1, title: 'Mum’s fish soup' }],
+    });
+  });
+
+  it('tells the model what is planned, from two weeks before', async () => {
+    await save(seed.memberId, [
+      dish('Too long ago', { date: '2026-12-13' }),
+      dish('Recent', { date: '2026-12-14' }),
+      dish('This week', { date: TUESDAY, meal: 'lunch' }),
+      dish('Later', { date: '2026-12-30' }),
+    ]);
+    let planned: string[] = [];
+    complete = async ({ input }) => {
+      planned = (input as { planned: string[] }).planned;
+      return JSON.stringify({ dishes: [{ slot: 1, name: 'Satay' }] });
+    };
+    await suggest();
+    expect(planned.sort()).toEqual(['Recent', 'This week']);
+  });
+
+  it('drops the unusable dishes and keeps the rest', async () => {
+    replyWith([
+      { slot: 1, name: 'Satay' },
+      { slot: 9, name: 'No such meal' },
+      { slot: 0, name: 'No such meal' },
+      { slot: 2, name: '' },
+      { slot: 2, name: 'kailan' },
+      'nonsense',
+      ...Array.from({ length: 10 }, (_, n) => ({ slot: 2, name: `Side ${n}` })),
+    ]);
+    const dishes = await bodyOf<SuggestedDish[]>(
+      await suggest({ rejected: ['Kailan'] }),
+    );
+    expect(names(dishes)).toEqual([
+      'Satay', 'Side 0', 'Side 1', 'Side 2', 'Side 3', 'Side 4',
+    ]);
+  });
+
+  it('answers 502 when nothing usable came back', async () => {
+    const failures: Complete[] = [
+      async () => 'Sure! Here is your plan',
+      async () => '{"menu":[]}',
+      async () => '{"dishes":[]}',
+      async () => {
+        throw new ProviderError('provider_timeout');
+      },
+    ];
+    for (const failure of failures) {
+      complete = failure;
+      expect((await suggest()).status).toBe(502);
+    }
+  });
+
+  it('answers 501 when no key is set', async () => {
+    complete = async () => {
+      throw new ProviderError('provider_not_configured');
+    };
+    expect((await suggest()).status).toBe(501);
+  });
+
+  it('is for admins, and never reaches the provider for anyone else', async () => {
+    let calls = 0;
+    complete = async () => {
+      calls += 1;
+      return '{}';
+    };
+    expect((await suggest({}, seed.memberId)).status).toBe(403);
+    expect(calls).toBe(0);
+  });
+});
+
+describe('OpenRouter call', () => {
+  const call = {
+    model: 'm',
+    reasoningEffort: 'none',
+    temperature: 0,
+    maxTokens: 1,
+    timeoutMs: 30,
+    system: '',
+    input: {},
+  } as const;
+  const reply = (finish_reason: string, content: string) =>
+    Response.json({ choices: [{ finish_reason, message: { content } }] });
+
+  it('returns only a finished reply', async () => {
+    const run = (response: Response) =>
+      completeJson(call, { apiKey: 'k', fetchImpl: async () => response });
+    await expect(run(reply('stop', '{"a":1}'))).resolves.toBe('{"a":1}');
+    await expect(run(reply('length', '{"a":'))).rejects.toMatchObject({
+      code: 'provider_incomplete_response',
+    });
+    await expect(run(new Response('', { status: 429 }))).rejects.toMatchObject({
+      code: 'provider_rate_limited',
+    });
+  });
+
+  it('times out even when only the body stalls, and stops when cancelled', async () => {
+    const stalled: typeof fetch = async (_url, init) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener('abort', () =>
+            controller.error(init.signal?.reason),
+          );
+        },
+      });
+      return new Response(body);
+    };
+    await expect(
+      completeJson(call, { apiKey: 'k', fetchImpl: stalled }),
+    ).rejects.toMatchObject({ code: 'provider_timeout' });
+
+    const person = new AbortController();
+    const cancelled = completeJson(
+      { ...call, timeoutMs: 5_000 },
+      { apiKey: 'k', fetchImpl: stalled, signal: person.signal },
+    );
+    setTimeout(() => person.abort(), 10);
+    await expect(cancelled).rejects.toMatchObject({ code: 'provider_cancelled' });
+  });
+});
+
+describe('ingredients to the shopping list', () => {
+  const addAll = async (list: string[], userId = seed.memberId) =>
+    bodyOf<GroceryItem[]>(
+      await request(app, 'POST', '/grocery-items/batch', userId, { names: list }),
+    );
+
+  it('skips names that are already waiting, whatever their case', async () => {
+    expect(names(await addAll(['Fish', 'Ginger', ' fish ']))).toEqual(['Fish', 'Ginger']);
+    expect(names(await addAll(['GINGER', 'Garlic']))).toEqual(['Garlic']);
+    expect(await addAll(['Fish', 'Ginger', 'Garlic'])).toEqual([]);
+    expect(names(await addAll(['Fish'], seed.outsiderId))).toEqual(['Fish']);
+  });
+
+  it('adds one of each when two people add at once', async () => {
+    const both = await Promise.all([
+      addAll(['Fish', 'Ginger'], seed.memberId),
+      addAll(['Ginger', 'Fish'], seed.ownerId),
+    ]);
+    expect(both.flat()).toHaveLength(2);
+  });
+
+  it('adds a bought item again, and lists it as recently bought', async () => {
+    const [fish] = await addAll(['Fish']);
+    await request(app, 'POST', `/grocery-items/${fish.id}/bought`, seed.memberId);
+    expect(names(await addAll(['fish']))).toEqual(['fish']);
+
+    const recent = (userId: string) =>
+      request(app, 'GET', '/grocery-items/recent', userId).then(bodyOf);
+    expect(await recent(seed.memberId)).toEqual(['Fish']);
+    expect(await recent(seed.outsiderId)).toEqual([]);
+  });
+});
