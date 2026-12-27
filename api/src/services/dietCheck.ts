@@ -17,10 +17,10 @@ For each dish:
 
 Rules
 - A dish breaks an entry even if the forbidden food is only a garnish, or could be left out or swapped.
-- "Nuts" includes peanuts. Gado-gado, satay with peanut sauce, pecel, karedok and kung pao chicken all contain them.
+- "Nuts" includes peanuts and candlenuts (kemiri). Gado-gado, satay with peanut sauce, pecel, karedok and kung pao dishes contain peanuts. Soto ayam, bumbu kuning, rendang, opor and sayur lodeh are usually made with candlenuts.
 - For a food that is forbidden, when you are not sure, the dish breaks the entry.
 - For halal, assume the meat and sauces bought are halal. Pork, lard, alcohol and blood break it.
-- For an age or a level of spice, only a dish that is clearly unsuitable breaks it.
+- For small children or "not spicy", a dish breaks it only when chilli is cooked into it as a rule. Chilli served on the side, or added only by some cooks, does not.
 
 Reply with JSON only, with one entry for every dish:
 {"dishes":[{"dish":number,"contains":[string],"breaks":string|null}]}`;
@@ -37,15 +37,15 @@ export interface CheckedDish {
  * Asks again, about the finished dishes only, whether each one fits the diet.
  * The model that plans the meals has put peanut dishes in a "No nuts" plan.
  * A dish passes only with a clear verdict, and a failed check throws, so no
- * unchecked dish gets through. It lowers the risk; it is not a guarantee.
+ * unchecked dish gets through. Gives back the entry each dish breaks, or null. It lowers the risk; it is not a guarantee.
  */
-export async function passesDiet(
+export async function brokenDietEntries(
   dishes: CheckedDish[],
   diet: string[],
   model: string,
   { complete = completeJson, ...options }: CompletionOptions & { complete?: Complete } = {},
-): Promise<boolean[]> {
-  if (diet.length === 0 || dishes.length === 0) return dishes.map(() => true);
+): Promise<Array<string | null>> {
+  if (diet.length === 0 || dishes.length === 0) return dishes.map(() => null);
 
   const request: CompletionRequest = {
     model,
@@ -76,6 +76,7 @@ export async function passesDiet(
   const verdicts = reply.data.dishes.flatMap((raw) => verdictSchema.safeParse(raw).data ?? []);
   return dishes.map((_, index) => {
     const own = verdicts.filter(({ dish }) => dish === index + 1);
-    return own.length > 0 && own.every(({ breaks }) => breaks === null);
+    if (own.length === 0) return 'no verdict';
+    return own.find(({ breaks }) => breaks !== null)?.breaks ?? null;
   });
 }

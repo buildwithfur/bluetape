@@ -18,13 +18,14 @@ import {
   type CompletionRequest,
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
-import { passesDiet } from './dietCheck.js';
+import { brokenDietEntries } from './dietCheck.js';
 import { requireAdmin, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
 export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
-/** With the diet check, below the 60 seconds after which iOS drops a request. */
 const TIMEOUT_MS = 40_000;
+/** Below the 60 seconds after which iOS drops a request with no reply. */
+const DEADLINE_MS = 55_000;
 const RECENT_DAYS = 14;
 const MAX_SAVED_RECIPES = 100;
 
@@ -41,7 +42,9 @@ Dishes
 - Suggest real, well-known dishes with published recipes. Give the plain dish name, with no notes in brackets.
 - Lunch and dinner: a main, then a separate side that goes with it, usually a vegetable or a soup. Leave out plain rice and plain noodles: the household adds those itself. That holds for quick meals too: the side can be as simple as stir-fried greens. Breakfast and snacks: one dish is enough.
 - A slot's "with" lists dishes that meal already has. Suggest only what completes the meal next to them.
-- Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. "No nuts" also rules out peanuts, so no gado-gado, satay, pecel, karedok or kung pao.
+- Follow every entry in "diet" strictly. It can hold allergies. Never suggest a dish that traditionally contains something "diet" forbids, even as a sauce or garnish that could be left out. Never offer an adapted version either, such as "kung pao without nuts".
+- "No nuts" also rules out peanuts and candlenuts (kemiri), so no gado-gado, satay, pecel, karedok, kung pao, soto ayam, bumbu kuning, rendang, opor or sayur lodeh.
+- When "diet" names small children or "not spicy", suggest only dishes that are mild as traditionally cooked: no rica-rica, balado, sambal goreng, dabu-dabu, rendang, mapo tofu or kung pao.
 - Prefer "cuisines" when any are given.
 - A slot's "useUp" lists food to use in that slot, unless "diet" rules it out. Do not use that food in any other slot.
 - Never suggest a dish in "rejected" or a variation of it.
@@ -116,7 +119,7 @@ type ReplyDish = z.infer<typeof replyDishSchema>;
  */
 export function parseSuggestions(
   content: string,
-  slots: number,
+  slots: number[],
   rejected: string[],
 ): ReplyDish[] {
   let json: unknown;
@@ -132,7 +135,7 @@ export function parseSuggestions(
   const perSlot = new Map<number, number>();
   const dishes = reply.data.dishes.flatMap((raw) => {
     const dish = replyDishSchema.safeParse(raw).data;
-    if (!dish || dish.slot < 1 || dish.slot > slots) return [];
+    if (!dish || !slots.includes(dish.slot)) return [];
     if (turnedDown.has(dish.name.toLowerCase())) return [];
     const count = perSlot.get(dish.slot) ?? 0;
     if (count >= MEAL_LIMITS.dishesPerMeal) return [];
@@ -186,57 +189,113 @@ async function planMeals(
       .limit(MAX_SAVED_RECIPES),
   ]);
 
-  const content = await complete(
-    mealsRequest(request.effort, locale, {
-      slots: withUseUp(
-        request.meals.map((slot, index) => ({ slot: index + 1, ...slot })),
-        request.useUp,
-      ),
-      cuisines: request.cuisines,
-      diet: request.diet,
+  const lines = await ingredientsByRecipe(db, saved.map(({ id }) => id));
+  const { dishes } = await planWithinDiet(
+    {
+      ...request,
+      locale,
       planned: planned.map((dish) => dish.name),
-      kept: request.kept,
-      rejected: request.rejected,
-      savedRecipes: saved.map((recipe, index) => ({
-        recipe: index + 1,
-        title: recipe.title,
-      })),
-    }),
-    { signal },
+      saved: saved.map(({ id, title }) => ({ title, ingredients: lines.get(id) ?? [] })),
+    },
+    { complete, signal },
   );
-  const dishes = parseSuggestions(content, request.meals.length, request.rejected);
-
-  // A number the model made up finds no recipe, and the dish stands on its own.
-  const matched = dishes.map((dish) => ({
-    dish,
-    recipe: dish.recipe ? saved[dish.recipe - 1] : undefined,
+  return dishes.map(({ slot, name, recipe, ingredients }) => ({
+    date: request.meals[slot - 1].date,
+    meal: request.meals[slot - 1].meal,
+    name,
+    recipe: recipe === null ? null : toDishRecipe(saved[recipe]),
+    ingredients,
   }));
-  const lines = await ingredientsByRecipe(
-    db,
-    matched.flatMap(({ recipe }) => (recipe ? [recipe.id] : [])),
-  );
-  const suggested = matched.map(({ dish, recipe }) => ({
-    slot: dish.slot,
-    date: request.meals[dish.slot - 1].date,
-    meal: request.meals[dish.slot - 1].meal,
-    name: recipe?.title ?? dish.name,
-    recipe: recipe ? toDishRecipe(recipe) : null,
-    ingredients: recipe ? (lines.get(recipe.id) ?? []) : dish.ingredients,
-  }));
-  const passes = await passesDiet(suggested, request.diet, mealsModel(), { complete, signal });
-  const kept = withoutBrokenMeals(suggested, passes);
-  if (kept.length === 0) throw new ProviderError('provider_no_usable_dishes');
-  return kept.map(({ slot: _slot, ...dish }) => dish);
 }
 
-/** A main whose side broke the diet is half a meal, so the whole meal goes and
- * shows as a gap to fill again. */
-export function withoutBrokenMeals<T extends { slot: number }>(
-  dishes: T[],
-  passes: boolean[],
-): T[] {
-  const broken = new Set(dishes.filter((_, index) => !passes[index]).map(({ slot }) => slot));
-  return dishes.filter(({ slot }) => !broken.has(slot));
+export interface PlanInput extends SuggestMealsRequest {
+  locale: string;
+  /** Names of dishes eaten lately or planned already. */
+  planned: string[];
+  saved: Array<{ title: string; ingredients: string[] }>;
+  model?: string;
+}
+
+interface PlanDish {
+  /** Counts the asked meals from 1. */
+  slot: number;
+  name: string;
+  /** Position in `saved`. */
+  recipe: number | null;
+  ingredients: string[];
+}
+
+/**
+ * Plans, checks every dish against the diet, and once more plans the meals that
+ * broke it. What breaks it again stays empty, for the person to fill.
+ */
+export async function planWithinDiet(
+  { locale, planned, saved, model = mealsModel(), ...request }: PlanInput,
+  { complete, signal }: { complete: Complete; signal?: AbortSignal },
+): Promise<{ dishes: PlanDish[]; broken: Array<PlanDish & { breaks: string }> }> {
+  const deadline = AbortSignal.timeout(DEADLINE_MS);
+  const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  const slots = withUseUp(
+    request.meals.map((meal, index) => ({ slot: index + 1, ...meal })),
+    request.useUp,
+  );
+
+  /** A dish that broke the diet once stays broken, whatever a later check says. */
+  const unsafe = new Map<string, string>();
+  const attempt = async (asked: typeof slots, kept: string[]) => {
+    const content = await complete(
+      mealsRequest(
+        request.effort,
+        locale,
+        {
+          slots: asked,
+          cuisines: request.cuisines,
+          diet: request.diet,
+          planned,
+          kept,
+          rejected: [...request.rejected, ...unsafe.keys()],
+          savedRecipes: saved.map(({ title }, index) => ({ recipe: index + 1, title })),
+        },
+        model,
+      ),
+      { signal: stop },
+    );
+    const replies = parseSuggestions(content, asked.map(({ slot }) => slot), request.rejected);
+    const dishes = replies.map(({ slot, name, recipe, ingredients }): PlanDish => {
+      // A number the model made up finds no recipe, and the dish stands on its own.
+      const own = recipe ? saved[recipe - 1] : undefined;
+      return own
+        ? { slot, name: own.title, recipe: recipe! - 1, ingredients: own.ingredients }
+        : { slot, name, recipe: null, ingredients };
+    });
+    const breaks = await brokenDietEntries(dishes, request.diet, model, { complete, signal: stop });
+    const broken = dishes.flatMap((dish, index) => {
+      const entry = unsafe.get(dish.name) ?? breaks[index];
+      return entry === null ? [] : [{ ...dish, breaks: entry }];
+    });
+    for (const dish of broken) unsafe.set(dish.name, dish.breaks);
+    // A main without its side is half a meal, so the whole meal goes.
+    const lost = new Set(broken.map(({ slot }) => slot));
+    return { dishes: dishes.filter(({ slot }) => !lost.has(slot)), broken, lost };
+  };
+
+  const first = await attempt(slots, request.kept);
+  let { dishes, broken } = first;
+  if (first.lost.size > 0) {
+    try {
+      const second = await attempt(
+        slots.filter(({ slot }) => first.lost.has(slot)),
+        [...request.kept, ...dishes.map(({ name }) => name)],
+      );
+      dishes = [...dishes, ...second.dishes].sort((a, b) => a.slot - b.slot);
+      broken = [...broken, ...second.broken];
+    } catch (error) {
+      // The meals that passed are still good; the others stay empty.
+      if (!(error instanceof ProviderError) || signal?.aborted) throw error;
+    }
+  }
+  if (dishes.length === 0) throw new ProviderError('provider_no_usable_dishes');
+  return { dishes, broken };
 }
 
 /** What the person is told when a call to the model fails. */

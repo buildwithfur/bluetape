@@ -338,12 +338,13 @@ describe('meal suggestions', () => {
   });
 
   describe('with a diet', () => {
-    /** The first call plans the meals, the second checks the dishes. */
+    /** Plans the same dishes each time, and answers each check with `check`. */
     const planThenCheck = (dishes: unknown[], check: () => string) => {
       const inputs: unknown[] = [];
       complete = async ({ input }) => {
         inputs.push(input);
-        return inputs.length === 1 ? JSON.stringify({ dishes }) : check();
+        const planning = typeof input === 'object' && input !== null && 'slots' in input;
+        return planning ? JSON.stringify({ dishes }) : check();
       };
       return inputs;
     };
@@ -357,12 +358,46 @@ describe('meal suggestions', () => {
     const diet = ['No nuts'];
 
     it('leaves a whole meal empty when one of its dishes breaks the diet', async () => {
-      const inputs = planThenCheck(plan, () => verdicts(null, 'No nuts', null));
+      // The second plan offers the same dishes, and its check wrongly passes them.
+      let checks = 0;
+      const inputs = planThenCheck(plan, () =>
+        (checks += 1) === 1 ? verdicts(null, 'No nuts', null) : verdicts(null, null, null),
+      );
       expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual(['Fish soup']);
       expect(inputs[1]).toMatchObject({
         diet,
         dishes: [{ dish: 1, name: 'Fish soup' }, { dish: 2, name: 'Gado-gado' }, { dish: 3 }],
       });
+    });
+
+    it('plans a meal that broke the diet once more, without the dishes that broke it', async () => {
+      const inputs: unknown[] = [];
+      const replies = [
+        JSON.stringify({ dishes: plan }),
+        verdicts(null, 'No nuts', null),
+        JSON.stringify({ dishes: [{ slot: 2, name: 'Omelette' }, { slot: 1, name: 'Not asked' }] }),
+        verdicts(null),
+      ];
+      complete = async ({ input }) => replies[inputs.push(input) - 1]!;
+      expect(await bodyOf(await suggest({ diet, rejected: ['Laksa'] }))).toMatchObject([
+        { ...slots[0], name: 'Fish soup' },
+        { ...slots[1], name: 'Omelette' },
+      ]);
+      expect(inputs[2]).toMatchObject({
+        slots: [{ slot: 2 }],
+        kept: ['Fish soup'],
+        rejected: ['Laksa', 'Gado-gado'],
+      });
+    });
+
+    it('keeps the meals that passed when the second try fails', async () => {
+      let calls = 0;
+      complete = async () => {
+        calls += 1;
+        if (calls > 2) throw new ProviderError('provider_timeout');
+        return calls === 1 ? JSON.stringify({ dishes: plan }) : verdicts(null, 'No nuts', null);
+      };
+      expect(names(await bodyOf<SuggestedDish[]>(await suggest({ diet })))).toEqual(['Fish soup']);
     });
 
     it('treats a dish without a verdict as unsafe', async () => {
