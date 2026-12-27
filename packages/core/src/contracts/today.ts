@@ -5,6 +5,7 @@ import {
   sgDateSchema,
   unixMsSchema,
 } from './common.js';
+import { featureSchema } from './features.js';
 import { profileSchema } from './profile.js';
 
 /**
@@ -151,6 +152,8 @@ export const syncResponseSchema = z.object({
   profile: profileSchema,
   family: syncFamilySchema,
   role: familyRoleWithOwnerSchema,
+  /** Switched on for this person. */
+  features: z.array(featureSchema),
   routines: z.array(syncRoutineSchema),
   tasks: z.array(taskSchema),
   completions: z.array(routineCompletionSchema),

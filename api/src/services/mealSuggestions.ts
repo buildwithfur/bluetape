@@ -10,6 +10,7 @@ import type { Database } from '../db/client.js';
 import { plannedDishes, recipes } from '../db/schema.js';
 import { addCalendarDays } from '../lib/date.js';
 import { AppError } from '../lib/errors.js';
+import { requireFeature } from '../lib/features.js';
 import {
   completeJson,
   envValue,
@@ -22,7 +23,7 @@ import { brokenDietEntries } from './dietCheck.js';
 import { requireAdmin, requireProfile } from './permissions.js';
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
-export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
+export const DEFAULT_MEALS_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 const TIMEOUT_MS = 40_000;
 /** Below the 60 seconds after which iOS drops a request with no reply. */
 const DEADLINE_MS = 55_000;
@@ -165,6 +166,7 @@ async function planMeals(
   { complete = completeJson, signal }: { complete?: Complete; signal?: AbortSignal } = {},
 ): Promise<SuggestedDish[]> {
   await requireAdmin(db, familyId, userId);
+  requireFeature('mealPlans', userId);
   const { locale } = await requireProfile(db, userId);
 
   const dates = request.meals.map((slot) => slot.date).sort();

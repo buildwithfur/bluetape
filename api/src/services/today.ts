@@ -24,6 +24,7 @@ import {
   singaporeDayBounds,
   singaporeToday,
 } from '../lib/date.js';
+import { featuresFor } from '../lib/features.js';
 import {
   requireMember,
   requireProfile,
@@ -304,6 +305,7 @@ export async function getSync(
     },
     family: { id: member.family.id, name: member.family.name },
     role: member.role,
+    features: featuresFor(userId),
     routines: dueRoutines,
     tasks: todayTasks,
     completions: dateCompletions.map((completion) => ({

@@ -31,6 +31,7 @@ A plan is dishes on dates, in one table: `planned_dishes`. Adding a dish by hand
 - Every suggested dish gets a second check against the diet, in a separate call that sees only the dishes. A meal with a dish that breaks the diet, or that got no verdict, is planned and checked once more, and after that comes back empty; a failed first check fails the plan. "No nuts" covers peanuts and candlenuts. The first real runs put gado-gado and kung pao chicken in a "No nuts" plan. This lowers the risk and is not a guarantee.
 - The last diet choices are kept on the planner's phone, not shared with the family.
 - Dish names are not translated for readers in another language yet.
+- AI planning is off unless `FEATURE_MEAL_PLANS` on the API holds the person's user ID, or `everyone`. The server refuses the call and `/sync` tells the app what to show. Other AI features get their own name in `contracts/features.ts` and `lib/features.ts`.
 - `OPENROUTER_API_KEY` must be set on the API. `OPENROUTER_MEALS_MODEL` overrides the model. Run `api/scripts/try-meal-suggestions.ts` after changing the model or a prompt.
 
 ## Left out
