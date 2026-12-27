@@ -38,8 +38,9 @@ Run `npm install` here first. If Apple or Firebase says the app id is taken, set
 **iPhone**, needs a Mac with Xcode 26+ and a paid Apple Developer account:
 
 1. In [Apple's key list](https://developer.apple.com/account/resources/authkeys/list),
-   create a key with Apple Push Notifications enabled. Keep the `.p8` file
-   outside this repository.
+   create a key with Apple Push Notifications enabled. Under **Configure**, choose
+   **Sandbox** and **Topic Specific** with `com.bluetape.alarmtest`, so it can only
+   reach this app. Keep the `.p8` file outside this repository.
 2. Set `APNS_KEY_PATH`, `APNS_KEY_ID` and `APPLE_TEAM_ID`.
 3. Plug in the phone and run `npm run ios`.
 
@@ -71,6 +72,16 @@ Use `--in 60`, and get the phone into the state before the push arrives.
 | 9 | Untouched and locked overnight, then send | Rings on time |
 
 The app lists what happened with times. If one fails, that list says how far it got.
+
+### Results, 27 December 2026
+
+Both phones were sent alarms from another device.
+
+- **Android phone:** 3 passed. 7 passed, as reported by the tester.
+- **iPhone 16 Pro Max, iOS 27.2.1:** the alarm rang, and for 7 the app's list shows
+  Stop, a new alarm two minutes later, then Done. Whether the phone was on silent
+  with the app swiped away was not recorded, so 2 and 3 are still open.
+- 1, 4, 5, 6, 8 and 9 have not been run.
 
 ## Automated tests
 
