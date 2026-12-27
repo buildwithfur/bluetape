@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .client import ClaimedJob, ConvexWorkerClient
 from .config import Settings
-from .openrouter import provider_for
+from .openrouter import provider_for, reasoning_for
 from .security import UnsafeSourceUrl, validate_public_url
 
 
@@ -479,7 +479,7 @@ def _parse_llm(
         json={
             "model": model,
             "provider": _provider(model),
-            "reasoning": {"effort": "none"},
+            "reasoning": reasoning_for(model),
             "temperature": 0.1,
             "max_tokens": 4000,
             "response_format": {"type": "json_object"},
@@ -536,7 +536,7 @@ def _translate_assessment(
         json={
             "model": settings.openrouter_model,
             "provider": _provider(settings.openrouter_model),
-            "reasoning": {"effort": "none"},
+            "reasoning": reasoning_for(settings.openrouter_model),
             "temperature": 0,
             "max_tokens": 3000,
             "response_format": {"type": "json_object"},

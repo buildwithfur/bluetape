@@ -16,6 +16,14 @@ HOSTS = {
 }
 
 
+# Gemini refuses "none"; the others spend their reply budget on thinking.
+REASONING = {"google/gemini-3.6-flash": "minimal"}
+
+
+def reasoning_for(model: str) -> dict[str, str]:
+    return {"effort": REASONING.get(model, "none")}
+
+
 def provider_for(model: str) -> dict[str, Any] | None:
     """OpenRouter's provider setting for this model, or None when it has no known host."""
     host = HOSTS.get(model)
