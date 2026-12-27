@@ -12,8 +12,8 @@ import {
 } from '../lib/openrouter.js';
 
 const PROVIDER = 'openrouter';
-export const DEFAULT_TRANSLATION_MODEL = 'xiaomi/mimo-v2.5';
-export const DEFAULT_TRANSLATION_REASONING_EFFORT = 'none';
+export const DEFAULT_TRANSLATION_MODEL = 'google/gemini-3.5-flash-lite';
+export const DEFAULT_TRANSLATION_REASONING_EFFORT = 'minimal';
 
 const TRANSLATION_REASONING_EFFORTS = [
   'none',
