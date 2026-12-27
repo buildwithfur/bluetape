@@ -35,7 +35,7 @@ import {
   type TranslateBatch,
   type TranslationProviderResult,
 } from '../translation/provider.js';
-import { assertFamily } from './permissions.js';
+import { assertFamily, requireAiConsent } from './permissions.js';
 import { requireActiveFamily } from './today.js';
 
 /** Keep each provider request comfortably within the response-token budget. */
@@ -422,6 +422,7 @@ export async function requestTranslations(
   if (!input.asked && profile.autoTranslateEnabled !== true) {
     return { enabled: false, accepted: [] };
   }
+  requireAiConsent(profile);
 
   const now = deps.now?.() ?? Date.now();
   const accepted: TranslationFieldRef[] = [];

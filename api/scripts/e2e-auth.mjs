@@ -135,13 +135,7 @@ try {
   check('authenticated search', r.status === 200, `status ${r.status}`);
 
   r = await api('/api/v1/account', { method: 'DELETE' });
-  check('owner deletion blocked until family removed', r.status === 409, `status ${r.status}`);
-  if (familyId) {
-    r = await api(`/api/v1/families/${familyId}`, { method: 'DELETE' });
-    check('delete family', r.status === 204, `status ${r.status}`);
-  }
-  r = await api('/api/v1/account', { method: 'DELETE' });
-  check('delete account', r.status === 204, `status ${r.status}`);
+  check('delete account with its family', r.status === 204, `status ${r.status}`);
   const deleted = await clerk.users.getUser(user.id).catch(() => null);
   check('Clerk user deleted', deleted === null, deleted ? 'still exists' : 'gone');
 } catch (error) {

@@ -254,7 +254,7 @@ export async function wikiTargetMap(
  * Saves a page (create when `pageId` is absent).
  *
  * Permissions (PLAN.md §12.12):
- * - notes (`item`): any member creates; only admin/owner edits; no delete.
+ * - notes (`item`): any member creates; only admin/owner edits or deletes.
  * - rules: admin/owner full CRUD.
  *
  * Every save rebuilds that page's outbound `links` rows from its content and
@@ -413,27 +413,14 @@ export async function save(
   return { page: toPageDto(saved), created: existing === null };
 }
 
-/**
- * Deletes a page. Rules only (admin/owner); household notes persist in V1.
- * A non-rule delete is 405, matching "no delete for notes" rather than a
- * role check that would leak whether a page exists.
- */
+/** Deletes a note or rule. Admins and the owner only. */
 export async function remove(
   db: Database,
   userId: string,
   pageId: string,
 ): Promise<void> {
   const { familyId } = await requireActiveFamily(db, userId);
-  const page = await requireOwnedPage(db, pageId, familyId);
-
-  if (page.type !== 'rule') {
-    throw new AppError(
-      405,
-      'request_failed',
-      'Only "rule" pages can be deleted in V1',
-    );
-  }
-
+  await requireOwnedPage(db, pageId, familyId);
   await requireAdmin(db, familyId, userId);
 
   await db.transaction(async (tx) => {

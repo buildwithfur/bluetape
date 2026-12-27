@@ -14,6 +14,8 @@ export const profileSchema = z.object({
   timezone: z.string().min(1),
   currentFamilyId: idSchema.nullable(),
   autoTranslateEnabled: z.boolean(),
+  /** Whether text they use AI on may go to an outside AI provider. */
+  aiConsent: z.boolean(),
   username: z.string().nullable(),
 });
 
@@ -47,6 +49,7 @@ export const updateProfileSchema = z
     displayName: displayNameSchema.optional(),
     locale: localeSchema.optional(),
     timezone: timezoneSchema.optional(),
+    aiConsent: z.boolean().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'At least one profile field must be provided',

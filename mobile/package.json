@@ -8,6 +8,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "android:apk": "expo prebuild -p android --no-install && cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a -Pexpo.useLegacyPackaging=true -Pandroid.enableShrinkResourcesInReleaseBuilds=true -Pandroid.enableBundleCompression=true",
+    "android:bundle": "expo prebuild -p android --no-install && cd android && ./gradlew bundleRelease",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "doctor": "expo-doctor"
   },
@@ -37,6 +38,7 @@
     "expo-splash-screen": "~58.0.13",
     "expo-status-bar": "~58.0.4",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.21",
     "expo-web-browser": "~58.0.7",
     "i18next": "^26.3.4",
     "react": "19.3.0",

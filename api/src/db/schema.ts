@@ -587,6 +587,8 @@ export const userProfiles = pgTable(
     autoTranslateEnabled: boolean('auto_translate_enabled')
       .notNull()
       .default(false),
+    /** When the person allowed AI; null while they have not. */
+    aiConsentAt: ms('ai_consent_at'),
     /** Present only for accounts that sign in with username/password. */
     username: text('username'),
   },

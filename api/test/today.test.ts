@@ -829,7 +829,7 @@ describe('search', () => {
 
   it('matches pages by title/content/location, pending tasks, and published recipes', async () => {
     const db = testDb.db;
-    const { familyId, ownerId } = await seedFamily(db, 'a');
+    const { familyId, ownerId, memberId } = await seedFamily(db, 'a');
 
     await insertPage(db, {
       id: 'p_title',
@@ -890,6 +890,15 @@ describe('search', () => {
       status: 'draft',
     });
 
+    await insertRoutine(db, { id: 'r_on', familyId, title: 'Clean washer', frequency: 'daily' });
+    await insertRoutine(db, {
+      id: 'r_paused',
+      familyId,
+      title: 'Oil washer',
+      frequency: 'daily',
+      isActive: false,
+    });
+
     const response = await get('/api/v1/search?q=washer', ownerId);
     const result = await bodyOf<SearchResponse>(response);
 
@@ -904,6 +913,12 @@ describe('search', () => {
     expect(result.recipes.map((recipe) => recipe.id)).toEqual([
       'rec_published',
     ]);
+    expect(result.routines.map(({ id }) => id).sort()).toEqual(['r_on', 'r_paused']);
+
+    const asMember = await bodyOf<SearchResponse>(
+      await get('/api/v1/search?q=washer', memberId),
+    );
+    expect(asMember.routines.map(({ id }) => id)).toEqual(['r_on']);
   });
 
   it('treats LIKE wildcards as literal characters', async () => {

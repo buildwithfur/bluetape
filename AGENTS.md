@@ -79,10 +79,10 @@ Bluetape is a household coordination web app — household users in Singapore co
 These come from `PLAN.md` and are non-negotiable for V1. Violating them undoes decisions the user explicitly made.
 
 - **Permissions are enforced in Convex mutations, not just the UI.** Check `ctx.auth.getUserIdentity()` → `userProfiles.role` before every write. UI hides controls per role via `RoleGate`, but the server is the real gate.
-- **Delete is limited to rules and routines (admin/owner), one-off tasks (creator/admin/owner), and shopping rows (creator/admin/owner), all hard delete.** Deleting a routine also deletes its completion history. Household note pages persist. Bought shopping rows normally leave the active list by date/status query.
+- **Delete is limited to notes, rules and routines (admin/owner), one-off tasks (creator/admin/owner), and shopping rows (creator/admin/owner), all hard delete.** Deleting a routine also deletes its completion history. Bought shopping rows normally leave the active list by date/status query.
 - **One-off task titles and notes are editable by admins/owners**, while completion can toggle between `pending` and `done` for any family member. Due dates remain fixed after creation. The creator or a family admin/owner can hard-delete a task.
 - **Rules are admin-only full CRUD.** User is view-only.
-- **Notes: anyone can create, admin-only edits, no delete in V1.** Notes remain stored as `pages.type === "item"` internally. User-created notes go live immediately (no review queue).
+- **Notes: anyone can create, admin-only edits and deletes.** Notes remain stored as `pages.type === "item"` internally. User-created notes go live immediately (no review queue).
 - **Shopping: pending items stay until bought.** No daily reset or carry-over. Bought rows remain visible through the current Singapore day. The row creator or an admin/owner may delete.
 - **Wiki links are a feature, not the product.** No Pages index, no browse-all surface, no graph view in V1. Pages are reached by `[[link]]` or by Search (modal command palette). The user's daily surface is Today.
 - **i18n by default for UI strings** — every component renders text through `react-i18next`'s `t()`. No hard-coded English in components, even though V1 ships only `en.json`.

@@ -4,16 +4,22 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { apiClient } from '../../../src/api';
+import { apiClient, useAccountDeletion } from '../../../src/api';
 import { useSignOut } from '../../../src/auth';
 import { DetailBar } from '../../../src/components/DetailBar';
+import { StateView } from '../../../src/components/ui';
 import { colors, hairline, radius, spacing, type } from '../../../src/theme';
 
-const REMOVED = [
-  'Your household memberships and profile settings',
-  'Your sign-in identity and active sessions',
-  'Your name on shared notes',
-];
+const REMOVED = ['account.removedMemberships', 'account.removedSignIn', 'account.removedName'];
+
+function Bullet({ text }: { text: string }) {
+  return (
+    <View style={styles.listRow}>
+      <Text style={styles.bullet}>•</Text>
+      <Text style={styles.listText}>{text}</Text>
+    </View>
+  );
+}
 
 export default function DeleteAccountScreen() {
   const { t } = useTranslation();
@@ -22,6 +28,7 @@ export default function DeleteAccountScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const deletion = useAccountDeletion();
   const matches = confirmation.trim() === 'DELETE';
 
   async function handleDelete() {
@@ -43,9 +50,23 @@ export default function DeleteAccountScreen() {
     }
   }
 
+  if (!deletion.data) {
+    return (
+      <SafeAreaView edges={['top']} style={styles.safe}>
+        <DetailBar title={t('account.delete')} />
+        <StateView
+          kind={deletion.isPending ? 'loading' : 'error'}
+          onRetry={() => void deletion.refetch()}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  const families = deletion.data.ownedFamilies;
+
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <DetailBar title="Delete account" />
+      <DetailBar title={t('account.delete')} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.warning}>
           <Ionicons name="warning-outline" size={20} color={colors.errorText} />
@@ -54,13 +75,26 @@ export default function DeleteAccountScreen() {
           </Text>
         </View>
 
-        <Text style={styles.heading}>Removed</Text>
-        {REMOVED.map((item) => (
-          <View key={item} style={styles.listRow}>
-            <Text style={styles.bullet}>•</Text>
-            <Text style={styles.listText}>{item}</Text>
-          </View>
+        <Text style={styles.heading}>{t('account.removed')}</Text>
+        {REMOVED.map((key) => (
+          <Bullet key={key} text={t(key)} />
         ))}
+        {families
+          .filter((family) => !family.newOwner)
+          .map((family) => (
+            <Bullet key={family.id} text={t('account.removedFamily', { family: family.name })} />
+          ))}
+
+        {families
+          .filter((family) => family.newOwner)
+          .map((family) => (
+            <View key={family.id}>
+              <Text style={styles.heading}>
+                {t('account.newOwner', { family: family.name })}
+              </Text>
+              <Text style={styles.listText}>{family.newOwner}</Text>
+            </View>
+          ))}
 
         <Text style={styles.heading}>{t('account.deleteConfirm')}</Text>
         <TextInput
@@ -82,7 +116,7 @@ export default function DeleteAccountScreen() {
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Delete my account permanently"
+          accessibilityLabel={t('account.delete')}
           disabled={!matches || busy}
           onPress={() => void handleDelete()}
           style={[styles.deleteButton, (!matches || busy) && styles.deleteButtonDisabled]}
@@ -90,7 +124,7 @@ export default function DeleteAccountScreen() {
           {busy ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.deleteButtonText}>Delete my account</Text>
+            <Text style={styles.deleteButtonText}>{t('account.delete')}</Text>
           )}
         </Pressable>
       </ScrollView>

@@ -27,6 +27,7 @@ import { AppError } from '../lib/errors.js';
 import { normalizeRecipeSource } from '../lib/recipe-url.js';
 import {
   assertFamily,
+  requireAiConsent,
   requireMember,
   requireProfile,
   type MemberContext,
@@ -158,6 +159,7 @@ interface RecipeAccess {
   familyId: string;
   member: MemberContext;
   locale: string;
+  aiConsentAt: number | null;
 }
 
 async function requireActiveFamily(
@@ -170,7 +172,13 @@ async function requireActiveFamily(
     throw new AppError(404, 'not_found', 'No active family');
   }
   const member = await requireMember(db, familyId, userId);
-  return { userId, familyId, member, locale: profile.locale };
+  return {
+    userId,
+    familyId,
+    member,
+    locale: profile.locale,
+    aiConsentAt: profile.aiConsentAt,
+  };
 }
 
 function canManage(
@@ -701,6 +709,7 @@ export async function createRecipeImport(
   worker: RecipeWorkerConfig | null,
 ): Promise<CreateImportOutcome> {
   const access = await requireActiveFamily(db, userId);
+  requireAiConsent(access);
   const source = normalizeRecipeSource(input.url);
 
   const [existing] = await db
@@ -862,6 +871,7 @@ export async function retryRecipeImport(
   worker: RecipeWorkerConfig | null,
 ): Promise<RecipeImportJob> {
   const access = await requireActiveFamily(db, userId);
+  requireAiConsent(access);
   const job = await loadJobRow(db, jobId);
   assertFamily(job.familyId, access.familyId);
   const recipe = await loadRecipeRow(db, job.recipeId);

@@ -1,13 +1,14 @@
-import { and, desc, eq, ilike, or } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or } from 'drizzle-orm';
 import type {
   RecipeSearchResult,
   SearchResponse,
 } from '@bluetape/core/contracts/today';
 import type { Database } from '../db/client.js';
-import { pages, recipes, tasks } from '../db/schema.js';
+import { pages, recipes, routines, tasks } from '../db/schema.js';
 import {
   requireActiveFamily,
   toPageDto,
+  toRoutineDto,
   toTaskDto,
 } from './today.js';
 
@@ -43,8 +44,8 @@ function toRecipeSearchResult(
 
 /**
  * Family-scoped search over notes/rules (title, content, location), pending
- * tasks (title), and published recipes (title + search text). The family comes
- * from the caller's active membership, never from the request.
+ * tasks and routines (title), and published recipes (title + search text). The
+ * family comes from the caller's active membership, never from the request.
  */
 export async function searchFamily(
   db: Database,
@@ -52,10 +53,10 @@ export async function searchFamily(
   query: string,
 ): Promise<SearchResponse> {
   const q = query.trim();
-  const { familyId } = await requireActiveFamily(db, userId);
+  const { familyId, member } = await requireActiveFamily(db, userId);
   const pattern = containsPattern(q);
 
-  const [pageRows, taskRows, recipeRows] = await Promise.all([
+  const [pageRows, taskRows, recipeRows, routineRows] = await Promise.all([
     db
       .select()
       .from(pages)
@@ -98,6 +99,19 @@ export async function searchFamily(
       )
       .orderBy(desc(recipes.updatedAt))
       .limit(RECIPE_LIMIT),
+    db
+      .select()
+      .from(routines)
+      .where(
+        and(
+          eq(routines.familyId, familyId),
+          // Only admins see paused routines, as in the routine list.
+          member.role === 'user' ? eq(routines.isActive, true) : undefined,
+          ilike(routines.title, pattern),
+        ),
+      )
+      .orderBy(asc(routines.sortOrder))
+      .limit(TASK_LIMIT),
   ]);
 
   const pageDtos = pageRows.map(toPageDto);
@@ -108,5 +122,6 @@ export async function searchFamily(
     rules: pageDtos.filter((page) => page.type === 'rule'),
     recipes: recipeRows.map(toRecipeSearchResult),
     tasks: taskRows.map(toTaskDto),
+    routines: routineRows.map(toRoutineDto),
   };
 }

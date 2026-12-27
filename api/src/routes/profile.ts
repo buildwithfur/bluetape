@@ -10,7 +10,7 @@ import { parseJsonBody } from '../lib/validate.js';
 import {
   createProfile,
   ensureProfile,
-  getProfile,
+  readProfile,
   updateProfile,
 } from '../services/profile.js';
 
@@ -19,7 +19,7 @@ export function createProfileRoutes(db: Database): Hono<AppEnv> {
 
   routes.get('/', async (c) => {
     const userId = requireUserId(c);
-    return c.json(await getProfile(db, userId));
+    return c.json(await readProfile(db, userId));
   });
 
   routes.post('/', async (c) => {

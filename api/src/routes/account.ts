@@ -3,11 +3,14 @@ import type { DeleteClerkUser } from '../auth/clerkAdmin.js';
 import { requireUserId, type AppEnv } from '../auth/middleware.js';
 import type { Database } from '../db/client.js';
 import { AppError } from '../lib/errors.js';
-import { deleteUserAccount, listOwnedFamilies } from '../services/users.js';
+import type { R2Storage } from '../storage/r2.js';
+import { deleteUserAccount, previewAccountDeletion } from '../services/users.js';
 
 export interface AccountRoutesOptions {
   /** Clerk Backend API delete; omitted when Clerk admin is not configured. */
   deleteClerkUser?: DeleteClerkUser;
+  /** Holds the photos of families deleted with their only member. */
+  fileStorage?: R2Storage;
 }
 
 /**
@@ -18,33 +21,23 @@ export interface AccountRoutesOptions {
  * Order matters: Clerk is the identity source of truth, so the Clerk user is
  * deleted first. If that call fails the local database is left untouched and
  * the request returns 502, which keeps the account usable on retry. Only then
- * is the local footprint removed in one transaction (API keys revoked,
- * memberships/profile deleted, `users` row deleted so content `created_by`
- * FKs become NULL = anonymized).
+ * is the local footprint removed; see `deleteUserAccount`.
  *
- * Family-owned content is deliberately preserved: notes, tasks, recipes and
- * the R2 photos behind them belong to the household and stay after a member
- * leaves, attributed to "Former member". Owners must transfer ownership or
- * delete the family first (409).
+ * Content in a family that others belong to stays with that family, attributed
+ * to "Former member". A family with nobody else in it goes with the account.
  */
 export function createAccountRoutes(
   db: Database,
-  { deleteClerkUser }: AccountRoutesOptions = {},
+  { deleteClerkUser, fileStorage }: AccountRoutesOptions = {},
 ): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
+  routes.get('/deletion', async (c) =>
+    c.json(await previewAccountDeletion(db, requireUserId(c))),
+  );
+
   routes.delete('/', async (c) => {
     const userId = requireUserId(c);
-
-    const owned = await listOwnedFamilies(db, userId);
-    if (owned.length > 0) {
-      throw new AppError(
-        409,
-        'conflict',
-        'You own a family. Transfer ownership to another member or delete the family before deleting your account.',
-        { familyIds: owned.map((family) => family.id) },
-      );
-    }
 
     if (!deleteClerkUser) {
       throw new AppError(
@@ -72,7 +65,7 @@ export function createAccountRoutes(
       );
     }
 
-    await deleteUserAccount(db, userId);
+    await deleteUserAccount(db, fileStorage, userId);
     return c.body(null, 204);
   });
 
