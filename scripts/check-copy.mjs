@@ -88,13 +88,17 @@ function run(app) {
   // Dead and missing text hides from the rule, so keep the files in step.
   const all = code.map(([, contents]) => contents).join('\n')
   const prefixes = [...all.matchAll(/`([a-zA-Z.]+\.)\$\{/g)].map((match) => match[1])
-  for (const key of Object.keys(english)) {
+  // `x_one` and `x_other` are the singular and plural of `x`.
+  const base = (key) => key.replace(/_(one|other)$/, '')
+  const known = new Set(Object.keys(english).flatMap((key) => [key, base(key)]))
+  for (const key of known) {
+    if (key !== base(key)) continue
     if (!all.includes(`'${key}'`) && !prefixes.some((prefix) => key.startsWith(prefix))) {
       problems.push(`en.json: ${key} is not used`)
     }
   }
   for (const [, key] of all.matchAll(/\bt\(\s*'([^']+)'/g)) {
-    if (!(key in english)) problems.push(`en.json: ${key} is missing`)
+    if (!known.has(key)) problems.push(`en.json: ${key} is missing`)
   }
   for (const name of fs.readdirSync(localeDirectory).filter((name) => name !== 'en.json')) {
     const locale = read(name)

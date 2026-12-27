@@ -1,8 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { createApiClient, type ApiClient } from '@bluetape/core/api';
-import type { CreateRoutineInput } from '@bluetape/core/contracts/routines';
-import type { CreateTaskInput } from '@bluetape/core/contracts/tasks';
 import type {
   FamilyDetail,
   FamilyMember,
@@ -16,7 +14,9 @@ import type {
   Task,
   UploadedFile,
 } from '@bluetape/core/contracts';
+import type { Schedule } from '@bluetape/core/schedule';
 import { todayInSingapore } from './dates';
+import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 
 /**
  * Mobile API client.
@@ -95,7 +95,6 @@ export const qk = {
   recipes: () => ['recipes'] as const,
   recipe: (id: string) => ['recipe', id] as const,
   members: (familyId: string) => ['members', familyId] as const,
-  routines: () => ['routines'] as const,
   families: () => ['families'] as const,
   family: (familyId: string) => ['families', familyId] as const,
 };
@@ -154,7 +153,8 @@ export function useSync(date = todayInSingapore()) {
     queryFn: ({ signal }) =>
       apiClient.get<SyncResponse>('/api/v1/sync', {
         signal,
-        query: { date, currentDate, includeUndated: true },
+        // Late work belongs on today, not on every day after it was due.
+        query: { date, currentDate, includeUndated: date === currentDate },
       }),
     refetchInterval: 5_000,
   });
@@ -252,71 +252,163 @@ function patchSync(
   return snapshots;
 }
 
-/** Toggle a routine completion for the viewed Singapore date. */
-export function useToggleRoutine(date: string) {
+/** Refetches everything a change to a task or routine shows up in. */
+function refreshWork(queryClient: QueryClient) {
+  return Promise.all(
+    ['sync', 'work'].map((root) => queryClient.invalidateQueries({ queryKey: [root] })),
+  );
+}
+
+/** Ticks work off, or back on. A routine is ticked for one day only. */
+export function useToggleWork() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (routineId: string) =>
-      apiClient.post<{ isDone: boolean }>(
-        `/api/v1/routines/${encodeURIComponent(routineId)}/completions/toggle`,
-        { date },
-      ),
-    onMutate: async (routineId) => {
+    mutationFn: ({ kind, id, day }: { kind: WorkKind; id: string; day: string }) =>
+      kind === 'task'
+        ? apiClient.post(`/api/v1/tasks/${encodeURIComponent(id)}/toggle`)
+        : apiClient.post(`/api/v1/routines/${encodeURIComponent(id)}/completions/toggle`, {
+            date: day,
+          }),
+    onMutate: async ({ kind, id, day }) => {
       await queryClient.cancelQueries({ queryKey: ['sync'] });
-      const snapshots = patchSync(queryClient, (sync) => ({
-        ...sync,
-        routines: sync.routines.map((routine) =>
-          routine.id === routineId ? { ...routine, isDone: !routine.isDone } : routine,
-        ),
-      }));
+      const snapshots = patchSync(queryClient, (sync) => {
+        if (kind === 'task') {
+          return {
+            ...sync,
+            tasks: sync.tasks.map((task) =>
+              task.id === id
+                ? { ...task, status: task.status === 'done' ? 'pending' : 'done' }
+                : task,
+            ),
+          };
+        }
+        if (sync.date !== day) return sync;
+        return {
+          ...sync,
+          routines: sync.routines.map((routine) =>
+            routine.id === id ? { ...routine, isDone: !routine.isDone } : routine,
+          ),
+        };
+      });
       return { snapshots };
     },
-    onError: (_error, _routineId, context) => {
+    onError: (_error, _work, context) => {
       if (context) restoreSync(queryClient, context.snapshots);
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['sync'] }),
+    onSettled: () => refreshWork(queryClient),
   });
 }
 
-export function useToggleTask() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (taskId: string) =>
-      apiClient.post<Task>(`/api/v1/tasks/${encodeURIComponent(taskId)}/toggle`),
-    onMutate: async (taskId) => {
-      await queryClient.cancelQueries({ queryKey: ['sync'] });
-      const snapshots = patchSync(queryClient, (sync) => ({
-        ...sync,
-        tasks: sync.tasks.map((task) =>
-          task.id === taskId
-            ? { ...task, status: task.status === 'done' ? 'pending' : 'done' }
-            : task,
-        ),
-      }));
-      return { snapshots };
+/** One task or routine. */
+export function useWorkItem(kind: WorkKind, id: string | undefined) {
+  return useQuery({
+    queryKey: ['work', kind, id ?? ''],
+    queryFn: async ({ signal }) => {
+      const path = `/api/v1/${kind}s/${encodeURIComponent(id!)}`;
+      if (kind === 'task') {
+        const task = await apiClient.get<Task>(path, { signal });
+        return { item: taskItem(task), createdBy: task.createdBy, task };
+      }
+      const routine = await apiClient.get<Routine>(path, { signal });
+      return { item: routineItem(routine), createdBy: routine.createdBy, task: null };
     },
-    onError: (_error, _taskId, context) => {
-      if (context) restoreSync(queryClient, context.snapshots);
+    enabled: Boolean(id),
+  });
+}
+
+/** Unfinished tasks and every routine. Only admins and owners get paused ones. */
+export function useAllWork(role: SyncResponse['role'] | undefined) {
+  return useQuery({
+    queryKey: ['work', 'all', role ?? ''],
+    queryFn: async ({ signal }) => {
+      const [tasks, routines] = await Promise.all([
+        apiClient.get<Task[]>('/api/v1/tasks', { signal, query: { status: 'pending' } }),
+        apiClient.get<Routine[]>('/api/v1/routines', {
+          signal,
+          query: { active: role === 'user' },
+        }),
+      ]);
+      return [...tasks.map(taskItem), ...routines.map((routine) => routineItem(routine))];
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['sync'] }),
+    enabled: Boolean(role),
   });
 }
 
-export function useAddTask() {
+export interface WorkInput {
+  title: string;
+  note: string | null;
+  assigneeId: string | null;
+  timeOfDay: string | null;
+  dueDate: string | null;
+  /** Null for a one-off. */
+  schedule: Schedule | null;
+}
+
+/**
+ * Adds work, or saves changes to `existing`. One-offs and repeats live in
+ * different tables, so switching between them adds the new one before the old
+ * one goes: a failure part-way leaves a double, never a loss.
+ */
+export function useSaveWork() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateTaskInput) => apiClient.post<Task>('/api/v1/tasks', input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sync'] }),
+    mutationFn: async ({
+      existing,
+      input,
+    }: {
+      existing?: { kind: WorkKind; id: string };
+      input: WorkInput;
+    }): Promise<WorkItem> => {
+      const { title, note, assigneeId, timeOfDay, dueDate, schedule } = input;
+      const kind: WorkKind = schedule ? 'routine' : 'task';
+      const body = schedule
+        ? {
+            title,
+            description: note,
+            assigneeId,
+            timeOfDay,
+            frequency: schedule.frequency,
+            daysOfWeek: schedule.daysOfWeek,
+            dayOfMonth: schedule.dayOfMonth,
+          }
+        : { title, note, assigneeId, timeOfDay, dueDate };
+      const path = `/api/v1/${kind}s`;
+      const saved =
+        existing?.kind === kind
+          ? await apiClient.patch<Task | Routine>(
+              `${path}/${encodeURIComponent(existing.id)}`,
+              body,
+            )
+          : await apiClient.post<Task | Routine>(path, body);
+      if (existing && existing.kind !== kind) await removeWork(existing);
+      return schedule ? routineItem(saved as Routine) : taskItem(saved as Task);
+    },
+    onSettled: () => refreshWork(queryClient),
   });
 }
 
-/** Repeating work is a routine; only admins and owners may create one. */
-export function useAddRoutine() {
+export function usePauseRoutine() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateRoutineInput) => apiClient.post<Routine>('/api/v1/routines', input),
+    mutationFn: ({ id, paused }: { id: string; paused: boolean }) =>
+      apiClient.patch<Routine>(`/api/v1/routines/${encodeURIComponent(id)}`, {
+        isActive: !paused,
+      }),
+    onSettled: () => refreshWork(queryClient),
+  });
+}
+
+function removeWork({ kind, id }: { kind: WorkKind; id: string }) {
+  return apiClient.delete(`/api/v1/${kind}s/${encodeURIComponent(id)}`);
+}
+
+export function useRemoveWork() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: removeWork,
+    // Not `refreshWork`: the page of what was just deleted is still open.
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: qk.routines() });
+      void queryClient.invalidateQueries({ queryKey: ['work', 'all'] });
       return queryClient.invalidateQueries({ queryKey: ['sync'] });
     },
   });
@@ -436,16 +528,5 @@ export function useGroceryItem(itemId: string | undefined) {
     queryFn: ({ signal }) =>
       apiClient.get<GroceryItem>(`/api/v1/grocery-items/${encodeURIComponent(itemId!)}`, { signal }),
     enabled: Boolean(itemId),
-  });
-}
-
-export function useRoutines() {
-  return useQuery({
-    queryKey: qk.routines(),
-    queryFn: ({ signal }) =>
-      apiClient.get<Routine[]>('/api/v1/routines', {
-        signal,
-        query: { active: true },
-      }),
   });
 }

@@ -5,9 +5,11 @@ import type {
   Routine,
   RoutineCompletionState,
 } from '@bluetape/core/contracts/routines';
+import type { SyncResponse } from '@bluetape/core/contracts/today';
 import { routineCompletions, routines } from '../src/db/schema.js';
 import { createCompletionRoutes, createRoutineCompletionRoutes } from '../src/routes/completions.js';
 import { createRoutineRoutes } from '../src/routes/routines.js';
+import { createSyncRoutes } from '../src/routes/today.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
   bodyOf,
@@ -26,6 +28,7 @@ beforeAll(async () => {
   app = createTestApp((routes) => {
     routes.route('/routines', createRoutineRoutes(testDb.db));
     routes.route('/routines', createRoutineCompletionRoutes(testDb.db));
+    routes.route('/', createSyncRoutes(testDb.db));
     routes.route('/routine-completions', createCompletionRoutes(testDb.db));
   });
 });
@@ -158,6 +161,49 @@ describe('routine scheduling rules', () => {
       dayOfMonth: 31,
     });
     expect(valid.dayOfMonth).toBe(31);
+  });
+
+  it('repeats on several weekdays, in order and without doubles', async () => {
+    const routine = await createRoutine(seed.ownerId, {
+      title: 'Change the bedsheets',
+      frequency: 'weekly',
+      daysOfWeek: [5, 2, 5],
+    });
+    expect(routine).toMatchObject({ daysOfWeek: [2, 5], dayOfWeek: 2 });
+
+    const due = async (date: string) => {
+      const response = await request(app, 'GET', `/sync?date=${date}`, seed.ownerId);
+      const body = await bodyOf<SyncResponse>(response);
+      return body.routines.map((row) => row.id);
+    };
+    // Tuesday, Wednesday, Friday.
+    expect(await due('2026-12-29')).toEqual([routine.id]);
+    expect(await due('2026-12-30')).toEqual([]);
+    expect(await due('2027-01-01')).toEqual([routine.id]);
+
+    const none = await request(app, 'PATCH', `/routines/${routine.id}`, seed.ownerId, {
+      daysOfWeek: [],
+    });
+    expect(none.status).toBe(400);
+  });
+
+  it('accepts one day from older apps, and drops days a new frequency does not use', async () => {
+    const routine = await createRoutine(seed.ownerId, {
+      title: 'Mop',
+      frequency: 'weekly',
+      dayOfWeek: 0,
+    });
+    expect(routine.daysOfWeek).toEqual([0]);
+
+    const response = await request(app, 'PATCH', `/routines/${routine.id}`, seed.ownerId, {
+      frequency: 'monthly',
+      dayOfMonth: 3,
+    });
+    expect(await bodyOf<Routine>(response)).toMatchObject({
+      dayOfWeek: null,
+      daysOfWeek: null,
+      dayOfMonth: 3,
+    });
   });
 
   it('rejects a frequency change that would leave the day invalid', async () => {

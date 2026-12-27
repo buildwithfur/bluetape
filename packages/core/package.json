@@ -13,6 +13,10 @@
       "types": "./dist/contracts/*.d.ts",
       "default": "./dist/contracts/*.js"
     },
+    "./schedule": {
+      "types": "./dist/schedule.d.ts",
+      "default": "./dist/schedule.js"
+    },
     "./wiki": {
       "types": "./dist/wiki/index.d.ts",
       "default": "./dist/wiki/index.js"

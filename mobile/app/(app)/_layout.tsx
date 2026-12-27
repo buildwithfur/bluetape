@@ -2,6 +2,7 @@ import { useAuth } from '@clerk/expo';
 import { Redirect, Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useFamilies } from '../../src/api';
+import { DayViewProvider } from '../../src/dayView';
 import { colors } from '../../src/theme';
 
 export default function AppLayout() {
@@ -27,24 +28,27 @@ export default function AppLayout() {
   if (families.data && families.data.length === 0) return <Redirect href="/onboarding" />;
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        contentStyle: { backgroundColor: colors.background },
-      }}
-    >
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="tasks/[id]" />
-      <Stack.Screen name="family" />
-      <Stack.Screen name="notes/[id]" />
-      <Stack.Screen name="notes/new" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="recipes/[id]" />
-      <Stack.Screen name="shopping/[id]" />
-      <Stack.Screen name="rules/[id]" />
-      <Stack.Screen name="routines" />
-      <Stack.Screen name="privacy" />
-      <Stack.Screen name="account/delete" />
-    </Stack>
+    <DayViewProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tasks/[id]" />
+        <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tasks/index" />
+        <Stack.Screen name="family" />
+        <Stack.Screen name="notes/[id]" />
+        <Stack.Screen name="notes/new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="recipes/[id]" />
+        <Stack.Screen name="shopping/[id]" />
+        <Stack.Screen name="rules/[id]" />
+        <Stack.Screen name="privacy" />
+        <Stack.Screen name="account/delete" />
+      </Stack>
+    </DayViewProvider>
   );
 }

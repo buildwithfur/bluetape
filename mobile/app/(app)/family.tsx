@@ -101,7 +101,8 @@ function FamilyContent({ data }: { data: SyncResponse }) {
         )}
 
         <View style={styles.links}>
-          <LinkRow label={t('family.routinesAndRules')} onPress={() => router.push('/routines')} />
+          <LinkRow label={t('task.all')} onPress={() => router.push('/tasks')} />
+          <LinkRow label={t('rule.all')} onPress={() => router.navigate('/notes')} />
           <LinkRow
             label={t('settings.language')}
             value={languageOptions.find((option) => option.locale === locale)?.nativeName}

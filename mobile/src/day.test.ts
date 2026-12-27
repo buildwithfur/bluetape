@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SyncResponse } from '@bluetape/core/contracts';
-import { buildDay, clockParts, shiftTime } from './day';
+import type { Person } from './components/people';
+import {
+  clockParts,
+  dayItems,
+  groupByPerson,
+  nextDay,
+  routineItem,
+  shiftTime,
+  taskItem,
+} from './day';
 
 type Task = SyncResponse['tasks'][number];
 type Routine = SyncResponse['routines'][number];
@@ -10,41 +19,61 @@ const task = (values: Partial<Task>) =>
 const routine = (values: Partial<Routine>) =>
   ({ id: 'r', title: 'Routine', description: null, frequency: 'daily', isDone: false, assigneeId: null, timeOfDay: null, ...values }) as Routine;
 
-describe('buildDay', () => {
-  const sync = {
-    date: '2026-12-27',
-    tasks: [
-      task({ id: 'blinds', assigneeId: 'lina' }),
-      task({ id: 'dinner', assigneeId: 'lina', timeOfDay: '18:00' }),
-      task({ id: 'bus', assigneeId: 'sara', status: 'done' }),
-    ],
-    routines: [routine({ id: 'kids', assigneeId: 'lina', timeOfDay: '15:00' })],
-  };
+const person = (userId: string, you = false) => ({ userId, you }) as Person;
 
-  it('keeps untimed work apart from set times, earliest first', () => {
-    const day = buildDay(sync);
-    expect(day.anyTime.map((item) => item.id)).toEqual(['blinds', 'bus']);
-    expect(day.setTime.map((item) => item.id)).toEqual(['kids', 'dinner']);
-    expect(day.anyTime[1]?.done).toBe(true);
+describe('dayItems', () => {
+  it('lists work for any time first, then by the clock', () => {
+    const items = dayItems({
+      tasks: [task({ id: 'dinner', timeOfDay: '18:00' }), task({ id: 'bus', status: 'done' })],
+      routines: [routine({ id: 'kids', timeOfDay: '15:00' })],
+    });
+    expect(items.map((item) => item.key)).toEqual(['task-bus', 'routine-kids', 'task-dinner']);
+    expect(items[0]?.done).toBe(true);
   });
+});
 
-  it('marks only work from an earlier day as overdue', () => {
-    const { anyTime } = buildDay({
-      date: '2026-12-27',
+describe('groupByPerson', () => {
+  it('keeps the order of people and puts unassigned work last', () => {
+    const items = dayItems({
       tasks: [
-        task({ id: 'late', dueDate: '2026-12-26' }),
-        task({ id: 'today', dueDate: '2026-12-27' }),
-        task({ id: 'someday' }),
+        task({ id: 'anyone' }),
+        task({ id: 'sara', assigneeId: 'sara' }),
+        task({ id: 'left', assigneeId: 'moved-out' }),
+        task({ id: 'lina', assigneeId: 'lina' }),
       ],
       routines: [],
     });
-    expect(anyTime.map((item) => item.overdueSince)).toEqual(['2026-12-26', null, null]);
+    const groups = groupByPerson(items, [person('lina'), person('adam'), person('sara')]);
+    expect(groups.map((group) => [group.person?.userId, group.items.map((i) => i.id)])).toEqual([
+      ['lina', ['lina']],
+      ['sara', ['sara']],
+      [undefined, ['anyone', 'left']],
+    ]);
+  });
+});
+
+describe('the day saved work lands on', () => {
+  const sunday = '2026-12-27';
+  const lands = (values: Partial<Routine>) =>
+    nextDay(routineItem(routine({ daysOfWeek: null, dayOfMonth: null, ...values })), sunday);
+
+  it('is the task’s own day, or today when that has passed or was never set', () => {
+    expect(nextDay(taskItem(task({ dueDate: '2027-01-15' })), sunday)).toBe('2027-01-15');
+    expect(nextDay(taskItem(task({ dueDate: '2026-12-24' })), sunday)).toBe(sunday);
+    expect(nextDay(taskItem(task({})), sunday)).toBe(sunday);
   });
 
-  it('filters by person', () => {
-    const day = buildDay(sync, (item) => item.assigneeId === 'sara');
-    expect(day.anyTime.map((item) => item.id)).toEqual(['bus']);
-    expect(day.setTime).toEqual([]);
+  it('is the next day a repeat falls on', () => {
+    expect(lands({ frequency: 'daily' })).toBe(sunday);
+    expect(lands({ frequency: 'weekly', daysOfWeek: [2, 5] })).toBe('2026-12-29');
+    expect(lands({ frequency: 'weekly', daysOfWeek: [0] })).toBe(sunday);
+    expect(lands({ frequency: 'weekdays' })).toBe('2026-12-28');
+    expect(lands({ frequency: 'monthly', dayOfMonth: 1 })).toBe('2027-01-01');
+  });
+
+  it('is found even across short months', () => {
+    const item = routineItem(routine({ frequency: 'monthly', dayOfMonth: 31 }));
+    expect(nextDay(item, '2027-02-01')).toBe('2027-03-31');
   });
 });
 

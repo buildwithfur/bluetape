@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, isNull, lt, lte, or } from 'drizzle-orm';
 import type {
   GroceryItem,
   Page,
@@ -9,6 +9,7 @@ import type {
   Task,
   UpcomingItem,
 } from '@bluetape/core/contracts/today';
+import { isDueOn, nextDueDate, type Schedule } from '@bluetape/core/schedule';
 import type { Database } from '../db/client.js';
 import {
   groceryItems,
@@ -20,7 +21,6 @@ import {
 import { AppError } from '../lib/errors.js';
 import {
   addCalendarDays,
-  calendarParts,
   singaporeDayBounds,
   singaporeToday,
 } from '../lib/date.js';
@@ -30,9 +30,6 @@ import {
   type MemberContext,
   type ProfileRow,
 } from './permissions.js';
-
-/** Maximum forward search for a routine's next occurrence (days). */
-const UPCOMING_WINDOW_DAYS = 60;
 
 export interface ActiveFamily {
   profile: ProfileRow;
@@ -70,6 +67,7 @@ export function toRoutineDto(row: typeof routines.$inferSelect): Routine {
     descriptionLocale: row.descriptionLocale,
     frequency: row.frequency as Routine['frequency'],
     dayOfWeek: row.dayOfWeek,
+    daysOfWeek: row.daysOfWeek,
     dayOfMonth: row.dayOfMonth,
     pageId: row.pageId,
     sortOrder: row.sortOrder,
@@ -137,45 +135,13 @@ export function toGroceryItemDto(
   };
 }
 
-// ─── Scheduling helpers ─────────────────────────────────────────────
-
-function isDueOn(
-  frequency: string,
-  dayOfWeek: number | null,
-  dayOfMonth: number | null,
-  target: { dayOfWeek: number; dayOfMonth: number },
-): boolean {
-  switch (frequency) {
-    case 'daily':
-      return true;
-    case 'weekdays':
-      return target.dayOfWeek >= 1 && target.dayOfWeek <= 5;
-    case 'weekly':
-      return dayOfWeek === target.dayOfWeek;
-    case 'monthly':
-      return dayOfMonth === target.dayOfMonth;
-    default:
-      return false;
-  }
-}
-
-/**
- * Next occurrence of a routine strictly after `afterDate`. Searches up to 60
- * calendar days — enough for every daily/weekly/monthly schedule.
- */
-function nextOccurrence(
-  frequency: string,
-  dayOfWeek: number | null,
-  dayOfMonth: number | null,
-  afterDate: string,
-): string | null {
-  for (let offset = 1; offset <= UPCOMING_WINDOW_DAYS; offset += 1) {
-    const candidate = addCalendarDays(afterDate, offset);
-    if (isDueOn(frequency, dayOfWeek, dayOfMonth, calendarParts(candidate))) {
-      return candidate;
-    }
-  }
-  return null;
+/** The columns are plain text and integers; the contract narrows them. */
+function scheduleOf(row: typeof routines.$inferSelect): Schedule {
+  return {
+    frequency: row.frequency as Routine['frequency'],
+    daysOfWeek: row.daysOfWeek,
+    dayOfMonth: row.dayOfMonth,
+  };
 }
 
 // ─── /sync ──────────────────────────────────────────────────────────
@@ -196,7 +162,6 @@ export async function getSync(
   const currentDate = query.currentDate ?? date;
   const includeUndated = query.includeUndated ?? false;
 
-  const target = calendarParts(date);
   const completedDay = singaporeDayBounds(currentDate);
   const shoppingDay = singaporeDayBounds(date);
 
@@ -247,8 +212,15 @@ export async function getSync(
           and(
             eq(tasks.familyId, familyId),
             eq(tasks.status, 'done'),
-            gte(tasks.completedAt, completedDay.start),
-            lt(tasks.completedAt, completedDay.end),
+            // A finished task stays on its own day; late work also shows on
+            // the day it was finished.
+            or(
+              eq(tasks.dueDate, date),
+              and(
+                gte(tasks.completedAt, completedDay.start),
+                lt(tasks.completedAt, completedDay.end),
+              ),
+            ),
           ),
         ),
       db
@@ -289,9 +261,7 @@ export async function getSync(
   );
 
   const dueRoutines: SyncRoutine[] = activeRoutines
-    .filter((routine) =>
-      isDueOn(routine.frequency, routine.dayOfWeek, routine.dayOfMonth, target),
-    )
+    .filter((routine) => isDueOn(scheduleOf(routine), date))
     .sort(
       (a, b) => a.sortOrder - b.sortOrder || a.title.localeCompare(b.title),
     )
@@ -383,12 +353,7 @@ export async function getUpcoming(
   const items: UpcomingItem[] = [];
 
   for (const routine of activeRoutines) {
-    const next = nextOccurrence(
-      routine.frequency,
-      routine.dayOfWeek,
-      routine.dayOfMonth,
-      afterDate,
-    );
+    const next = nextDueDate(scheduleOf(routine), addCalendarDays(afterDate, 1));
     if (!next) continue;
     items.push({
       kind: 'routine',
@@ -397,6 +362,7 @@ export async function getUpcoming(
       title: routine.title,
       frequency: routine.frequency as Routine['frequency'],
       dayOfWeek: routine.dayOfWeek,
+      daysOfWeek: routine.daysOfWeek,
       dayOfMonth: routine.dayOfMonth,
       pageId: routine.pageId,
       sortOrder: routine.sortOrder,

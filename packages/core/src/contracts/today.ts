@@ -43,7 +43,10 @@ export const routineSchema = z.object({
   description: z.string().nullable(),
   descriptionLocale: z.string().nullable(),
   frequency: routineFrequencySchema,
+  /** The first of `daysOfWeek`, for clients that know only one day. */
   dayOfWeek: z.number().int().nullable(),
+  /** The days a weekly routine falls on, 0 = Sunday, in order. */
+  daysOfWeek: z.array(z.number().int()).nullable(),
   dayOfMonth: z.number().int().nullable(),
   pageId: idSchema.nullable(),
   sortOrder: z.number().int(),
@@ -203,7 +206,10 @@ export const upcomingRoutineSchema = z.object({
   routineId: idSchema,
   title: z.string(),
   frequency: routineFrequencySchema,
+  /** The first of `daysOfWeek`, for clients that know only one day. */
   dayOfWeek: z.number().int().nullable(),
+  /** The days a weekly routine falls on, 0 = Sunday, in order. */
+  daysOfWeek: z.array(z.number().int()).nullable(),
   dayOfMonth: z.number().int().nullable(),
   pageId: idSchema.nullable(),
   sortOrder: z.number().int(),

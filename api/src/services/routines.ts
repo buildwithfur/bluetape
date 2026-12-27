@@ -16,6 +16,7 @@ import {
   requireMember,
   requireProfile,
 } from './permissions.js';
+import { toRoutineDto } from './today.js';
 
 type RoutineRow = typeof routines.$inferSelect;
 
@@ -26,58 +27,40 @@ const FREQUENCY_ORDER: Record<RoutineFrequency, number> = {
   monthly: 3,
 };
 
-function toRoutine(row: RoutineRow): Routine {
-  return {
-    id: row.id,
-    familyId: row.familyId,
-    title: row.title,
-    titleLocale: row.titleLocale,
-    description: row.description,
-    descriptionLocale: row.descriptionLocale,
-    frequency: row.frequency as RoutineFrequency,
-    dayOfWeek: row.dayOfWeek,
-    dayOfMonth: row.dayOfMonth,
-    pageId: row.pageId,
-    sortOrder: row.sortOrder,
-    isActive: row.isActive,
-    createdBy: row.createdBy,
-    assigneeId: row.assigneeId,
-    timeOfDay: row.timeOfDay,
-  };
-}
+type DayColumns = Pick<RoutineRow, 'dayOfWeek' | 'daysOfWeek' | 'dayOfMonth'>;
 
 /**
- * Enforces the frequency ↔ day invariant on the *merged* schedule so a PATCH
- * that only changes frequency cannot leave a stale day behind.
+ * Keeps only the days that belong to the frequency, so a change of frequency
+ * cannot leave a stale day behind, and rejects a schedule that never falls due.
  */
-function validateSchedule(
+function dayColumns(
   frequency: RoutineFrequency,
-  dayOfWeek: number | null,
+  daysOfWeek: number[] | null,
   dayOfMonth: number | null,
-): void {
+): DayColumns {
   if (frequency === 'weekly') {
-    if (dayOfWeek === null || !Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) {
-      throw new AppError(
-        400,
-        'bad_request',
-        'Weekly routines require dayOfWeek between 0 and 6',
-      );
+    if (!daysOfWeek || daysOfWeek.length === 0) {
+      throw new AppError(400, 'bad_request', 'Weekly routines require daysOfWeek');
     }
+    const days = [...new Set(daysOfWeek)].sort((a, b) => a - b);
+    return { dayOfWeek: days[0], daysOfWeek: days, dayOfMonth: null };
   }
   if (frequency === 'monthly') {
-    if (
-      dayOfMonth === null ||
-      !Number.isInteger(dayOfMonth) ||
-      dayOfMonth < 1 ||
-      dayOfMonth > 31
-    ) {
-      throw new AppError(
-        400,
-        'bad_request',
-        'Monthly routines require dayOfMonth between 1 and 31',
-      );
+    if (dayOfMonth === null) {
+      throw new AppError(400, 'bad_request', 'Monthly routines require dayOfMonth');
     }
+    return { dayOfWeek: null, daysOfWeek: null, dayOfMonth };
   }
+  return { dayOfWeek: null, daysOfWeek: null, dayOfMonth: null };
+}
+
+/** The weekdays a request asks for; undefined when it does not mention them. */
+function requestedDays(
+  input: Pick<UpdateRoutineInput, 'dayOfWeek' | 'daysOfWeek'>,
+): number[] | null | undefined {
+  if (input.daysOfWeek !== undefined) return input.daysOfWeek;
+  if (input.dayOfWeek === undefined) return undefined;
+  return input.dayOfWeek === null ? null : [input.dayOfWeek];
 }
 
 async function loadRoutine(
@@ -115,7 +98,7 @@ export async function listRoutines(
       FREQUENCY_ORDER[left.frequency as RoutineFrequency] -
       FREQUENCY_ORDER[right.frequency as RoutineFrequency];
     return frequencyDiff !== 0 ? frequencyDiff : left.sortOrder - right.sortOrder;
-  }).map(toRoutine);
+  }).map(toRoutineDto);
 }
 
 /** Every routine, including inactive ones; admin/owner only. */
@@ -133,7 +116,7 @@ export async function listAllRoutines(
 
   return rows
     .sort((left, right) => left.sortOrder - right.sortOrder)
-    .map(toRoutine);
+    .map(toRoutineDto);
 }
 
 export async function getRoutine(
@@ -144,7 +127,7 @@ export async function getRoutine(
 ): Promise<Routine> {
   const row = await loadRoutine(db, familyId, routineId);
   await requireMember(db, familyId, userId);
-  return toRoutine(row);
+  return toRoutineDto(row);
 }
 
 export async function createRoutine(
@@ -156,10 +139,11 @@ export async function createRoutine(
   await requireAdmin(db, familyId, userId);
   const profile = await requireProfile(db, userId);
 
-  const dayOfWeek = input.frequency === 'weekly' ? (input.dayOfWeek ?? null) : null;
-  const dayOfMonth =
-    input.frequency === 'monthly' ? (input.dayOfMonth ?? null) : null;
-  validateSchedule(input.frequency, dayOfWeek, dayOfMonth);
+  const days = dayColumns(
+    input.frequency,
+    requestedDays(input) ?? null,
+    input.dayOfMonth ?? null,
+  );
   await requireAssignee(db, familyId, input.assigneeId);
 
   let sortOrder = input.sortOrder;
@@ -187,8 +171,7 @@ export async function createRoutine(
       description,
       descriptionLocale: description === null ? null : profile.locale,
       frequency: input.frequency,
-      dayOfWeek,
-      dayOfMonth,
+      ...days,
       pageId: input.pageId ?? null,
       sortOrder,
       isActive: input.isActive ?? true,
@@ -198,7 +181,7 @@ export async function createRoutine(
     })
     .returning();
 
-  return toRoutine(created);
+  return toRoutineDto(created);
 }
 
 export async function updateRoutine(
@@ -214,25 +197,15 @@ export async function updateRoutine(
 
   const frequency = (input.frequency ??
     existing.frequency) as RoutineFrequency;
-  let dayOfWeek =
-    input.dayOfWeek !== undefined ? input.dayOfWeek : existing.dayOfWeek;
-  let dayOfMonth =
-    input.dayOfMonth !== undefined ? input.dayOfMonth : existing.dayOfMonth;
-
-  if (frequency === 'daily' || frequency === 'weekdays') {
-    dayOfWeek = null;
-    dayOfMonth = null;
-  } else if (frequency === 'weekly') {
-    dayOfMonth = null;
-  } else {
-    dayOfWeek = null;
-  }
-  validateSchedule(frequency, dayOfWeek, dayOfMonth);
+  const days = requestedDays(input);
 
   const patch: Partial<typeof routines.$inferInsert> = {
     frequency,
-    dayOfWeek,
-    dayOfMonth,
+    ...dayColumns(
+      frequency,
+      days === undefined ? existing.daysOfWeek : days,
+      input.dayOfMonth === undefined ? existing.dayOfMonth : input.dayOfMonth,
+    ),
   };
   if (input.title !== undefined) {
     patch.title = input.title;
@@ -266,7 +239,7 @@ export async function updateRoutine(
     .where(eq(routines.id, routineId))
     .returning();
 
-  return toRoutine(updated);
+  return toRoutineDto(updated);
 }
 
 /**

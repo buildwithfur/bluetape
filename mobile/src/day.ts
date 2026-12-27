@@ -1,64 +1,118 @@
-import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
+import type { FamilyMember, Routine, SyncResponse, Task } from '@bluetape/core/contracts';
+import { nextDueDate, type Schedule } from '@bluetape/core/schedule';
+import type { Person } from './components/people';
+import { WEEKDAYS } from './dates';
 import { plainText } from './text';
 
-/** One line on a day's list. Tasks and routines look the same to the person doing them. */
-export interface DayItem {
+export type WorkKind = 'task' | 'routine';
+
+/** One line on a list. A one-off task and a repeating routine are both just work to do. */
+export interface WorkItem {
   key: string;
-  kind: 'task' | 'routine';
+  kind: WorkKind;
   id: string;
   title: string;
-  detail: string | null;
-  frequency: SyncResponse['routines'][number]['frequency'] | null;
-  done: boolean;
+  note: string | null;
   assigneeId: string | null;
+  /** `HH:MM`, or null for any time that day. */
   time: string | null;
-  /** The day it was due, when that day has passed. */
-  overdueSince: string | null;
+  /** The day a one-off task is for. */
+  dueDate: string | null;
+  /** When repeating work falls due; null for a one-off. */
+  schedule: Schedule | null;
+  done: boolean;
+  paused: boolean;
 }
 
-export interface Day {
-  anyTime: DayItem[];
-  setTime: DayItem[];
-}
+export const workKey = (kind: WorkKind, id: string): string => `${kind}-${id}`;
 
-/** Splits a day into work with no time and work at a set time, earliest first. */
-export function buildDay(
-  sync: Pick<SyncResponse, 'date' | 'tasks' | 'routines'>,
-  include: (item: DayItem) => boolean = () => true,
-): Day {
-  const items: DayItem[] = [
-    ...sync.routines.map((routine) => ({
-      key: `routine-${routine.id}`,
-      kind: 'routine' as const,
-      id: routine.id,
-      title: plainText(routine.title),
-      detail: routine.description && plainText(routine.description),
-      frequency: routine.frequency,
-      done: routine.isDone,
-      assigneeId: routine.assigneeId,
-      time: routine.timeOfDay,
-      overdueSince: null,
-    })),
-    ...sync.tasks.map((task) => ({
-      key: `task-${task.id}`,
-      kind: 'task' as const,
-      id: task.id,
-      title: plainText(task.title),
-      detail: task.note && plainText(task.note),
-      frequency: null,
-      done: task.status === 'done',
-      assigneeId: task.assigneeId,
-      time: task.timeOfDay,
-      overdueSince: task.dueDate && task.dueDate < sync.date ? task.dueDate : null,
-    })),
-  ].filter(include);
-
+export function taskItem(task: Task): WorkItem {
   return {
-    anyTime: items.filter((item) => !item.time),
-    setTime: items
-      .filter((item) => item.time)
-      .sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '')),
+    key: workKey('task', task.id),
+    kind: 'task',
+    id: task.id,
+    title: plainText(task.title),
+    note: task.note,
+    assigneeId: task.assigneeId,
+    time: task.timeOfDay,
+    dueDate: task.dueDate,
+    schedule: null,
+    done: task.status === 'done',
+    paused: false,
   };
+}
+
+export function routineItem(routine: Routine, done = false): WorkItem {
+  return {
+    key: workKey('routine', routine.id),
+    kind: 'routine',
+    id: routine.id,
+    title: plainText(routine.title),
+    note: routine.description,
+    assigneeId: routine.assigneeId,
+    time: routine.timeOfDay,
+    dueDate: null,
+    schedule: routine,
+    done,
+    paused: !routine.isActive,
+  };
+}
+
+const byTime = (a: WorkItem, b: WorkItem) => (a.time ?? '').localeCompare(b.time ?? '');
+
+/** Everything on one day: work for any time first, then by the clock. */
+export function dayItems(sync: Pick<SyncResponse, 'tasks' | 'routines'>): WorkItem[] {
+  return [
+    ...sync.tasks.map(taskItem),
+    ...sync.routines.map((routine) => routineItem(routine, routine.isDone)),
+  ].sort(byTime);
+}
+
+/** The next day some work is on the list. Unfinished work stays on today's. */
+export function nextDay(item: Pick<WorkItem, 'schedule' | 'dueDate'>, today: string): string {
+  if (item.schedule) return nextDueDate(item.schedule, today) ?? today;
+  return item.dueDate && item.dueDate > today ? item.dueDate : today;
+}
+
+/** Whichever comes up first, first. */
+export function byNextDay(items: WorkItem[], today: string): WorkItem[] {
+  return [...items].sort(
+    (a, b) => nextDay(a, today).localeCompare(nextDay(b, today)) || byTime(a, b),
+  );
+}
+
+export interface PersonGroup {
+  person: Person | null;
+  items: WorkItem[];
+}
+
+/** One group a person, in the order given, then work that is anyone's. */
+export function groupByPerson(items: WorkItem[], people: Person[]): PersonGroup[] {
+  const known = new Set(people.map((person) => person.userId));
+  return [
+    ...people.map((person) => ({
+      person,
+      items: items.filter((item) => item.assigneeId === person.userId),
+    })),
+    {
+      person: null,
+      items: items.filter((item) => !item.assigneeId || !known.has(item.assigneeId)),
+    },
+  ].filter((group) => group.items.length > 0);
+}
+
+/** The weekdays repeating work falls on; null when it goes by the month. */
+export function scheduleDays(schedule: Schedule): number[] | null {
+  switch (schedule.frequency) {
+    case 'daily':
+      return WEEKDAYS;
+    case 'weekdays':
+      return [1, 2, 3, 4, 5];
+    case 'weekly':
+      return schedule.daysOfWeek ?? [];
+    case 'monthly':
+      return null;
+  }
 }
 
 /** Members in the order they joined, so each keeps the same tape colour. */

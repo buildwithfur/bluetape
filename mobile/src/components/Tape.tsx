@@ -8,16 +8,17 @@ const TORN_WIDTH = 8;
 /** A strip of tape stuck to the left edge of the screen and torn at the right. */
 export function Tape({
   color,
-  short = false,
+  size = 'strip',
   children,
 }: {
   color: string;
-  short?: boolean;
+  /** `short` stops earlier; `label` is a thin one that names a group. */
+  size?: 'strip' | 'short' | 'label';
   children: ReactNode;
 }) {
   return (
-    <View style={[styles.strip, short && styles.short]}>
-      <View style={[styles.body, { backgroundColor: color }]}>{children}</View>
+    <View style={[styles.strip, size === 'short' && styles.short, size === 'label' && styles.label]}>
+      <View style={[styles.body, size === 'label' && styles.labelBody, { backgroundColor: color }]}>{children}</View>
       <View style={styles.torn}>
         <Svg width="100%" height="100%" viewBox="0 0 8 100" preserveAspectRatio="none">
           <Polygon
@@ -45,6 +46,7 @@ export function RuleTape({ title, label }: { title: string; label: string }) {
 const styles = StyleSheet.create({
   strip: { marginRight: 14, paddingRight: TORN_WIDTH },
   short: { marginRight: 44 },
+  label: { marginRight: spacing.page },
   body: {
     minHeight: 68,
     paddingVertical: 14,
@@ -54,6 +56,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  labelBody: { minHeight: 46, paddingVertical: 8, paddingRight: spacing.page },
   // Overlaps the strip by a hair so no gap shows between them.
   torn: { position: 'absolute', top: 0, bottom: 0, right: 0, width: TORN_WIDTH + 0.5 },
   rule: { flex: 1, gap: 2 },

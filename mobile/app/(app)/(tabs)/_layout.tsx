@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LineIcon, type LineIconName } from '../../../src/components/LineIcon';
+import { useDayView } from '../../../src/dayView';
 import { colors, fonts, hairline } from '../../../src/theme';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -20,6 +21,8 @@ function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { day, who } = useDayView();
+  const onToday = state.routes[state.index]?.name === 'index';
 
   const items = state.routes.flatMap((route, index) => {
     const tab = TABS[route.name];
@@ -56,7 +59,13 @@ function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('task.add')}
-        onPress={() => router.push('/tasks/new')}
+        onPress={() => 
+          router.push({
+            pathname: '/tasks/new',
+            // Adding from a day starts on that day, for whoever is on show.
+            params: onToday ? { day: day ?? undefined, who: who ?? undefined } : {},
+          })
+        }
         style={({ pressed }) => [styles.add, pressed && { backgroundColor: colors.accentHover }]}
       >
         <LineIcon name="add" size={30} color={colors.textOnAccent} weight={2.6} />
