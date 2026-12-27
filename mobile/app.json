@@ -1,0 +1,53 @@
+{
+  "expo": {
+    "name": "Bluetape",
+    "slug": "bluetape",
+    "scheme": "bluetape",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.bluetape.app",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Bluetape uses the camera to add photos to household notes.",
+        "NSPhotoLibraryUsageDescription": "Bluetape uses your photo library to add photos to household notes."
+      }
+    },
+    "android": {
+      "package": "com.bluetape.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#F5F2EB"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "@clerk/expo",
+      "expo-secure-store",
+      "expo-apple-authentication",
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bluetape uses your photo library to add photos to household notes.",
+          "cameraPermission": "Bluetape uses the camera to add photos to household notes."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#F5F2EB",
+          "imageWidth": 180
+        }
+      ],
+      "@clerk/expo-native-components"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

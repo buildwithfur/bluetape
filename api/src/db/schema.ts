@@ -1,0 +1,652 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * Postgres schema for the Bluetape API (Railway + Postgres).
+ *
+ * Conventions (v1 plan §4.1):
+ * - Convex document IDs are preserved verbatim as `TEXT PRIMARY KEY`s, so
+ *   foreign keys, `[[wiki link]]` targets, and R2 object keys stay valid.
+ * - Instants are Unix milliseconds (`BIGINT`); calendar dates are `TEXT`
+ *   `YYYY-MM-DD` computed in Asia/Singapore by the caller.
+ * - Booleans are native Postgres `BOOLEAN` (the Convex 0/1 values are
+ *   converted during import).
+ * - Author columns are nullable with `ON DELETE SET NULL` so account
+ *   deletion can anonymize content to "Former member" without deleting the
+ *   household's history.
+ * - There are no auth-provider tables here: identity is owned by Clerk (or
+ *   better-auth) and `users.id` is that external auth user ID.
+ * - `secrets` is intentionally absent; configuration lives in env vars.
+ */
+
+const ms = (name: string) => bigint(name, { mode: 'number' });
+
+// ─── Identity + families ────────────────────────────────────────────
+
+export const users = pgTable(
+  'users',
+  {
+    /** External auth user ID (Clerk `user_…` / better-auth `user.id`). */
+    id: text('id').primaryKey(),
+    email: text('email'),
+    name: text('name'),
+    /** Pre-migration Convex `users._id`, kept for audit and redirects. */
+    legacyId: text('legacy_id'),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('users_email_unique').on(table.email),
+    uniqueIndex('users_legacy_id_unique').on(table.legacyId),
+  ],
+);
+
+export const families = pgTable(
+  'families',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    ownerUserId: text('owner_user_id')
+      .notNull()
+      .references(() => users.id),
+    inviteToken: text('invite_token').notNull(),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('families_invite_token_unique').on(table.inviteToken),
+    index('families_owner_user_id_idx').on(table.ownerUserId),
+  ],
+);
+
+export const familyMembers = pgTable(
+  'family_members',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    displayName: text('display_name').notNull(),
+    joinedAt: ms('joined_at').notNull(),
+    invitedBy: text('invited_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (table) => [
+    uniqueIndex('family_members_family_user_unique').on(
+      table.familyId,
+      table.userId,
+    ),
+    index('family_members_user_id_idx').on(table.userId),
+    check(
+      'family_members_role_check',
+      sql`${table.role} in ('admin', 'user')`,
+    ),
+  ],
+);
+
+// ─── Files (R2 object metadata) ─────────────────────────────────────
+
+/**
+ * Metadata for an R2 object. `id` is the Convex storage ID and doubles as the
+ * R2 key, so migrated photo references need no rewriting.
+ */
+export const files = pgTable(
+  'files',
+  {
+    id: text('id').primaryKey(),
+    key: text('key').notNull(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    uploadedBy: text('uploaded_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    contentType: text('content_type').notNull(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    status: text('status').notNull().default('ready'),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('files_key_unique').on(table.key),
+    index('files_family_id_idx').on(table.familyId),
+    check('files_status_check', sql`${table.status} in ('pending', 'ready')`),
+  ],
+);
+
+/**
+ * Object metadata for an image the recipe worker uploaded before it knows the
+ * import job (and therefore the family). `/recipe-worker/complete` promotes
+ * the row into `files` with the job's family; `files` itself stays NOT NULL on
+ * `family_id`, so the worker cannot create unowned file rows directly.
+ */
+export const pendingFiles = pgTable(
+  'pending_files',
+  {
+    id: text('id').primaryKey(),
+    contentType: text('content_type').notNull(),
+    size: bigint('size', { mode: 'number' }).notNull(),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [index('pending_files_created_at_idx').on(table.createdAt)],
+);
+
+// ─── Wiki pages + links ─────────────────────────────────────────────
+
+export const pages = pgTable(
+  'pages',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    titleLocale: text('title_locale'),
+    slug: text('slug').notNull(),
+    type: text('type').notNull(),
+    content: text('content').notNull(),
+    contentLocale: text('content_locale'),
+    location: text('location'),
+    locationLocale: text('location_locale'),
+    photoId: text('photo_id').references(() => files.id, {
+      onDelete: 'set null',
+    }),
+    thumbnailPhotoId: text('thumbnail_photo_id').references(() => files.id, {
+      onDelete: 'set null',
+    }),
+    pinnedToToday: boolean('pinned_to_today'),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedBy: text('updated_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('pages_family_slug_unique').on(table.familyId, table.slug),
+    index('pages_family_title_idx').on(table.familyId, table.title),
+    index('pages_family_type_updated_at_idx').on(
+      table.familyId,
+      table.type,
+      table.updatedAt,
+    ),
+    index('pages_family_type_pinned_idx').on(
+      table.familyId,
+      table.type,
+      table.pinnedToToday,
+    ),
+    check('pages_type_check', sql`${table.type} in ('item', 'rule')`),
+  ],
+);
+
+export const links = pgTable(
+  'links',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    sourcePageId: text('source_page_id')
+      .notNull()
+      .references(() => pages.id, { onDelete: 'cascade' }),
+    targetTitle: text('target_title').notNull(),
+    targetPageId: text('target_page_id').references(() => pages.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (table) => [
+    index('links_source_page_id_idx').on(table.sourcePageId),
+    index('links_family_target_title_idx').on(
+      table.familyId,
+      table.targetTitle,
+    ),
+  ],
+);
+
+// ─── Routines + completions ─────────────────────────────────────────
+
+export const routines = pgTable(
+  'routines',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    titleLocale: text('title_locale'),
+    description: text('description'),
+    descriptionLocale: text('description_locale'),
+    frequency: text('frequency').notNull(),
+    dayOfWeek: integer('day_of_week'),
+    dayOfMonth: integer('day_of_month'),
+    pageId: text('page_id').references(() => pages.id, {
+      onDelete: 'set null',
+    }),
+    sortOrder: integer('sort_order').notNull().default(0),
+    isActive: boolean('is_active').notNull().default(true),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (table) => [
+    index('routines_family_active_frequency_idx').on(
+      table.familyId,
+      table.isActive,
+      table.frequency,
+    ),
+    check(
+      'routines_frequency_check',
+      sql`${table.frequency} in ('daily', 'weekly', 'monthly')`,
+    ),
+  ],
+);
+
+export const routineCompletions = pgTable(
+  'routine_completions',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    routineId: text('routine_id')
+      .notNull()
+      .references(() => routines.id, { onDelete: 'cascade' }),
+    date: text('date').notNull(),
+    completedBy: text('completed_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (table) => [
+    uniqueIndex('routine_completions_routine_date_unique').on(
+      table.routineId,
+      table.date,
+    ),
+    index('routine_completions_family_date_idx').on(
+      table.familyId,
+      table.date,
+    ),
+  ],
+);
+
+// ─── One-off tasks ──────────────────────────────────────────────────
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    titleLocale: text('title_locale'),
+    note: text('note'),
+    noteLocale: text('note_locale'),
+    status: text('status').notNull(),
+    dueDate: text('due_date'),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    completedAt: ms('completed_at'),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [
+    index('tasks_family_status_due_date_idx').on(
+      table.familyId,
+      table.status,
+      table.dueDate,
+    ),
+    index('tasks_family_status_completed_at_idx').on(
+      table.familyId,
+      table.status,
+      table.completedAt,
+    ),
+    check('tasks_status_check', sql`${table.status} in ('pending', 'done')`),
+  ],
+);
+
+// ─── Recipes + imports ──────────────────────────────────────────────
+
+export const recipes = pgTable(
+  'recipes',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    titleLocale: text('title_locale'),
+    status: text('status').notNull(),
+    sourceUrl: text('source_url').notNull(),
+    normalizedSourceUrl: text('normalized_source_url').notNull(),
+    sourceType: text('source_type').notNull(),
+    sourceDomain: text('source_domain').notNull(),
+    sourceName: text('source_name'),
+    sourceImageUrl: text('source_image_url'),
+    sourceImageStorageId: text('source_image_storage_id').references(
+      () => files.id,
+      { onDelete: 'set null' },
+    ),
+    sourceLanguage: text('source_language'),
+    notes: text('notes'),
+    notesLocale: text('notes_locale'),
+    searchText: text('search_text').notNull(),
+    ingredientCount: integer('ingredient_count').notNull(),
+    stepCount: integer('step_count').notNull(),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    updatedBy: text('updated_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+    reviewedAt: ms('reviewed_at'),
+    manuallyEditedAt: ms('manually_edited_at'),
+  },
+  (table) => [
+    index('recipes_family_id_idx').on(table.familyId),
+    index('recipes_family_status_updated_at_idx').on(
+      table.familyId,
+      table.status,
+      table.updatedAt,
+    ),
+    index('recipes_family_normalized_source_url_idx').on(
+      table.familyId,
+      table.normalizedSourceUrl,
+    ),
+    check('recipes_status_check', sql`${table.status} in ('draft', 'published')`),
+    check(
+      'recipes_source_type_check',
+      sql`${table.sourceType} in ('tiktok', 'instagram', 'youtube', 'website')`,
+    ),
+  ],
+);
+
+export const recipeIngredients = pgTable(
+  'recipe_ingredients',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    recipeId: text('recipe_id')
+      .notNull()
+      .references(() => recipes.id, { onDelete: 'cascade' }),
+    section: text('section'),
+    text: text('text').notNull(),
+    sourceLocale: text('source_locale'),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (table) => [
+    index('recipe_ingredients_family_id_idx').on(table.familyId),
+    index('recipe_ingredients_recipe_sort_order_idx').on(
+      table.recipeId,
+      table.sortOrder,
+    ),
+  ],
+);
+
+export const recipeSteps = pgTable(
+  'recipe_steps',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    recipeId: text('recipe_id')
+      .notNull()
+      .references(() => recipes.id, { onDelete: 'cascade' }),
+    section: text('section'),
+    text: text('text').notNull(),
+    sourceLocale: text('source_locale'),
+    sortOrder: integer('sort_order').notNull(),
+  },
+  (table) => [
+    index('recipe_steps_family_id_idx').on(table.familyId),
+    index('recipe_steps_recipe_sort_order_idx').on(
+      table.recipeId,
+      table.sortOrder,
+    ),
+  ],
+);
+
+export const recipeImportJobs = pgTable(
+  'recipe_import_jobs',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    recipeId: text('recipe_id')
+      .notNull()
+      .references(() => recipes.id, { onDelete: 'cascade' }),
+    sourceUrl: text('source_url').notNull(),
+    normalizedSourceUrl: text('normalized_source_url').notNull(),
+    sourceType: text('source_type').notNull(),
+    sourceDomain: text('source_domain').notNull(),
+    targetLocale: text('target_locale'),
+    pipelineVersion: integer('pipeline_version'),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status').notNull(),
+    stage: text('stage').notNull(),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    leaseToken: text('lease_token'),
+    leaseExpiresAt: ms('lease_expires_at'),
+    lastErrorCode: text('last_error_code'),
+    lastErrorMessage: text('last_error_message'),
+    createdAt: ms('created_at').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [
+    index('recipe_import_jobs_family_id_idx').on(table.familyId),
+    index('recipe_import_jobs_family_created_at_idx').on(
+      table.familyId,
+      table.createdAt,
+    ),
+    index('recipe_import_jobs_status_created_at_idx').on(
+      table.status,
+      table.createdAt,
+    ),
+    index('recipe_import_jobs_status_lease_expires_at_idx').on(
+      table.status,
+      table.leaseExpiresAt,
+    ),
+    index('recipe_import_jobs_family_normalized_source_url_idx').on(
+      table.familyId,
+      table.normalizedSourceUrl,
+    ),
+    check(
+      'recipe_import_jobs_status_check',
+      sql`${table.status} in ('queued', 'processing', 'needs_review', 'failed', 'published')`,
+    ),
+    check(
+      'recipe_import_jobs_stage_check',
+      sql`${table.stage} in ('queued', 'reading_source', 'reading_caption', 'transcribing', 'extracting_recipe', 'needs_review', 'failed', 'published')`,
+    ),
+  ],
+);
+
+// ─── Shopping ───────────────────────────────────────────────────────
+
+export const groceryItems = pgTable(
+  'grocery_items',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    nameLocale: text('name_locale'),
+    count: integer('count'),
+    /** Legacy free-text quantity kept for migrated rows; new writes use count. */
+    quantity: text('quantity'),
+    status: text('status').notNull(),
+    addedBy: text('added_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    boughtAt: ms('bought_at'),
+    boughtBy: text('bought_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [
+    index('grocery_items_family_status_created_at_idx').on(
+      table.familyId,
+      table.status,
+      table.createdAt,
+    ),
+    index('grocery_items_family_status_bought_at_idx').on(
+      table.familyId,
+      table.status,
+      table.boughtAt,
+    ),
+    check(
+      'grocery_items_status_check',
+      sql`${table.status} in ('pending', 'bought')`,
+    ),
+  ],
+);
+
+// ─── Profiles + translations ────────────────────────────────────────
+
+export const userProfiles = pgTable(
+  'user_profiles',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    displayName: text('display_name').notNull(),
+    locale: text('locale').notNull().default('en'),
+    timezone: text('timezone').notNull().default('Asia/Singapore'),
+    currentFamilyId: text('current_family_id').references(() => families.id, {
+      onDelete: 'set null',
+    }),
+    autoTranslateEnabled: boolean('auto_translate_enabled')
+      .notNull()
+      .default(false),
+    /** Present only for accounts that sign in with username/password. */
+    username: text('username'),
+  },
+  (table) => [
+    uniqueIndex('user_profiles_user_id_unique').on(table.userId),
+    uniqueIndex('user_profiles_username_unique').on(table.username),
+  ],
+);
+
+/**
+ * On-demand translation cache. The four-state Convex union is flattened into
+ * `status` plus nullable result/error columns.
+ */
+export const contentTranslations = pgTable(
+  'content_translations',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id').notNull(),
+    field: text('field').notNull(),
+    targetLocale: text('target_locale').notNull(),
+    sourceHash: text('source_hash').notNull(),
+    generation: bigint('generation', { mode: 'number' }).notNull().default(0),
+    status: text('status').notNull(),
+    detectedSourceLocale: text('detected_source_locale'),
+    normalizedSource: text('normalized_source'),
+    translatedText: text('translated_text'),
+    provider: text('provider'),
+    model: text('model'),
+    errorCode: text('error_code'),
+    retryAfter: ms('retry_after'),
+    leaseExpiresAt: ms('lease_expires_at'),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('content_translations_identity_unique').on(
+      table.familyId,
+      table.entityType,
+      table.entityId,
+      table.field,
+      table.targetLocale,
+    ),
+    index('content_translations_family_locale_status_idx').on(
+      table.familyId,
+      table.targetLocale,
+      table.status,
+    ),
+    index('content_translations_status_lease_expires_at_idx').on(
+      table.status,
+      table.leaseExpiresAt,
+    ),
+    check(
+      'content_translations_entity_type_check',
+      sql`${table.entityType} in ('task', 'routine', 'page', 'groceryItem', 'recipe', 'recipeIngredient', 'recipeStep')`,
+    ),
+    check(
+      'content_translations_field_check',
+      sql`${table.field} in ('title', 'note', 'description', 'content', 'location', 'name', 'notes', 'text')`,
+    ),
+    check(
+      'content_translations_status_check',
+      sql`${table.status} in ('pending', 'ready', 'source_is_target', 'failed')`,
+    ),
+  ],
+);
+
+// ─── API keys ───────────────────────────────────────────────────────
+
+export const apiKeys = pgTable(
+  'api_keys',
+  {
+    id: text('id').primaryKey(),
+    /** SHA-256 of the secret; the plaintext is never stored. */
+    keyHash: text('key_hash').notNull(),
+    keyPrefix: text('key_prefix'),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    label: text('label'),
+    createdBy: text('created_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: ms('created_at').notNull(),
+    revokedAt: ms('revoked_at'),
+  },
+  (table) => [
+    uniqueIndex('api_keys_key_hash_unique').on(table.keyHash),
+    index('api_keys_family_id_idx').on(table.familyId),
+  ],
+);
+
+// ─── Account deletion audit ─────────────────────────────────────────
+
+/**
+ * Optional audit trail for account deletion. `user_id` deliberately has no FK:
+ * the row must outlive the deleted user row.
+ */
+export const deletionRequests = pgTable(
+  'deletion_requests',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    requestedAt: ms('requested_at').notNull(),
+    completedAt: ms('completed_at'),
+  },
+  (table) => [index('deletion_requests_user_id_idx').on(table.userId)],
+);

@@ -1,4 +1,4 @@
-import type { Id } from '@convex/_generated/dataModel'
+import type { Id } from '@/data/hooks'
 import { createPhotoThumbnail } from '@/lib/image'
 
 export interface UploadedPhoto {
@@ -6,7 +6,19 @@ export interface UploadedPhoto {
   thumbnailStorageId?: Id<'_storage'>
 }
 
-export type GenerateUploadUrl = () => Promise<string>
+/**
+ * Uploads one blob and resolves with the server-owned file ID.
+ *
+ * The web app posts the bytes to `POST /api/v1/files`; there is no
+ * client-generated presigned URL in the new API.
+ */
+export type UploadFile = (blob: Blob, contentType: string) => Promise<Id<'_storage'>>
+
+/**
+ * Legacy name kept for the `PhotoCapture` prop; prefer `UploadFile` in new
+ * code. The shape is an uploader, not a URL generator.
+ */
+export type GenerateUploadUrl = UploadFile
 
 /**
  * Canonical upload path for user-provided photos.
@@ -17,22 +29,27 @@ export type GenerateUploadUrl = () => Promise<string>
  */
 export async function uploadPhotoWithThumbnail(
   file: File,
-  generateUploadUrl: GenerateUploadUrl,
+  upload: UploadFile,
   uploadFailedMessage = 'Photo upload failed',
 ): Promise<UploadedPhoto> {
   // Start decoding while the original is uploading so large camera photos do
   // not pay both operations serially.
   const thumbnailPromise = createPhotoThumbnail(file).catch(() => null)
-  const storageId = await uploadBlob(file, file.type, generateUploadUrl, uploadFailedMessage)
+  const storageId = await uploadWithMessage(
+    upload,
+    file,
+    file.type || 'image/jpeg',
+    uploadFailedMessage,
+  )
   const thumbnail = await thumbnailPromise
 
   if (!thumbnail) return { storageId }
 
   try {
-    const thumbnailStorageId = await uploadBlob(
+    const thumbnailStorageId = await uploadWithMessage(
+      upload,
       thumbnail,
       'image/jpeg',
-      generateUploadUrl,
       uploadFailedMessage,
     )
     return { storageId, thumbnailStorageId }
@@ -43,19 +60,15 @@ export async function uploadPhotoWithThumbnail(
   }
 }
 
-async function uploadBlob(
+async function uploadWithMessage(
+  upload: UploadFile,
   blob: Blob,
   contentType: string,
-  generateUploadUrl: GenerateUploadUrl,
   uploadFailedMessage: string,
 ): Promise<Id<'_storage'>> {
-  const postUrl = await generateUploadUrl()
-  const response = await fetch(postUrl, {
-    method: 'POST',
-    headers: contentType ? { 'Content-Type': contentType } : undefined,
-    body: blob,
-  })
-  if (!response.ok) throw new Error(uploadFailedMessage)
-  const { storageId } = (await response.json()) as { storageId: Id<'_storage'> }
-  return storageId
+  try {
+    return await upload(blob, contentType)
+  } catch {
+    throw new Error(uploadFailedMessage)
+  }
 }

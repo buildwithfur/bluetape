@@ -1,0 +1,2 @@
+{"_creationTime":1700000040000,"_id":"grocery_1","addedBy":"convex_user_1","count":2,"createdAt":1700000040000,"familyId":"family_1","name":"Milk","status":"pending"}
+{"_creationTime":1700000041000,"_id":"grocery_2","addedBy":"convex_user_1","boughtAt":1700000042000,"boughtBy":"convex_user_2","createdAt":1700000041000,"familyId":"family_1","name":"Bread","quantity":"1 loaf","status":"bought"}

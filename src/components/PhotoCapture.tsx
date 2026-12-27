@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, UploadSimple, X, Spinner } from '@phosphor-icons/react'
 import { cn } from '@/lib/cn'
-import type { Id } from '@convex/_generated/dataModel'
+import type { Id } from '@/data/types'
 import { uploadPhotoWithThumbnail, type GenerateUploadUrl, type UploadedPhoto } from '@/lib/photo-upload'
 
 export type { UploadedPhoto } from '@/lib/photo-upload'

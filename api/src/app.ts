@@ -1,0 +1,302 @@
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import { requestId } from 'hono/request-id';
+import type { AuthProvider } from './auth/provider.js';
+import type { DeleteClerkUser } from './auth/clerkAdmin.js';
+import { authMiddleware, type AppEnv } from './auth/middleware.js';
+import type { Database } from './db/client.js';
+import { AppError } from './lib/errors.js';
+import { createAccountRoutes } from './routes/account.js';
+import { createApiKeyRoutes } from './routes/apiKeys.js';
+import { createClerkWebhookRoutes } from './routes/clerkWebhook.js';
+import {
+  createFamilyRoutes,
+  createInviteLookupRoutes,
+  createInviteRoutes,
+} from './routes/families.js';
+import { createMemberRoutes } from './routes/members.js';
+import { createFileRoutes } from './routes/files.js';
+import { createPageRoutes } from './routes/pages.js';
+import { createRoutineRoutes } from './routes/routines.js';
+import { createCompletionRoutes, createRoutineCompletionRoutes } from './routes/completions.js';
+import { createTaskRoutes } from './routes/tasks.js';
+import { createGroceryRoutes } from './routes/grocery.js';
+import { createProfileRoutes } from './routes/profile.js';
+import { createPublicApiRoutes } from './routes/publicApi.js';
+import {
+  createRecipeWorkerRoutes,
+  RECIPE_WORKER_ROUTE_PREFIX,
+} from './routes/recipeWorker.js';
+import { createRecipeRoutes } from './routes/recipes.js';
+import { createSearchRoutes } from './routes/search.js';
+import { createWikiRoutes } from './routes/wiki.js';
+import { createSyncRoutes, createTodayRoutes } from './routes/today.js';
+import { createTranslationRoutes } from './routes/translations.js';
+import type { R2Storage } from './storage/r2.js';
+import { APP_VERSION } from './version.js';
+
+/** Resolves when the database answers; rejects when it does not. */
+export type CheckDb = () => Promise<void>;
+
+export interface AppOptions {
+  checkDb: CheckDb;
+  db: Database;
+  authProvider: AuthProvider;
+  /** Optional until R2 is configured; file routes are omitted without it. */
+  fileStorage?: R2Storage;
+  /**
+   * Clerk Backend API delete used by `DELETE /api/v1/account`. Injected so
+   * tests never call Clerk; omitted when Clerk admin is not configured.
+   */
+  deleteClerkUser?: DeleteClerkUser;
+  /**
+   * Svix signing secret for the Clerk webhook. Falls back to
+   * `CLERK_WEBHOOK_SIGNING_SECRET` at request time when omitted.
+   */
+  clerkWebhookSigningSecret?: string;
+  /**
+   * Directory holding the built web app (Vite `dist/`). When set, the API
+   * serves the SPA from the same origin; when omitted the app is API-only.
+   */
+  webRoot?: string;
+  version?: string;
+}
+
+const API_ROUTE_PREFIXES = ['/api', '/recipe-worker'] as const;
+
+/** True for `/api`, `/api/...`, `/recipe-worker` and `/recipe-worker/...`. */
+function isApiPath(path: string): boolean {
+  return API_ROUTE_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+}
+
+/**
+ * Paths with a file extension are asset requests. A missing asset must not
+ * fall back to `index.html`, or a deleted chunk would return HTML with a 200.
+ */
+function looksLikeFile(path: string): boolean {
+  const lastSegment = path.slice(path.lastIndexOf('/') + 1);
+  return lastSegment.includes('.');
+}
+
+interface ApiErrorBody {
+  error: {
+    code: string;
+    message: string;
+    requestId?: string;
+    details?: unknown;
+  };
+}
+
+const STATUS_CODES: Record<number, string> = {
+  400: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not_found',
+  409: 'conflict',
+  422: 'unprocessable_entity',
+  429: 'rate_limited',
+  501: 'not_implemented',
+};
+
+function errorCodeFor(status: number): string {
+  return (
+    STATUS_CODES[status] ??
+    (status >= 500 ? 'internal_error' : 'request_failed')
+  );
+}
+
+function errorBody(
+  code: string,
+  message: string,
+  requestIdValue: string | undefined,
+  details?: unknown,
+): ApiErrorBody {
+  return {
+    error: {
+      code,
+      message,
+      ...(requestIdValue ? { requestId: requestIdValue } : {}),
+      ...(details !== undefined ? { details } : {}),
+    },
+  };
+}
+
+/**
+ * Builds the HTTP app. Database access and the auth provider are injected so
+ * tests can use a real test database and a test-only provider.
+ */
+export function createApp({
+  checkDb,
+  db,
+  authProvider,
+  fileStorage,
+  deleteClerkUser,
+  clerkWebhookSigningSecret,
+  webRoot,
+  version = APP_VERSION,
+}: AppOptions) {
+  const app = new Hono<AppEnv>();
+
+  app.use(requestId());
+  app.use(async (c, next) => {
+    const startedAt = performance.now();
+    let status = 500;
+
+    try {
+      await next();
+      status = c.res.status;
+    } catch (error) {
+      status = error instanceof HTTPException ? error.status : 500;
+      throw error;
+    } finally {
+      console.log(
+        JSON.stringify({
+          level: status >= 500 ? 'error' : 'info',
+          msg: 'request',
+          requestId: c.get('requestId'),
+          method: c.req.method,
+          path: c.req.path,
+          status,
+          durationMs: Math.round(performance.now() - startedAt),
+        }),
+      );
+    }
+  });
+
+  app.get('/health', async (c) => {
+    try {
+      await checkDb();
+      return c.json({ ok: true, db: 'ok' as const, version });
+    } catch {
+      return c.json({ ok: false, db: 'error' as const, version }, 503);
+    }
+  });
+
+  // Public invite lookup: mounted before the auth middleware because it is a
+  // bearer-capability lookup, not a family-scoped read.
+  app.route('/api/v1/invites', createInviteLookupRoutes(db));
+
+  // API-key surface: must bypass Clerk auth and resolve its own family.
+  app.route('/api/v1/public', createPublicApiRoutes(db));
+
+  // Clerk calls this server-to-server. It verifies the Svix signature over the
+  // raw body itself, so it must be mounted before the session middleware.
+  app.route(
+    '/api/v1/webhooks/clerk',
+    createClerkWebhookRoutes(db, {
+      signingSecret: clerkWebhookSigningSecret,
+    }),
+  );
+
+  // Everything else under /api/v1 fails closed without an authenticated user.
+  app.use('/api/v1/*', authMiddleware(authProvider));
+
+  app.route('/api/v1/profile', createProfileRoutes(db));
+  app.route('/api/v1/account', createAccountRoutes(db, { deleteClerkUser }));
+  app.route('/api/v1/families', createFamilyRoutes(db));
+  app.route('/api/v1/families', createMemberRoutes(db));
+  app.route('/api/v1/invites', createInviteRoutes(db));
+  app.route('/api/v1', createApiKeyRoutes(db));
+  app.route('/api/v1', createSyncRoutes(db));
+  app.route('/api/v1/today', createTodayRoutes(db));
+  app.route('/api/v1/pages', createPageRoutes(db));
+  app.route('/api/v1/routines', createRoutineRoutes(db));
+  app.route('/api/v1/routines', createRoutineCompletionRoutes(db));
+  app.route('/api/v1/routine-completions', createCompletionRoutes(db));
+  app.route('/api/v1/tasks', createTaskRoutes(db));
+  app.route('/api/v1/grocery-items', createGroceryRoutes(db));
+  app.route('/api/v1/wiki', createWikiRoutes(db));
+  app.route('/api/v1/search', createSearchRoutes(db));
+  app.route('/api/v1', createRecipeRoutes(db));
+  app.route('/api/v1/translations', createTranslationRoutes(db));
+  if (fileStorage) {
+    app.route('/api/v1/files', createFileRoutes(db, { storage: fileStorage }));
+    app.route(
+      RECIPE_WORKER_ROUTE_PREFIX,
+      createRecipeWorkerRoutes(db, { storage: fileStorage }),
+    );
+  }
+
+  // Same-origin web hosting (production). Mounted after every API route so
+  // `/api/*` and `/recipe-worker/*` win; the static middleware never touches
+  // those prefixes, so an unknown API path keeps the JSON 404 below instead of
+  // returning `index.html` with a 200.
+  if (webRoot) {
+    const serveFile = serveStatic({ root: webRoot });
+    const serveSpaShell = serveStatic({ root: webRoot, path: 'index.html' });
+
+    // Store-required public legal/support pages. These are plain HTML, not
+    // the app shell, and stay reachable without authentication.
+    app.get('/privacy', serveStatic({ root: webRoot, path: 'privacy.html' }));
+    app.get('/support', serveStatic({ root: webRoot, path: 'support.html' }));
+    app.get('/terms', serveStatic({ root: webRoot, path: 'terms.html' }));
+
+    app.use('*', async (c, next) => {
+      if (isApiPath(c.req.path)) {
+        return next();
+      }
+      return serveFile(c, next);
+    });
+
+    // Client-side routes (`/today`, `/shopping`, ...) get the SPA shell.
+    // Asset requests that missed on disk deliberately fall through to a 404.
+    app.on(['GET', 'HEAD'], '*', (c, next) => {
+      if (isApiPath(c.req.path) || looksLikeFile(c.req.path)) {
+        return next();
+      }
+      c.header('Cache-Control', 'no-cache');
+      return serveSpaShell(c, next);
+    });
+  }
+
+  app.notFound((c) => {
+    const requestIdValue = c.get('requestId');
+    c.header('X-Request-Id', requestIdValue);
+    return c.json(errorBody('not_found', 'Route not found', requestIdValue), 404);
+  });
+
+  app.onError((error, c) => {
+    const requestIdValue = c.get('requestId');
+    c.header('X-Request-Id', requestIdValue);
+
+    if (error instanceof AppError) {
+      return c.json(
+        errorBody(
+          error.code,
+          error.message,
+          requestIdValue,
+          error.details,
+        ),
+        error.status,
+      );
+    }
+
+    if (error instanceof HTTPException) {
+      return c.json(
+        errorBody(errorCodeFor(error.status), error.message, requestIdValue),
+        error.status,
+      );
+    }
+
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        msg: 'unhandled_error',
+        requestId: requestIdValue,
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+      }),
+    );
+
+    return c.json(
+      errorBody('internal_error', 'Internal server error', requestIdValue),
+      500,
+    );
+  });
+
+  return app;
+}

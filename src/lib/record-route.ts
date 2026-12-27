@@ -1,4 +1,4 @@
-import type { Doc } from '@convex/_generated/dataModel'
+import type { Doc } from '@/data/types'
 
 export type RecordKind = 'item' | 'rule' | 'task' | 'routine' | 'shopping' | 'recipe'
 

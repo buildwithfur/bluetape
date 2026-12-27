@@ -1,0 +1,453 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { and, eq } from 'drizzle-orm';
+import type {
+  AcceptInviteInput,
+  AcceptInviteResult,
+  FamilyDetail,
+  FamilyMember,
+  FamilySummary,
+  InviteLookup,
+} from '@bluetape/core/contracts';
+import type { Database } from '../db/client.js';
+import { families, familyMembers, userProfiles } from '../db/schema.js';
+import type { FamilyRole } from '../auth/context.js';
+import { AppError } from '../lib/errors.js';
+import {
+  assertFamily,
+  ensureUserRow,
+  getMembership,
+  getProfile,
+  requireMember,
+  requireOwner,
+  requireProfile,
+  roleFor,
+  type FamilyRow,
+  type MembershipRow,
+} from './permissions.js';
+
+function generateInviteToken(): string {
+  return randomBytes(16).toString('base64url');
+}
+
+function requireFamilyName(value: string): string {
+  const name = value.trim();
+  if (!name) {
+    throw new AppError(400, 'bad_request', 'Family name cannot be empty');
+  }
+  return name;
+}
+
+function toSummary(
+  family: FamilyRow,
+  membership: MembershipRow,
+  userId: string,
+  currentFamilyId: string | null,
+): FamilySummary {
+  return {
+    id: family.id,
+    name: family.name,
+    ownerUserId: family.ownerUserId,
+    createdAt: family.createdAt,
+    role: roleFor(family, membership, userId),
+    displayName: membership.displayName,
+    current: currentFamilyId === family.id,
+  };
+}
+
+function toDetail(
+  family: FamilyRow,
+  membership: MembershipRow,
+  userId: string,
+  currentFamilyId: string | null,
+  ownerLocale: string,
+): FamilyDetail {
+  const role = roleFor(family, membership, userId);
+  return {
+    ...toSummary(family, membership, userId, currentFamilyId),
+    // An invite token is a bearer capability: only owner/admin receive it.
+    inviteToken: role === 'user' ? null : family.inviteToken,
+    ownerLocale,
+  };
+}
+
+async function ownerLocale(db: Database, ownerUserId: string): Promise<string> {
+  const profile = await getProfile(db, ownerUserId);
+  return profile?.locale ?? 'en';
+}
+
+async function loadFamilyByToken(
+  db: Database,
+  token: string,
+): Promise<FamilyRow> {
+  const [family] = await db
+    .select()
+    .from(families)
+    .where(eq(families.inviteToken, token))
+    .limit(1);
+  if (!family) {
+    throw new AppError(404, 'not_found', 'Invite link is invalid or expired');
+  }
+  return family;
+}
+
+async function loadMembership(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<MembershipRow> {
+  const membership = await getMembership(db, familyId, userId);
+  if (!membership) {
+    throw new AppError(404, 'not_found', 'User is not a member of this family');
+  }
+  assertFamily(membership.familyId, familyId);
+  return membership;
+}
+
+/** Families the user belongs to, with the role they hold in each. */
+export async function listMine(
+  db: Database,
+  userId: string,
+): Promise<FamilySummary[]> {
+  const profile = await getProfile(db, userId);
+  const rows = await db
+    .select({ family: families, membership: familyMembers })
+    .from(familyMembers)
+    .innerJoin(families, eq(familyMembers.familyId, families.id))
+    .where(eq(familyMembers.userId, userId))
+    .orderBy(familyMembers.joinedAt);
+
+  return rows.map(({ family, membership }) =>
+    toSummary(family, membership, userId, profile?.currentFamilyId ?? null),
+  );
+}
+
+export async function getFamily(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<FamilyDetail> {
+  const { family, membership } = await requireMember(db, familyId, userId);
+  const profile = await getProfile(db, userId);
+  return toDetail(
+    family,
+    membership,
+    userId,
+    profile?.currentFamilyId ?? null,
+    await ownerLocale(db, family.ownerUserId),
+  );
+}
+
+export async function getByInviteToken(
+  db: Database,
+  token: string,
+  userId?: string,
+): Promise<InviteLookup> {
+  const family = await loadFamilyByToken(db, token);
+  const membership = userId
+    ? await getMembership(db, family.id, userId)
+    : null;
+  return {
+    familyId: family.id,
+    name: family.name,
+    isMember: membership !== null,
+  };
+}
+
+/**
+ * Creates the family, the owner's admin membership, and points the owner's
+ * `currentFamilyId` at it in one transaction.
+ */
+export async function createFamily(
+  db: Database,
+  userId: string,
+  input: { name: string },
+): Promise<FamilyDetail> {
+  const profile = await requireProfile(db, userId);
+  const name = requireFamilyName(input.name);
+  const familyId = randomUUID();
+  const inviteToken = generateInviteToken();
+  const now = Date.now();
+
+  const { family, membership } = await db.transaction(async (tx) => {
+    const [createdFamily] = await tx
+      .insert(families)
+      .values({
+        id: familyId,
+        name,
+        ownerUserId: userId,
+        inviteToken,
+        createdAt: now,
+      })
+      .returning();
+
+    const [createdMembership] = await tx
+      .insert(familyMembers)
+      .values({
+        id: randomUUID(),
+        familyId,
+        userId,
+        role: 'admin',
+        displayName: profile.displayName,
+        joinedAt: now,
+        invitedBy: null,
+      })
+      .returning();
+
+    await tx
+      .update(userProfiles)
+      .set({ currentFamilyId: familyId })
+      .where(eq(userProfiles.userId, userId));
+
+    return { family: createdFamily, membership: createdMembership };
+  });
+
+  return toDetail(family, membership, userId, familyId, profile.locale);
+}
+
+export async function renameFamily(
+  db: Database,
+  familyId: string,
+  userId: string,
+  input: { name: string },
+): Promise<FamilyDetail> {
+  await requireOwner(db, familyId, userId);
+  const name = requireFamilyName(input.name);
+  await db.update(families).set({ name }).where(eq(families.id, familyId));
+  return getFamily(db, familyId, userId);
+}
+
+/** Deletes the family; every family-scoped table cascades from the FK. */
+export async function removeFamily(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<void> {
+  await requireOwner(db, familyId, userId);
+  await db.delete(families).where(eq(families.id, familyId));
+}
+
+export async function setCurrentFamily(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<FamilyDetail> {
+  await requireMember(db, familyId, userId);
+  await requireProfile(db, userId);
+  await db
+    .update(userProfiles)
+    .set({ currentFamilyId: familyId })
+    .where(eq(userProfiles.userId, userId));
+  return getFamily(db, familyId, userId);
+}
+
+export async function regenerateInviteToken(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<{ inviteToken: string }> {
+  await requireOwner(db, familyId, userId);
+  const inviteToken = generateInviteToken();
+  await db
+    .update(families)
+    .set({ inviteToken })
+    .where(eq(families.id, familyId));
+  return { inviteToken };
+}
+
+/**
+ * Joins by invite token. Idempotent: an existing member only gets their
+ * `currentFamilyId` pointed at the family; no role is ever self-assigned.
+ */
+export async function acceptInvite(
+  db: Database,
+  userId: string,
+  token: string,
+  input: AcceptInviteInput = {},
+): Promise<AcceptInviteResult> {
+  const family = await loadFamilyByToken(db, token);
+  const profile = await getProfile(db, userId);
+  const existing = await getMembership(db, family.id, userId);
+
+  if (existing) {
+    await db
+      .update(userProfiles)
+      .set({ currentFamilyId: family.id })
+      .where(eq(userProfiles.userId, userId));
+    return {
+      familyId: family.id,
+      alreadyMember: true,
+      role: roleFor(family, existing, userId),
+    };
+  }
+
+  const displayName =
+    input.displayName?.trim() || profile?.displayName || 'Member';
+  const joinedAt = Date.now();
+
+  await ensureUserRow(db, userId);
+
+  const inserted = await db.transaction(async (tx) => {
+    const [membership] = await tx
+      .insert(familyMembers)
+      .values({
+        id: randomUUID(),
+        familyId: family.id,
+        userId,
+        role: 'user',
+        displayName,
+        joinedAt,
+        invitedBy: family.ownerUserId,
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    await tx
+      .update(userProfiles)
+      .set({ currentFamilyId: family.id })
+      .where(eq(userProfiles.userId, userId));
+
+    return membership;
+  });
+
+  if (inserted) {
+    return {
+      familyId: family.id,
+      alreadyMember: false,
+      role: 'user',
+    };
+  }
+
+  // Concurrent accept: another request won the unique(family_id, user_id).
+  return {
+    familyId: family.id,
+    alreadyMember: true,
+    role: 'user',
+  };
+}
+
+/** A non-owner member leaves, and their active family is cleared if needed. */
+export async function leaveFamily(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<void> {
+  const context = await requireMember(db, familyId, userId);
+  if (context.role === 'owner') {
+    throw new AppError(
+      409,
+      'conflict',
+      'Owner cannot leave; delete the family instead',
+    );
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(familyMembers)
+      .where(
+        and(
+          eq(familyMembers.familyId, familyId),
+          eq(familyMembers.userId, userId),
+        ),
+      );
+    await tx
+      .update(userProfiles)
+      .set({ currentFamilyId: null })
+      .where(
+        and(
+          eq(userProfiles.userId, userId),
+          eq(userProfiles.currentFamilyId, familyId),
+        ),
+      );
+  });
+}
+
+export async function listMembers(
+  db: Database,
+  familyId: string,
+  userId: string,
+): Promise<FamilyMember[]> {
+  const { family } = await requireMember(db, familyId, userId);
+
+  const rows = await db
+    .select({ membership: familyMembers, username: userProfiles.username })
+    .from(familyMembers)
+    .leftJoin(userProfiles, eq(userProfiles.userId, familyMembers.userId))
+    .where(eq(familyMembers.familyId, familyId));
+
+  return rows
+    .map(({ membership, username }) => toMember(family, membership, userId, username))
+    .sort((a, b) =>
+      a.isOwner === b.isOwner ? a.joinedAt - b.joinedAt : a.isOwner ? -1 : 1,
+    );
+}
+
+function toMember(
+  family: FamilyRow,
+  membership: MembershipRow,
+  userId: string,
+  username: string | null,
+): FamilyMember {
+  const isOwner = family.ownerUserId === membership.userId;
+  return {
+    id: membership.id,
+    familyId: membership.familyId,
+    userId: membership.userId,
+    role: isOwner ? 'owner' : (membership.role as FamilyRole),
+    displayName: membership.displayName,
+    joinedAt: membership.joinedAt,
+    invitedBy: membership.invitedBy,
+    username,
+    isOwner,
+    you: membership.userId === userId,
+  };
+}
+
+export async function setMemberRole(
+  db: Database,
+  familyId: string,
+  callerUserId: string,
+  targetUserId: string,
+  role: FamilyRole,
+): Promise<FamilyMember> {
+  const { family } = await requireOwner(db, familyId, callerUserId);
+  if (family.ownerUserId === targetUserId) {
+    throw new AppError(409, 'conflict', "Cannot change the owner's role");
+  }
+
+  const membership = await loadMembership(db, familyId, targetUserId);
+  const [updated] = await db
+    .update(familyMembers)
+    .set({ role })
+    .where(eq(familyMembers.id, membership.id))
+    .returning();
+  const profile = await getProfile(db, targetUserId);
+
+  return toMember(family, updated, callerUserId, profile?.username ?? null);
+}
+
+export async function removeMember(
+  db: Database,
+  familyId: string,
+  callerUserId: string,
+  targetUserId: string,
+): Promise<void> {
+  const { family } = await requireOwner(db, familyId, callerUserId);
+  if (family.ownerUserId === targetUserId) {
+    throw new AppError(409, 'conflict', 'Cannot remove the family owner');
+  }
+
+  const membership = await loadMembership(db, familyId, targetUserId);
+
+  await db.transaction(async (tx) => {
+    await tx.delete(familyMembers).where(eq(familyMembers.id, membership.id));
+    await tx
+      .update(userProfiles)
+      .set({ currentFamilyId: null })
+      .where(
+        and(
+          eq(userProfiles.userId, targetUserId),
+          eq(userProfiles.currentFamilyId, familyId),
+        ),
+      );
+  });
+}

@@ -18,6 +18,7 @@ import type * as files from "../files.js";
 import type * as groceryItems from "../groceryItems.js";
 import type * as http from "../http.js";
 import type * as lib_authSettings from "../lib/authSettings.js";
+import type * as lib_nativeRedirect from "../lib/nativeRedirect.js";
 import type * as lib_sha256 from "../lib/sha256.js";
 import type * as pages from "../pages.js";
 import type * as permissions from "../permissions.js";
@@ -56,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   groceryItems: typeof groceryItems;
   http: typeof http;
   "lib/authSettings": typeof lib_authSettings;
+  "lib/nativeRedirect": typeof lib_nativeRedirect;
   "lib/sha256": typeof lib_sha256;
   pages: typeof pages;
   permissions: typeof permissions;

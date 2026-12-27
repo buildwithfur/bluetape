@@ -1,0 +1,101 @@
+import { z } from 'zod';
+import {
+  familyRoleSchema,
+  familyRoleWithOwnerSchema,
+  idSchema,
+  unixMsSchema,
+} from './common.js';
+
+/**
+ * Family, membership, and invite contracts. The API and both clients share
+ * these shapes; roles are always derived per family (`owner` is never stored
+ * as a `family_members.role`).
+ */
+
+export const familySummarySchema = z.object({
+  id: idSchema,
+  name: z.string().min(1),
+  ownerUserId: idSchema,
+  createdAt: unixMsSchema,
+  role: familyRoleWithOwnerSchema,
+  displayName: z.string().min(1),
+  current: z.boolean(),
+});
+
+/** A family as seen by one of its members. */
+export type FamilySummary = z.infer<typeof familySummarySchema>;
+
+export const familyDetailSchema = familySummarySchema.extend({
+  /**
+   * Bearer capability for invites. Only owners and admins receive it; plain
+   * members always see `null`.
+   */
+  inviteToken: z.string().nullable(),
+  /** The owner's profile locale, used as the family's implicit base language. */
+  ownerLocale: z.string(),
+});
+
+export type FamilyDetail = z.infer<typeof familyDetailSchema>;
+
+export const familyMemberSchema = z.object({
+  id: idSchema,
+  familyId: idSchema,
+  userId: idSchema,
+  role: familyRoleWithOwnerSchema,
+  displayName: z.string().min(1),
+  joinedAt: unixMsSchema,
+  invitedBy: idSchema.nullable(),
+  username: z.string().nullable(),
+  isOwner: z.boolean(),
+  you: z.boolean(),
+});
+
+export type FamilyMember = z.infer<typeof familyMemberSchema>;
+
+export const inviteLookupSchema = z.object({
+  familyId: idSchema,
+  name: z.string().min(1),
+  isMember: z.boolean(),
+});
+
+export type InviteLookup = z.infer<typeof inviteLookupSchema>;
+
+export const inviteTokenResponseSchema = z.object({
+  inviteToken: z.string().min(1),
+});
+
+export type InviteTokenResponse = z.infer<typeof inviteTokenResponseSchema>;
+
+export const acceptInviteResultSchema = z.object({
+  familyId: idSchema,
+  alreadyMember: z.boolean(),
+  role: familyRoleWithOwnerSchema,
+});
+
+export type AcceptInviteResult = z.infer<typeof acceptInviteResultSchema>;
+
+// ─── Request bodies ─────────────────────────────────────────────────
+
+const familyNameSchema = z.string().trim().min(1).max(100);
+
+export const createFamilySchema = z.object({
+  name: familyNameSchema,
+});
+
+export type CreateFamilyInput = z.infer<typeof createFamilySchema>;
+
+export const renameFamilySchema = createFamilySchema;
+
+export type RenameFamilyInput = z.infer<typeof renameFamilySchema>;
+
+export const setMemberRoleSchema = z.object({
+  role: familyRoleSchema,
+});
+
+export type SetMemberRoleInput = z.infer<typeof setMemberRoleSchema>;
+
+export const acceptInviteSchema = z.object({
+  displayName: z.string().trim().min(1).max(100).optional(),
+});
+
+export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;

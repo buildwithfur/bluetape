@@ -13,7 +13,7 @@ import {
   useStorageUrl,
 } from '@/data/hooks'
 import type { PageType } from '@/types'
-import type { Id } from '@convex/_generated/dataModel'
+import type { Id } from '@/data/types'
 import { pagePath } from '@/lib/record-route'
 
 function pageTypeFromQuery(value: string | null): PageType {
