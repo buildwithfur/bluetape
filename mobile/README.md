@@ -34,8 +34,19 @@ npx expo start --dev-client
 Expo Go is not supported for this app: Clerk's native session, Apple sign-in,
 SecureStore and the dev-client module set require a development build.
 
-EAS profiles live in `eas.json` (`development`, `preview`, `production` with
-`autoIncrement`). No build/submit is run from this repo without credentials.
+## Release
+
+`app.json` holds the version, `versionCode` and `buildNumber`. Raise both build
+numbers for every upload to a store.
+
+- Android: `npm run android:bundle` writes an `.aab`. It is signed with the
+  upload key when `~/.gradle/gradle.properties` sets
+  `BLUETAPE_UPLOAD_STORE_FILE`, `BLUETAPE_UPLOAD_STORE_PASSWORD`,
+  `BLUETAPE_UPLOAD_KEY_ALIAS` and `BLUETAPE_UPLOAD_KEY_PASSWORD`. Without them
+  it is signed with the public debug key, which Google Play refuses.
+- Over-the-air updates: `expo-updates` is built in but off until `app.json` has
+  an `updates.url`. The runtime version is a fingerprint of the native code, so
+  an update only reaches builds it can run on.
 
 ## Checks
 
@@ -61,7 +72,6 @@ cd mobile && npx expo-doctor
 
 - Search is not wired to a screen yet (the API supports `/api/v1/search`).
 - Recipe import/review is out of MVP scope.
-- Account deletion is an explanatory entry; the server endpoint is not shipped.
 - Notes show headings and bullets; links in them are not tappable.
 - Locale switching updates i18n and PATCHes `/api/v1/profile`; `id`/`my`
   strings come from the shared locale JSON.

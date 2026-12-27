@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../auth/middleware.js';
 import type { Database } from '../db/client.js';
 import { AppError } from '../lib/errors.js';
+import type { R2Storage } from '../storage/r2.js';
 import { deleteUserAccount, upsertUserFromClerk } from '../services/users.js';
 
 /** Svix replay window: a signature older (or newer) than 5 minutes is stale. */
@@ -11,6 +12,8 @@ const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 export interface ClerkWebhookOptions {
   /** `whsec_…` signing secret; falls back to the environment when omitted. */
   signingSecret?: string;
+  /** Holds the photos of families deleted with their only member. */
+  fileStorage?: R2Storage;
 }
 
 interface ClerkWebhookEvent {
@@ -203,21 +206,7 @@ export function createClerkWebhookRoutes(
     }
 
     if (event.type === 'user.deleted') {
-      const result = await deleteUserAccount(db, event.data.id);
-      if (result.ownedFamilyIds.length > 0) {
-        // A dashboard deletion can race an owner who never transferred
-        // ownership. Deleting the family would destroy household history, and
-        // `families.owner_user_id` blocks removing the identity mirror, so the
-        // family and its `users` row are intentionally left for manual cleanup.
-        console.warn(
-          JSON.stringify({
-            level: 'warn',
-            msg: 'clerk_user_deleted_owns_family',
-            userId: event.data.id,
-            familyIds: result.ownedFamilyIds,
-          }),
-        );
-      }
+      await deleteUserAccount(db, options.fileStorage, event.data.id);
       return c.json({ received: true });
     }
 

@@ -99,3 +99,17 @@ export const acceptInviteSchema = z.object({
 });
 
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
+
+export const accountDeletionPreviewSchema = z.object({
+  ownedFamilies: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      /** Who takes the family over; null when it is deleted with the account. */
+      newOwner: z.string().nullable(),
+    }),
+  ),
+});
+
+/** What deleting the caller's account does to the families they own. */
+export type AccountDeletionPreview = z.infer<typeof accountDeletionPreviewSchema>;

@@ -7,6 +7,7 @@ import {
   deletionRequests,
   families,
   familyMembers,
+  files,
   tasks,
   userProfiles,
   users,
@@ -24,6 +25,7 @@ let testDb: TestDatabase;
 let app: ReturnType<typeof createApp>;
 const clerkDeletes: string[] = [];
 let clerkDeleteError: Error | null = null;
+const deletedPhotos: string[] = [];
 
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
@@ -81,6 +83,35 @@ async function userRow(userId: string) {
     .where(eq(users.id, userId))
     .limit(1);
   return row;
+}
+
+async function familyRow(familyId: string) {
+  const [row] = await testDb.db
+    .select()
+    .from(families)
+    .where(eq(families.id, familyId));
+  return row;
+}
+
+async function insertPhoto(familyId: string): Promise<string> {
+  const id = randomUUID();
+  await testDb.db.insert(files).values({
+    id,
+    key: id,
+    familyId,
+    contentType: 'image/jpeg',
+    size: 1,
+    status: 'ready',
+    createdAt: Date.now(),
+  });
+  return id;
+}
+
+async function previewDeletion(userId: string): Promise<unknown> {
+  const response = await app.request('/api/v1/account/deletion', {
+    headers: { [TEST_USER_HEADER]: userId },
+  });
+  return response.json();
 }
 
 async function insertTask(familyId: string, createdBy: string): Promise<string> {
@@ -148,6 +179,13 @@ beforeAll(async () => {
     db: testDb.db,
     authProvider: createTestAuthProvider(),
     clerkWebhookSigningSecret: WEBHOOK_SECRET,
+    fileStorage: {
+      putObject: async () => {},
+      getObject: async () => null,
+      deleteObject: async (key) => {
+        deletedPhotos.push(key);
+      },
+    },
     deleteClerkUser: async (userId) => {
       clerkDeletes.push(userId);
       if (clerkDeleteError) throw clerkDeleteError;
@@ -158,6 +196,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await testDb.reset();
   clerkDeletes.length = 0;
+  deletedPhotos.length = 0;
   clerkDeleteError = null;
 });
 
@@ -363,7 +402,7 @@ describe('clerk webhook user sync', () => {
     expect(audit).toHaveLength(1);
   });
 
-  it('leaves a family intact when the deleted Clerk user owns it', async () => {
+  it('hands an owned family over when the Clerk user is deleted', async () => {
     const seed = await seedFamily(testDb.db, 'whowner');
 
     const response = await postWebhook(app, {
@@ -372,16 +411,8 @@ describe('clerk webhook user sync', () => {
     });
 
     expect(response.status).toBe(200);
-
-    const familyRows = await testDb.db
-      .select()
-      .from(families)
-      .where(eq(families.id, seed.familyId));
-    expect(familyRows).toHaveLength(1);
-
-    // `families.owner_user_id` has no cascade, so the identity mirror must
-    // remain until ownership is transferred.
-    expect(await userRow(seed.ownerId)).toBeDefined();
+    expect(await userRow(seed.ownerId)).toBeUndefined();
+    expect((await familyRow(seed.familyId))?.ownerUserId).toBe(seed.adminId);
   });
 });
 
@@ -391,19 +422,76 @@ describe('DELETE /api/v1/account', () => {
     expect(response.status).toBe(401);
   });
 
-  it('rejects an owner with 409 before calling Clerk', async () => {
+  it('hands an owned family to its longest-standing admin', async () => {
     const seed = await seedFamily(testDb.db, 'acctowner');
+    const photoId = await insertPhoto(seed.familyId);
+
+    expect(await previewDeletion(seed.ownerId)).toEqual({
+      ownedFamilies: [
+        { id: seed.familyId, name: 'Household A', newOwner: seed.adminId },
+      ],
+    });
 
     const response = await deleteAccount(seed.ownerId);
 
-    expect(response.status).toBe(409);
-    const body = (await response.json()) as {
-      error: { code: string; message: string };
-    };
-    expect(body.error.code).toBe('conflict');
-    expect(body.error.message).toMatch(/own/i);
-    expect(clerkDeletes).toHaveLength(0);
-    expect(await userRow(seed.ownerId)).toBeDefined();
+    expect(response.status).toBe(204);
+    expect(clerkDeletes).toEqual([seed.ownerId]);
+    expect(await userRow(seed.ownerId)).toBeUndefined();
+    expect((await familyRow(seed.familyId))?.ownerUserId).toBe(seed.adminId);
+    expect(deletedPhotos).not.toContain(photoId);
+  });
+
+  it('makes a plain member admin when no admin is left', async () => {
+    const seed = await seedFamily(testDb.db, 'acctplain');
+    await testDb.db
+      .delete(familyMembers)
+      .where(eq(familyMembers.userId, seed.adminId));
+
+    await deleteAccount(seed.ownerId);
+
+    expect((await familyRow(seed.familyId))?.ownerUserId).toBe(seed.memberId);
+    const [membership] = await testDb.db
+      .select()
+      .from(familyMembers)
+      .where(eq(familyMembers.userId, seed.memberId));
+    expect(membership?.role).toBe('admin');
+  });
+
+  it('deletes a family with nobody else in it, photos included', async () => {
+    const seed = await seedFamily(testDb.db, 'acctsolo');
+    const familyId = seed.outsiderFamilyId;
+    const photoId = await insertPhoto(familyId);
+    const otherPhotoId = await insertPhoto(seed.familyId);
+    await insertTask(familyId, seed.outsiderId);
+
+    expect(await previewDeletion(seed.outsiderId)).toEqual({
+      ownedFamilies: [{ id: familyId, name: 'Household B', newOwner: null }],
+    });
+
+    const response = await deleteAccount(seed.outsiderId);
+
+    expect(response.status).toBe(204);
+    expect(await userRow(seed.outsiderId)).toBeUndefined();
+    expect(await familyRow(familyId)).toBeUndefined();
+    expect(deletedPhotos).toEqual([photoId]);
+    expect(deletedPhotos).not.toContain(otherPhotoId);
+  });
+
+  it('survives the webhook arriving at the same time', async () => {
+    const seed = await seedFamily(testDb.db, 'acctrace');
+
+    const [direct, webhook] = await Promise.all([
+      deleteAccount(seed.ownerId),
+      postWebhook(app, { type: 'user.deleted', data: { id: seed.ownerId } }),
+    ]);
+
+    expect([direct.status, webhook.status]).toEqual([204, 200]);
+    expect((await familyRow(seed.familyId))?.ownerUserId).toBe(seed.adminId);
+    const audit = await testDb.db
+      .select()
+      .from(deletionRequests)
+      .where(eq(deletionRequests.userId, seed.ownerId));
+    expect(audit).toHaveLength(1);
   });
 
   it('deletes a member account, revokes keys, anonymizes content and audits', async () => {
