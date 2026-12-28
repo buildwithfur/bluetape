@@ -14,6 +14,9 @@ export interface Picture {
 
 const NONE: Picture = { fileId: null, url: null, icon: 'other' };
 
+/** Offered on an empty list. No common item, as it is any of several. */
+const ANY_FRUIT = new Set(['fruit', 'buah', 'သစ်သီး']);
+
 /** Finds the family's own picture of a thing. */
 export function usePictures(size: 'small' | 'large' = 'small') {
   const photos = useItemPhotos().data;
@@ -37,7 +40,8 @@ export function usePictures(size: 'small' | 'large' = 'small') {
       const common = commonItemNamed(name);
       if (fileId || common) return { fileId, url: null, icon: itemIcon(common) };
       const [thing] = linksOf(name).map(({ target }) => linkedThing(target, targets));
-      return thing ? ofThing(thing) : NONE;
+      if (thing) return ofThing(thing);
+      return ANY_FRUIT.has(name.trim().toLowerCase()) ? { ...NONE, icon: 'fruit' } : NONE;
     },
   };
 }

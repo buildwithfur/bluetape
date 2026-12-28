@@ -88,7 +88,12 @@ export function noteLines(source: string): NoteLine[] {
     .filter((line) => line.text);
 }
 
-/** Burmese stacks marks above and below its letters, so its lines need more room. */
-export function tallText(text: string, fontSize: number): { lineHeight: number } | undefined {
-  return /[\u1000-\u109F]/.test(text) ? { lineHeight: Math.round(fontSize * 1.5) } : undefined;
+/** Burmese stacks marks above and below its letters, so its lines need more room, the first one too. */
+export function tallText(
+  text: string,
+  fontSize: number,
+): { lineHeight: number; paddingTop: number } | undefined {
+  return /[\u1000-\u109F]/.test(text)
+    ? { lineHeight: Math.round(fontSize * 1.5), paddingTop: Math.round(fontSize * 0.4) }
+    : undefined;
 }

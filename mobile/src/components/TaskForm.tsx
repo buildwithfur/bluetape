@@ -105,7 +105,7 @@ export function TaskForm({
         },
       });
       const lands = nextDay(saved, today);
-      view.land(saved.key, lands === today ? null : lands);
+      view.land([saved.key], lands === today ? null : lands);
       router.dismissTo('/');
     } catch {
       setError(t('task.saveFailed'));

@@ -7,6 +7,7 @@ import { AiPermissionProvider } from '../../src/aiPermission';
 import { useFamilies } from '../../src/api';
 import { StateView, ui } from '../../src/components/ui';
 import { DayViewProvider } from '../../src/dayView';
+import { heldInvite } from '../../src/invite';
 import { NewLoginProvider } from '../../src/newLogin';
 import { NotesViewProvider } from '../../src/notesView';
 import { RecipeLandingProvider } from '../../src/recipeLanding';
@@ -39,6 +40,10 @@ export default function AppLayout() {
 
   if (!isLoaded) return <Starting />;
   if (!isSignedIn) return <Redirect href="/sign-in" />;
+  const held = heldInvite();
+  if (held) {
+    return <Redirect href={{ pathname: '/invite/[token]', params: { token: held } }} />;
+  }
   if (families.isPending) return <Starting />;
   // Someone without a family can still delete their account.
   if (families.data?.length === 0 && pathname !== '/account/delete') {
@@ -58,6 +63,7 @@ export default function AppLayout() {
                 }}
               >
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="start" options={{ gestureEnabled: false }} />
                 <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="tasks/[id]" />
                 <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />

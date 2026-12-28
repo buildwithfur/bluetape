@@ -1,17 +1,20 @@
-import { useAuth } from '@clerk/expo';
 import { AppError } from '@bluetape/core/api';
+import { useAuth } from '@clerk/expo';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useInvite, useJoinFamily, useProfile } from '../../src/api';
-import { FormError, PillButton } from '../../src/components/form';
-import { Tape } from '../../src/components/Tape';
-import { StateView, ui } from '../../src/components/ui';
-import { inviteProblem } from '../../src/invite';
-import { colors, spacing, type } from '../../src/theme';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { useInvite, useJoinFamily } from '../../src/api';
+import { PillButton } from '../../src/components/form';
+import { FormScroll } from '../../src/components/FormScroll';
+import { KeyboardScreen } from '../../src/components/KeyboardScreen';
+import { NameField, SetUpFooter, TitleTape } from '../../src/components/setUp';
+import { StateView } from '../../src/components/ui';
+import { holdInvite, inviteProblem } from '../../src/invite';
+import { spacing } from '../../src/theme';
+import { useSetUp } from '../../src/useSetUp';
 
-/** Asks before joining the family an invite is for. */
+/** Asks before joining the family an invite is for. Someone new is set up on the same screen. */
 export default function InviteScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -19,38 +22,54 @@ export default function InviteScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
   const join = useJoinFamily();
-  const profile = useProfile();
+  const setUp = useSetUp();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Joining loads everything again, this invite too.
+  const [shown, setShown] = useState(invite.data);
+  if (invite.data && invite.data !== shown && !busy) setShown(invite.data);
+
+  useEffect(() => {
+    if (isLoaded) holdInvite(isSignedIn ? null : token);
+  }, [isLoaded, isSignedIn, token]);
 
   if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
-  if (profile.data === null) {
-    return <Redirect href={{ pathname: '/onboarding', params: { invite: token } }} />;
-  }
 
   const joinNow = async () => {
+    Keyboard.dismiss();
+    if (!setUp.check()) return;
+    setBusy(true);
+    setFailed(false);
     try {
+      await setUp.save();
       await join.mutateAsync(token);
       router.replace('/');
     } catch {
-      // The failure shows above the button.
+      setFailed(true);
+      setBusy(false);
     }
   };
-  // Someone without a family is sent on from there to joining one.
-  const leave = () => router.replace('/');
+
+  const ready = shown && setUp.asks;
+  const loadFailed = invite.isError || setUp.profile.isError;
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <View style={styles.middle}>
-        {invite.data ? (
-          <Tape color={colors.tapeBlue} size="label">
-            <Text accessibilityRole="header" style={styles.title}>
-              {t(invite.data.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
-                family: invite.data.name,
-              })}
-            </Text>
-          </Tape>
-        ) : (
+    <KeyboardScreen>
+      {ready ? (
+        <FormScroll style={styles.fill} contentStyle={styles.page}>
+          <TitleTape
+            title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
+              family: shown.name,
+            })}
+          />
+          <View style={styles.fields}>
+            <NameField setUp={setUp} />
+          </View>
+        </FormScroll>
+      ) : (
+        <View style={styles.middle}>
           <StateView
-            kind={invite.isPending ? 'loading' : 'error'}
+            kind={loadFailed ? 'error' : 'loading'}
             message={
               invite.isError
                 ? t(
@@ -58,37 +77,39 @@ export default function InviteScreen() {
                   )
                 : undefined
             }
-            onRetry={() => void invite.refetch()}
+            onRetry={() => void Promise.all([invite.refetch(), setUp.profile.refetch()])}
           />
-        )}
-      </View>
-      <View style={styles.footer}>
-        <FormError message={join.isError ? t('invite.joinFailed') : null} />
-        {invite.data ? (
-          <PillButton
-            tone="accent"
-            label={t(
-              join.isError ? 'action.retry' : invite.data.isMember ? 'invite.open' : 'invite.join',
-            )}
-            busy={join.isPending}
-            onPress={() => void joinNow()}
-          />
-        ) : null}
-        <PillButton tone="outline" label={t('action.notNow')} onPress={leave} />
-      </View>
-    </SafeAreaView>
+        </View>
+      )}
+      <SetUpFooter
+        setUp={setUp}
+        error={failed ? t('invite.joinFailed') : null}
+        button={
+          ready ? (
+            <PillButton
+              tone="accent"
+              label={t(shown.isMember ? 'invite.open' : 'invite.join')}
+              busy={busy}
+              onPress={() => void joinNow()}
+            />
+          ) : null
+        }
+      >
+        <PillButton
+          tone="outline"
+          label={t('action.notNow')}
+          disabled={busy}
+          // Someone without a family is sent on from there to starting one.
+          onPress={() => router.replace('/')}
+        />
+      </SetUpFooter>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   middle: { flex: 1, justifyContent: 'center' },
-  title: {
-    ...type.largeTitle,
-    flex: 1,
-    paddingVertical: spacing.lg,
-    fontSize: 42,
-    lineHeight: 48,
-    color: colors.textOnAccent,
-  },
-  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+  page: { gap: spacing.lg, paddingTop: 88, paddingBottom: spacing.md },
+  fields: { paddingHorizontal: spacing.page },
 });

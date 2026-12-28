@@ -7,6 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotes, useRules, useSync } from '../../../src/api';
 import { useBarRoom } from '../../../src/bar';
 import { Segments } from '../../../src/components/Choices';
+import { Empty } from '../../../src/components/Empty';
+import { SmallButton } from '../../../src/components/form';
 import { LitView, type Lit } from '../../../src/components/Lit';
 import { NoteThumb } from '../../../src/components/NoteThumb';
 import { RuleTape } from '../../../src/components/Tape';
@@ -138,7 +140,15 @@ export default function NotesScreen() {
             onRetry={() => void shown.refetch()}
           />
         ) : shown.data.length === 0 ? (
-          <StateView kind="empty" message={t(isNotes ? 'note.empty' : 'rule.empty')} />
+          <Empty drawing="notes" title={t(isNotes ? 'note.empty' : 'rule.empty')}>
+            {canAdd ? (
+              <SmallButton
+                tone="accent"
+                label={t(isNotes ? 'note.add' : 'rule.add')}
+                onPress={() => router.push(`${base}/new`)}
+              />
+            ) : null}
+          </Empty>
         ) : (
           pages.map((page) => (
             <Row
