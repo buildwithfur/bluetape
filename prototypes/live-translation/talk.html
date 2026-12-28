@@ -20,7 +20,7 @@ function stop(){if(!run)return;run.ws.close();run.mic.getTracks().forEach(t=>t.s
 go.onclick=async()=>{if(run)return stop();err.textContent='';go.disabled=true;try{
  const mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
  const ctx=new AudioContext({sampleRate:16000});await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
- const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/mic');await new Promise((a,b)=>{ws.onopen=a;ws.onerror=()=>b(new Error('No connection'))});
+ const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/mic');await new Promise((a,b)=>{ws.onmessage=a;ws.onclose=e=>{mic.getTracks().forEach(t=>t.stop());ctx.close();b(new Error(e.reason||'No connection'))}});
  const n=new AudioWorkletNode(ctx,'p');n.port.onmessage=e=>{bar.style.width=Math.min(100,e.data.m*160)+'%';if(ws.readyState===1)ws.send(e.data.o)};
  ctx.createMediaStreamSource(mic).connect(n);n.connect(ctx.destination);run={ws,mic,ctx};ws.onclose=stop;go.textContent='Stop'}
  catch(e){err.textContent=e.name==='NotAllowedError'?'Microphone blocked':e.message}finally{go.disabled=false}};

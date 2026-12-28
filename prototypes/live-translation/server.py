@@ -1,18 +1,15 @@
-"""Throwaway test: speech -> English text (Parakeet, on this machine) -> Burmese / Indonesian (OpenRouter).
+"""Throwaway test: speech -> English text (ElevenLabs Scribe v3 Live) -> Burmese / Indonesian, both through OpenRouter.
 
 /        talk (needs localhost or https for the microphone)
 /read    read on another device, ?lang=my or ?lang=id
-Audio is never written to disk. Set FAKE=1 to run without OpenRouter.
+Audio is never written to disk. FAKE=1 skips the translation; STT_URL can point at a stand-in.
 """
-import asyncio, json, os, statistics, sys, time
+import asyncio, base64, json, os, statistics, sys, time
 from pathlib import Path
 
-import numpy as np
-import sherpa_onnx
-from aiohttp import ClientSession, ClientTimeout, WSMsgType, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, WSMsgType, WSServerHandshakeError, web
 
 HERE = Path(__file__).parent
-MODEL_DIR = Path(os.environ["PARAKEET_DIR"])
 MODEL = os.environ.get("TRANSLATE_MODEL", "google/gemini-3.5-flash-lite")
 KEY = os.environ.get("OPENROUTER_API_KEY", "")
 FAKE = os.environ.get("FAKE") == "1"
@@ -21,23 +18,19 @@ LANGS = {"my": "Burmese (Myanmar language, မြန်မာဘာသာ, never
 MIN_GAP = 0.7  # seconds between translations of a sentence still being spoken
 MAX_SENTENCES = 200
 
-recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
-    tokens=str(MODEL_DIR / "tokens.txt"),
-    encoder=str(MODEL_DIR / "encoder.int8.onnx"),
-    decoder=str(MODEL_DIR / "decoder.int8.onnx"),
-    joiner=str(MODEL_DIR / "joiner.int8.onnx"),
-    num_threads=4,
-    enable_endpoint_detection=True,
-    rule1_min_trailing_silence=2.4,
-    rule2_min_trailing_silence=0.9,
-    rule3_min_utterance_length=15,
-)
+STT_URL = os.environ.get("STT_URL", "wss://openrouter.ai/api/alpha/realtime")
+STT_PARAMS = {
+    "model": "elevenlabs/scribe-v3-live", "audio_format": "pcm_16000", "language_code": "en",
+    "commit_strategy": "vad", "vad_silence_threshold_secs": "0.8",
+    **json.loads(os.environ.get("STT_PARAMS", "{}")),
+}
 
 
 class Talk:
     def __init__(self):
         self.sentences, self.readers, self.listening = [], set(), False
         self.ms = {k: [] for k in LANGS}
+        self.seconds, self.opened_ms, self.stt_error = 0.0, None, None
         self.errors, self.tokens_in, self.tokens_out, self.cost = 0, 0, 0, 0.0
 
     async def send(self, msg, only=None):
@@ -70,7 +63,7 @@ async def translate(session, lang, text, before):
         "temperature": 0.1,
         "max_tokens": 400,
         "reasoning": {"enabled": False},
-        "provider": {"data_collection": "deny", "sort": "latency"},
+        "provider": {"data_collection": "deny"},
         "messages": [
             {"role": "system", "content": prompt(lang)},
             {"role": "user", "content": "EARLIER:\n" + "\n".join(before) + "\n\nCURRENT:\n" + text},
@@ -131,46 +124,83 @@ def new_sentence(session, tasks):
     return s
 
 
-def decode(stream, samples):
-    stream.accept_waveform(16000, samples)
-    while recognizer.is_ready(stream):
-        recognizer.decode_stream(stream)
-    return recognizer.get_result(stream).strip(), recognizer.is_endpoint(stream)
+async def hear(stt, session, tasks):
+    """Turn Scribe's partial and committed text into numbered sentences."""
+    s = None
+    async for m in stt:
+        if m.type != WSMsgType.TEXT:
+            break
+        d = json.loads(m.data)
+        kind, text = d.get("message_type"), (d.get("text") or "").strip()
+        if kind == "partial_transcript" and text:
+            if s is None:
+                if len(talk.sentences) >= MAX_SENTENCES:
+                    continue
+                s = new_sentence(session, tasks)
+            if text != s["en"]:
+                s["en"], s["rev"] = text, s["rev"] + 1
+                await talk.send({"type": "sentence", "s": s})
+        elif kind == "committed_transcript":
+            if text and s is None:
+                s = new_sentence(session, tasks)
+            if s:
+                s["en"], s["final"], s["rev"] = text or s["en"], True, s["rev"] + 1
+                s = None
+        elif kind not in ("partial_transcript", "session_started", "committed_transcript_with_timestamps"):
+            print("speech service:", json.dumps(d)[:300], file=sys.stderr)
+    if s:
+        s["final"] = True
 
 
 async def mic(request):
     ws = web.WebSocketResponse(max_msg_size=1 << 20)
     await ws.prepare(request)
     if talk.listening:
-        await ws.close(code=4000, message=b"already talking")
+        await ws.close(code=4000, message=b"Already talking")
         return ws
     talk.listening = True
-    await talk.send({"type": "listening", "on": True})
-    session, tasks, s = request.app["http"], set(), None
-    stream, loop = recognizer.create_stream(), asyncio.get_running_loop()
+    session, tasks, listener, started = request.app["http"], set(), None, time.monotonic()
     try:
-        async for m in ws:
-            if m.type != WSMsgType.BINARY:
-                break
-            samples = np.frombuffer(m.data, dtype="<i2").astype("float32") / 32768
-            text, end = await loop.run_in_executor(None, decode, stream, samples)
-            if text and s is None and len(talk.sentences) < MAX_SENTENCES:
-                s = new_sentence(session, tasks)
-            if s and text and text != s["en"]:
-                s["en"], s["rev"] = text, s["rev"] + 1
-                await talk.send({"type": "sentence", "s": s})
-            if end:
-                recognizer.reset(stream)
-                if s:
-                    s["final"] = True
-                s = None
+        headers = {"Authorization": f"Bearer {KEY}"}
+        async with session.ws_connect(STT_URL, params=STT_PARAMS, headers=headers) as stt:
+            talk.opened_ms = round((time.monotonic() - started) * 1000)
+            listener = asyncio.create_task(hear(stt, session, tasks))
+            await talk.send({"type": "listening", "on": True})
+            await ws.send_str(json.dumps({"type": "ready"}))
+
+            async def say(pcm, commit=False):
+                await stt.send_str(json.dumps({"message_type": "input_audio_chunk", "commit": commit, "sample_rate": 16000,
+                                               "audio_base_64": base64.b64encode(pcm).decode()}))
+
+            started = time.monotonic()
+            while not listener.done():
+                try:
+                    m = await ws.receive(timeout=5)
+                except asyncio.TimeoutError:
+                    break
+                if m.type != WSMsgType.BINARY:
+                    break
+                await say(m.data)
+            talk.seconds += time.monotonic() - started
+            if not listener.done() and not stt.closed:
+                await say(bytes(32000), commit=True)
+                await asyncio.wait([listener], timeout=1.5)
+    except WSServerHandshakeError as e:
+        talk.stt_error = f"HTTP {e.status}"
+        await ws.close(code=4001, message=f"Speech service said {e.status}".encode())
+    except (ClientError, ConnectionError, asyncio.TimeoutError) as e:
+        talk.stt_error = type(e).__name__
+        await ws.close(code=4001, message=b"No connection to the speech service")
     finally:
-        text, _ = await loop.run_in_executor(None, decode, stream, np.zeros(16000, "float32"))
-        if s:
-            s["en"], s["final"] = text or s["en"], True
+        if listener:
+            await asyncio.wait([listener], timeout=1)
+            listener.cancel()
+        for s in talk.sentences:
+            s["final"] = True
         talk.listening = False
         await talk.send({"type": "listening", "on": False})
         await asyncio.gather(*tasks, return_exceptions=True)
+        await ws.close()
     return ws
 
 
@@ -194,7 +224,8 @@ async def clear(_):
 
 async def stats(_):
     out = {"model": "fake" if FAKE else MODEL, "errors": talk.errors, "tokens_in": talk.tokens_in,
-           "tokens_out": talk.tokens_out, "cost_usd": round(talk.cost, 6)}
+           "tokens_out": talk.tokens_out, "translation_usd": round(talk.cost, 6),
+           "listened_s": round(talk.seconds), "speech_open_ms": talk.opened_ms, "speech_error": talk.stt_error}
     for k, v in talk.ms.items():
         if v:
             out[k] = {"calls": len(v), "median_ms": round(statistics.median(v)), "slowest_ms": round(max(v))}
@@ -208,7 +239,7 @@ def page(name):
 
 
 async def http(app):
-    app["http"] = ClientSession(timeout=ClientTimeout(total=8))
+    app["http"] = ClientSession(timeout=ClientTimeout(total=10))
     yield
     await app["http"].close()
 
