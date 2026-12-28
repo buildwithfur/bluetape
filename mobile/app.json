@@ -12,8 +12,8 @@
       "bundleIdentifier": "io.indiego.bluetape",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Bluetape uses the camera to add photos to household notes.",
-        "NSPhotoLibraryUsageDescription": "Bluetape uses your photo library to add photos to household notes.",
+        "NSCameraUsageDescription": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
+        "NSPhotoLibraryUsageDescription": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "buildNumber": "7"
@@ -47,8 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Bluetape uses your photo library to add photos to household notes.",
-          "cameraPermission": "Bluetape uses the camera to add photos to household notes.",
+          "photosPermission": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
+          "cameraPermission": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
           "microphonePermission": false
         }
       ],
