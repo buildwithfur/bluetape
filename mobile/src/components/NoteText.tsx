@@ -11,14 +11,17 @@ export function NoteText({ source }: { source: string }) {
       {noteLines(source).map((line, index) =>
         line.mark ? (
           <View key={index} style={styles.bullet}>
-            <Text style={[styles.text, line.kind === 'number' && styles.number]}>{line.mark}</Text>
-            <Text style={[styles.text, styles.fill]}>
+            <Text words={line.text} style={[styles.text, line.kind === 'number' && styles.number]}>
+              {line.mark}
+            </Text>
+            <Text words={line.text} style={[styles.text, styles.fill]}>
               <LinkedWords parts={line.parts} />
             </Text>
           </View>
         ) : (
           <Text
             key={index}
+            words={line.text}
             style={[
               styles.text,
               line.kind === 'heading' && styles.heading,

@@ -13,7 +13,14 @@ function wordsOf(children: ReactNode): string {
 }
 
 /** All text in the app. Burmese gets the room it needs, whatever the style says. */
-export function Text({ style, ...props }: TextProps) {
+export function Text({
+  style,
+  words,
+  ...props
+}: TextProps & {
+  /** What it says, when a component inside holds the words. */
+  words?: string;
+}) {
   const {
     fontSize,
     lineHeight = 0,
@@ -21,7 +28,7 @@ export function Text({ style, ...props }: TextProps) {
     paddingVertical,
     padding,
   } = StyleSheet.flatten(style) ?? {};
-  const room = fontSize ? tallText(wordsOf(props.children), fontSize) : undefined;
+  const room = fontSize ? tallText(words ?? wordsOf(props.children), fontSize) : undefined;
   const top = paddingTop ?? paddingVertical ?? padding;
   return (
     <NativeText

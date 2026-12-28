@@ -76,5 +76,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   on: { backgroundColor: colors.border },
-  name: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  // As wide as there is room for: marks can reach past the last letter.
+  name: {
+    alignSelf: 'stretch',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: colors.ink,
+    textAlign: 'center',
+  },
 });

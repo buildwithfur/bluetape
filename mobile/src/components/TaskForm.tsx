@@ -297,6 +297,7 @@ const styles = StyleSheet.create({
   },
   personSelected: { borderColor: colors.ink },
   personName: {
+    alignSelf: 'stretch',
     fontFamily: fonts.sansSemiBold,
     fontSize: 14,
     lineHeight: 19,

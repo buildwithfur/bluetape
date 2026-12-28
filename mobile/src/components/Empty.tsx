@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     maxWidth: 86,
-    paddingHorizontal: 3,
+    paddingHorizontal: 1,
     alignItems: 'center',
     gap: 6,
   },
