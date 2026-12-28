@@ -308,6 +308,7 @@
   "recipe.importProblem.link": "Tautan tidak bisa dibuka",
   "recipe.importProblem.noRecipe": "Resep tidak ditemukan",
   "recipe.importProblem.other": "Impor gagal",
+  "recipe.importProblem.youtube": "YouTube memblokir impor",
   "recipe.readyToReview": "Siap diperiksa",
   "recipe.review": "Periksa",
   "recipe.startedBy": "Dimulai oleh {{name}}",

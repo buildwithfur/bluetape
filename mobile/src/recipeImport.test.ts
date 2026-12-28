@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importProgress, shortLink, webLink } from './recipeImport';
+import { importProblem, importProgress, shortLink, webLink } from './recipeImport';
 
 describe('webLink', () => {
   it('finds the link in what was typed or shared', () => {
@@ -35,4 +35,13 @@ it('counts four steps for a video and two for a page', () => {
     step: 'writing',
   });
   expect(importProgress({ sourceType: 'website', stage: 'queued' }).at).toBe(0);
+});
+
+it('names YouTube when it blocks an import', () => {
+  const lastErrorCode = 'source_unavailable';
+  expect(importProblem({ sourceType: 'youtube', lastErrorCode })).toBe('youtube');
+  expect(importProblem({ sourceType: 'tiktok', lastErrorCode })).toBe('link');
+  expect(importProblem({ sourceType: 'youtube', lastErrorCode: 'recipe_not_found' })).toBe(
+    'noRecipe',
+  );
 });

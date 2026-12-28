@@ -308,6 +308,7 @@
   "recipe.importProblem.link": "The link can’t be opened",
   "recipe.importProblem.noRecipe": "No recipe found",
   "recipe.importProblem.other": "Import failed",
+  "recipe.importProblem.youtube": "YouTube blocked the import",
   "recipe.readyToReview": "Ready to review",
   "recipe.review": "Review",
   "recipe.startedBy": "Started by {{name}}",

@@ -129,7 +129,7 @@ function ImportRow({
   const status = running
     ? t(`recipe.importing.${progress.step}`)
     : failed
-      ? t(`recipe.importProblem.${importProblem(row.lastErrorCode)}`)
+      ? t(`recipe.importProblem.${importProblem(row)}`)
       : t('recipe.readyToReview');
   const problem = retry.isError
     ? t('recipe.importNotStarted')

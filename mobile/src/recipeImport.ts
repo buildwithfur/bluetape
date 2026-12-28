@@ -10,7 +10,10 @@ export function webLink(text: string): string | null {
 
 /** A link short enough for one line. */
 export const shortLink = (url: string): string =>
-  url.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/$/, '');
+  url
+    .replace(/^https?:\/\/(www\.)?/i, '')
+    .replace(/[?#].*$/, '')
+    .replace(/\/$/, '');
 
 type Step = 'openingVideo' | 'readingCaptions' | 'listening' | 'readingPage' | 'writing';
 
@@ -29,11 +32,18 @@ export function importProgress({
   stage,
 }: Pick<RecipeImportJob, 'sourceType' | 'stage'>) {
   const steps = sourceType === 'website' ? PAGE_STEPS : VIDEO_STEPS;
-  const at = Math.max(0, steps.findIndex((step) => step === STEP_OF_STAGE[stage]));
+  const at = Math.max(
+    0,
+    steps.findIndex((step) => step === STEP_OF_STAGE[stage]),
+  );
   return { at, count: steps.length, step: steps[at]! };
 }
 
-export function importProblem(errorCode: string | null): 'link' | 'noRecipe' | 'other' {
-  if (errorCode === 'recipe_not_found') return 'noRecipe';
-  return errorCode === 'site_blocked' || errorCode === 'source_unavailable' ? 'link' : 'other';
+export function importProblem({
+  sourceType,
+  lastErrorCode,
+}: Pick<RecipeImportJob, 'sourceType' | 'lastErrorCode'>) {
+  if (lastErrorCode === 'recipe_not_found') return 'noRecipe';
+  if (lastErrorCode !== 'site_blocked' && lastErrorCode !== 'source_unavailable') return 'other';
+  return sourceType === 'youtube' ? 'youtube' : 'link';
 }
