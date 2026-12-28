@@ -13,11 +13,13 @@ import {
 } from '../dates';
 import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
 import { useDayView } from '../dayView';
+import { useLinkedText } from '../linkedText';
 import { useScheduleText } from '../schedule';
 import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
 import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
+import { LinkSuggestions } from './LinkSuggestions';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
@@ -57,8 +59,8 @@ export function TaskForm({
   const scheduleText = useScheduleText();
   const today = todayInSingapore();
 
-  const [title, setTitle] = useState(item?.title ?? '');
-  const [note, setNote] = useState(item?.note ?? '');
+  const title = useLinkedText(item?.storedTitle ?? '', 200);
+  const note = useLinkedText(item?.note ?? '', 4000);
   const [assigneeId, setAssigneeId] = useState(item ? item.assigneeId : firstAssignee);
   const [repeat, setRepeat] = useState<Repeat>(repeatOf(item?.schedule ?? null));
   const [date, setDate] = useState(item ? item.dueDate : day);
@@ -94,8 +96,8 @@ export function TaskForm({
       const saved = await saveWork.mutateAsync({
         existing: item,
         input: {
-          title: title.trim(),
-          note: note.trim() || null,
+          title: title.stored(),
+          note: note.stored() || null,
           assigneeId,
           timeOfDay: timed ? time : null,
           dueDate: date,
@@ -126,14 +128,13 @@ export function TaskForm({
       <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
         <Group label={t('task.title')}>
           <TextInput
-            value={title}
-            onChangeText={setTitle}
+            {...title.input}
             accessibilityLabel={t('task.title')}
             autoFocus={!item}
-            maxLength={200}
             returnKeyType="done"
             style={[ui.input, styles.name]}
           />
+          <LinkSuggestions field={title} />
         </Group>
 
         <Group label={t('task.who')}>
@@ -240,14 +241,13 @@ export function TaskForm({
 
         <Group label={t('task.note')}>
           <TextInput
-            value={note}
-            onChangeText={setNote}
+            {...note.input}
             accessibilityLabel={t('task.note')}
             multiline
-            maxLength={4000}
             textAlignVertical="top"
             style={[ui.input, styles.note]}
           />
+          <LinkSuggestions field={note} />
         </Group>
       </ScrollView>
 
@@ -257,7 +257,7 @@ export function TaskForm({
           tone="accent"
           label={t(item ? 'action.save' : 'action.add')}
           busy={saveWork.isPending}
-          disabled={!title.trim()}
+          disabled={!title.text.trim()}
           onPress={() => void save()}
         />
       </View>

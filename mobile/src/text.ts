@@ -2,10 +2,9 @@ import { tokenizeWikiLinks, wikiReferenceDisplay } from '@bluetape/core/wiki';
 
 /** Family text as plain words: `[[recipe:id|Stew]]` reads "Stew", and bold and heading marks go. */
 export function plainText(source: string): string {
-  return tokenizeWikiLinks(source)
-    .map((token) => (token.kind === 'text' ? token.text : wikiReferenceDisplay(token)))
+  return textParts(source)
+    .map(({ text }) => text)
     .join('')
-    .replace(/\*\*/g, '')
     .replace(/^#+\s+/gm, '');
 }
 
@@ -21,10 +20,52 @@ export function noteSummary(source: string): string {
   return `${first.text.replace(/:$/, '')}: ${second.text}`;
 }
 
-export interface NoteLine {
-  kind: 'heading' | 'bullet' | 'text';
+/** A run of words that look and act the same. */
+export interface TextPart {
   text: string;
+  bold?: true;
+  /** What a family link points to: `page:<id>`, `recipe:<id>` or a title. */
+  target?: string;
+  url?: string;
 }
+
+const MARKED = /\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>]*[^\s<>.,;:!?)'"\]]/g;
+
+/** Splits family text into plain, bold and linked words. */
+export function textParts(source: string): TextPart[] {
+  const parts: TextPart[] = [];
+  let bold = false;
+  const add = (part: TextPart) => {
+    if (part.text) parts.push(bold ? { ...part, bold: true } : part);
+  };
+  for (const token of tokenizeWikiLinks(source)) {
+    if (token.kind === 'wikiLink') {
+      add({ text: wikiReferenceDisplay(token), target: token.target });
+      continue;
+    }
+    let done = 0;
+    for (const match of token.text.matchAll(MARKED)) {
+      add({ text: token.text.slice(done, match.index) });
+      done = match.index + match[0].length;
+      if (match[0] === '**') bold = !bold;
+      else add({ text: match[1] ?? match[0], url: match[2] ?? match[0] });
+    }
+    add({ text: token.text.slice(done) });
+  }
+  return parts;
+}
+
+export interface NoteLine {
+  kind: 'heading' | 'bullet' | 'number' | 'text';
+  /** What stands before a list line: a bullet, or its own number. */
+  mark?: string;
+  text: string;
+  parts: TextPart[];
+}
+
+const HEADING = /^#+\s+/;
+const BULLET = /^[\u2022\-*]\s*(?!\*)(?=.)/;
+const NUMBER = /^(\d{1,3})[.)]\s+(?=.)/;
 
 /** A note line by line. A line that is all bold, or marked `#`, is a heading. */
 export function noteLines(source: string): NoteLine[] {
@@ -32,11 +73,17 @@ export function noteLines(source: string): NoteLine[] {
     .split('\n')
     .map((raw): NoteLine => {
       const line = raw.trim();
-      const text = plainText(line).trim();
-      if (/^#+\s/.test(line) || /^\*\*[^*]+\*\*:?$/.test(line)) return { kind: 'heading', text };
-      const bullet = /^[\u2022\-*]\s*(?!\*)(.+)$/.exec(line);
-      if (bullet) return { kind: 'bullet', text: plainText(bullet[1]!).trim() };
-      return { kind: 'text', text };
+      const read = (words: string) => {
+        const parts = textParts(words.trim());
+        return { text: parts.map(({ text }) => text).join('').trim(), parts };
+      };
+      if (HEADING.test(line) || /^\*\*[^*]+\*\*:?$/.test(line)) {
+        return { kind: 'heading', ...read(line.replace(HEADING, '')) };
+      }
+      const number = NUMBER.exec(line);
+      if (number) return { kind: 'number', mark: `${number[1]}.`, ...read(line.replace(NUMBER, '')) };
+      if (BULLET.test(line)) return { kind: 'bullet', mark: '•', ...read(line.replace(BULLET, '')) };
+      return { kind: 'text', ...read(line) };
     })
     .filter((line) => line.text);
 }

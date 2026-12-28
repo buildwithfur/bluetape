@@ -365,5 +365,9 @@
   "common.offline": "No connection",
   "action.create": "Create",
   "action.share": "Share",
-  "action.copy": "Copy"
+  "action.copy": "Copy",
+  "link.suggestions": "Links",
+  "link.note": "Note",
+  "link.rule": "House rule",
+  "link.recipe": "Recipe"
 }

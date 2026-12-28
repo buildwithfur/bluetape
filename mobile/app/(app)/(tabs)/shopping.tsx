@@ -24,8 +24,10 @@ import {
 } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { Ask } from '../../../src/components/form';
+import { LinkSuggestions } from '../../../src/components/LinkSuggestions';
 import { LitView, type Lit } from '../../../src/components/Lit';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
+import { useLinkedText } from '../../../src/linkedText';
 import { countOf, inListOrder, quantityOf } from '../../../src/shopping';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
@@ -143,7 +145,7 @@ export default function ShoppingScreen() {
   const sync = useSync();
   const members = useMembers(sync.data?.family.id);
   const addItem = useAddGroceryItem();
-  const [draft, setDraft] = useState('');
+  const draft = useLinkedText('', 200);
   const [openId, setOpenId] = useState<string | null>(null);
   const [litId, setLitId] = useState<string | null>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -157,11 +159,11 @@ export default function ShoppingScreen() {
     (sync.data.role !== 'user' || item.addedBy === sync.data.profile.userId);
 
   const add = async () => {
-    const name = draft.trim();
+    const name = draft.stored();
     if (!name || addItem.isPending) return;
     try {
       const added = await addItem.mutateAsync({ name, count: 1 });
-      setDraft('');
+      draft.clear();
       setOpenId(null);
       setLitId(added.id);
     } catch {
@@ -185,14 +187,12 @@ export default function ShoppingScreen() {
       />
       <View style={styles.add}>
         <TextInput
-          value={draft}
-          onChangeText={setDraft}
+          {...draft.input}
           onSubmitEditing={() => void add()}
-          submitBehavior={submitForMore(draft)}
+          submitBehavior={submitForMore(draft.text)}
           placeholder={t('shopping.addItem')}
           placeholderTextColor={colors.textSecondary}
           accessibilityLabel={t('shopping.addItem')}
-          maxLength={200}
           returnKeyType="done"
           style={[ui.input, styles.input]}
         />
@@ -209,6 +209,11 @@ export default function ShoppingScreen() {
           )}
         </Pressable>
       </View>
+      {draft.suggestions.length > 0 ? (
+        <View style={styles.suggestions}>
+          <LinkSuggestions field={draft} />
+        </View>
+      ) : null}
       {addItem.isError ? (
         <Text accessibilityRole="alert" style={ui.error}>
           {t('shopping.addFailed')}
@@ -263,6 +268,7 @@ export default function ShoppingScreen() {
 const styles = StyleSheet.create({
   count: { ...type.body, color: colors.textSecondary },
   add: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.page },
+  suggestions: { paddingHorizontal: spacing.page, paddingTop: spacing.sm },
   input: { flex: 1, minWidth: 0 },
   addButton: {
     width: 52,

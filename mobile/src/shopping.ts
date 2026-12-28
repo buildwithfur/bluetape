@@ -1,4 +1,5 @@
 import type { GroceryItem } from '@bluetape/core/contracts';
+import { plainText } from './text';
 
 /** Things to buy first, newest at the top, then what was bought today. */
 export function inListOrder(items: GroceryItem[]): GroceryItem[] {
@@ -24,5 +25,5 @@ export const shoppingName = (line: string): string => line.trim().slice(0, 200).
 /** The item still to buy for an ingredient line. Names match as they do on the server. */
 export function waitingItem(items: GroceryItem[], line: string): GroceryItem | undefined {
   const name = shoppingName(line).toLowerCase();
-  return items.find((item) => item.status === 'pending' && item.name.trim().toLowerCase() === name);
+  return items.find((item) => item.status === 'pending' && plainText(item.name).trim().toLowerCase() === name);
 }

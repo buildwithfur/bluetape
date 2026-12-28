@@ -365,5 +365,9 @@
   "common.offline": "Tidak ada koneksi",
   "action.create": "Buat",
   "action.share": "Bagikan",
-  "action.copy": "Salin"
+  "action.copy": "Salin",
+  "link.suggestions": "Tautan",
+  "link.note": "Catatan",
+  "link.rule": "Aturan rumah",
+  "link.recipe": "Resep"
 }

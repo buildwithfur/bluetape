@@ -11,7 +11,10 @@ export interface WorkItem {
   key: string;
   kind: WorkKind;
   id: string;
+  /** Plain words, for showing. */
   title: string;
+  /** As saved, with its links. */
+  storedTitle: string;
   note: string | null;
   assigneeId: string | null;
   /** `HH:MM`, or null for any time that day. */
@@ -32,6 +35,7 @@ export function taskItem(task: Task): WorkItem {
     kind: 'task',
     id: task.id,
     title: plainText(task.title),
+    storedTitle: task.title,
     note: task.note,
     assigneeId: task.assigneeId,
     time: task.timeOfDay,
@@ -48,6 +52,7 @@ export function routineItem(routine: Routine, done = false): WorkItem {
     kind: 'routine',
     id: routine.id,
     title: plainText(routine.title),
+    storedTitle: routine.title,
     note: routine.description,
     assigneeId: routine.assigneeId,
     time: routine.timeOfDay,

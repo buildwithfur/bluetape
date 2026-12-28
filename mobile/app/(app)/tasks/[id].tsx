@@ -15,6 +15,7 @@ import {
 import { WeekdayCircles } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, PillButton, SmallButton } from '../../../src/components/form';
+import { LinkedWords } from '../../../src/components/LinkedWords';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
@@ -27,6 +28,7 @@ import {
 } from '../../../src/dates';
 import { clockParts, dayItems, scheduleDays, workKey, type WorkKind } from '../../../src/day';
 import { useScheduleText } from '../../../src/schedule';
+import { textParts } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 const spoken = (time: string) => {
@@ -113,7 +115,7 @@ export default function TaskScreen() {
           <RollAvatar label={person?.name ?? '?'} tape={person?.tape ?? NOBODY_TAPE} size={52} />
           <View style={ui.rowText}>
             <Text accessibilityRole="header" style={styles.title}>
-              {item.title}
+              <LinkedWords parts={textParts(item.storedTitle)} />
             </Text>
             <Text style={styles.details}>{details}</Text>
           </View>

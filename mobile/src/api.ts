@@ -30,7 +30,7 @@ import type {
   Task,
   UploadedFile,
 } from '@bluetape/core/contracts';
-import type { SavePageInput } from '@bluetape/core/contracts/pages';
+import type { SavePageInput, WikiTarget } from '@bluetape/core/contracts/pages';
 import type {
   CreateRecipeImportResult,
   PublishRecipeImportInput,
@@ -46,6 +46,7 @@ import {
   type TranslationRequestResponse,
 } from '@bluetape/core/contracts/translations';
 import type { Schedule } from '@bluetape/core/schedule';
+import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
 import { todayInSingapore } from './dates';
 import { countOf } from './shopping';
 import { fieldKey } from './recipeLanguage';
@@ -175,6 +176,7 @@ export const qk = {
   plannedDishes: (range: DateRange) => ['planned-dishes', range.from, range.to] as const,
   recentlyBought: () => ['recently-bought'] as const,
   search: (query: string) => ['search', query] as const,
+  linkTargets: () => ['link-targets'] as const,
   members: (familyId: string) => ['members', familyId] as const,
   profile: () => ['profile'] as const,
   families: () => ['families'] as const,
@@ -724,6 +726,21 @@ export function useAdjustGroceryCount() {
 
 export const useRemoveGroceryItem = () =>
   useRemoveRow('shopping', (itemId) => `/api/v1/grocery-items/${encodeURIComponent(itemId)}`);
+
+// ─── Links ─────────────────────────────────────────────────────────────
+
+/** What family text can link to: notes, house rules and saved recipes. */
+export function useLinkTargets() {
+  return useQuery({
+    queryKey: qk.linkTargets(),
+    queryFn: ({ signal }) => apiClient.get<WikiTarget[]>('/api/v1/wiki/targets', { signal }),
+    // The server also lists each one by its title, for the web app.
+    select: onlyById,
+  });
+}
+
+const onlyById = (rows: WikiTarget[]): LinkTarget[] =>
+  rows.filter((row) => row.key === wikiTargetKey(row));
 
 // ─── Notes ─────────────────────────────────────────────────────────────
 

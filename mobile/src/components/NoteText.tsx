@@ -1,16 +1,19 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { noteLines } from '../text';
 import { colors, fonts } from '../theme';
+import { LinkedWords } from './LinkedWords';
 
-/** A family's own note, with its headings and bullets. */
+/** A family's own note, with its headings, lists and links. */
 export function NoteText({ source }: { source: string }) {
   return (
     <View>
       {noteLines(source).map((line, index) =>
-        line.kind === 'bullet' ? (
+        line.mark ? (
           <View key={index} style={styles.bullet}>
-            <Text style={styles.text}>•</Text>
-            <Text style={[styles.text, styles.fill]}>{line.text}</Text>
+            <Text style={[styles.text, line.kind === 'number' && styles.number]}>{line.mark}</Text>
+            <Text style={[styles.text, styles.fill]}>
+              <LinkedWords parts={line.parts} />
+            </Text>
           </View>
         ) : (
           <Text
@@ -21,7 +24,7 @@ export function NoteText({ source }: { source: string }) {
               line.kind === 'heading' && index > 0 && styles.space,
             ]}
           >
-            {line.text}
+            <LinkedWords parts={line.parts} />
           </Text>
         ),
       )}
@@ -34,5 +37,6 @@ const styles = StyleSheet.create({
   heading: { fontFamily: fonts.sansBold },
   space: { marginTop: 12 },
   bullet: { flexDirection: 'row', gap: 10, paddingLeft: 6 },
+  number: { minWidth: 20 },
   fill: { flex: 1 },
 });

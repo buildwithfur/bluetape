@@ -6,10 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { BackHandler, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSavePage } from '../api';
 import { tidyNote, toggleMark } from '../notes';
+import { useLinkedText } from '../linkedText';
 import { useNotesView } from '../notesView';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
 import { Ask, FormError, ModalHeader, PillButton, SmallButton } from './form';
+import { LinkSuggestions } from './LinkSuggestions';
 import { PhotoField, type NotePhoto } from './PhotoField';
 import { Rows, SwitchRow } from './rows';
 import { ui } from './ui';
@@ -40,14 +42,11 @@ export function PageForm({
 
   const [title, setTitle] = useState(page?.title ?? firstTitle);
   const [location, setLocation] = useState(page?.location ?? '');
-  const [content, setContent] = useState(page?.content ?? '');
+  const content = useLinkedText(page?.content ?? '', 100_000);
   const [photo, setPhoto] = useState<NotePhoto | null>(
     page?.photoId ? { photoId: page.photoId, thumbnailPhotoId: page.thumbnailPhotoId } : null,
   );
   const [pinned, setPinned] = useState(page?.pinnedToToday ?? false);
-  const [cursor, setCursor] = useState(content.length);
-  /** Set for one render, to put the cursor back after a mark is added. */
-  const [moveTo, setMoveTo] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -55,7 +54,7 @@ export function PageForm({
     uploading ||
     title !== (page?.title ?? firstTitle) ||
     location !== (page?.location ?? '') ||
-    content !== (page?.content ?? '') ||
+    content.changed ||
     (photo?.photoId ?? null) !== (page?.photoId ?? null) ||
     pinned !== (page?.pinnedToToday ?? false);
 
@@ -71,10 +70,8 @@ export function PageForm({
   }, [changed]);
 
   const mark = (style: 'heading' | 'list') => {
-    const next = toggleMark(content, cursor, style);
-    setContent(next.text);
-    setCursor(next.cursor);
-    setMoveTo(next.cursor);
+    const next = toggleMark(content.text, content.cursor, style);
+    content.replace(next.text, next.cursor);
   };
 
   const submit = async () => {
@@ -83,7 +80,7 @@ export function PageForm({
         pageId: page?.id,
         title: title.trim(),
         type: kind,
-        content: tidyNote(content),
+        content: content.stored(tidyNote),
         ...(isNote
           ? {
               location: location.trim() || null,
@@ -146,19 +143,13 @@ export function PageForm({
 
         <Group label={t('page.text')}>
           <TextInput
-            value={content}
-            onChangeText={setContent}
-            selection={moveTo === null ? undefined : { start: moveTo, end: moveTo }}
-            onSelectionChange={({ nativeEvent }) => {
-              setCursor(nativeEvent.selection.start);
-              setMoveTo(null);
-            }}
+            {...content.input}
             accessibilityLabel={t('page.text')}
             multiline
-            maxLength={100_000}
             textAlignVertical="top"
             style={[ui.input, styles.text]}
           />
+          <LinkSuggestions field={content} />
           <View style={styles.marks}>
             <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
             <SmallButton label={t('page.list')} onPress={() => mark('list')} />
