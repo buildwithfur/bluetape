@@ -11,9 +11,15 @@ from typing import Any
 
 HOSTS = {
     "google/gemini-3.6-flash": "google-vertex/global",
-    "deepseek/deepseek-v4-flash": "deepinfra/fp8",
+    "deepseek/deepseek-v4.1-flash-1214": "deepinfra/fp8",
     "openai/whisper-large-v3-turbo": "deepinfra/us",
 }
+
+# Reads pictures when the vision model fails.
+FALLBACK_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+
+# Google opens a YouTube link itself only at this address; Vertex refuses one.
+YOUTUBE_HOST = "google-ai-studio"
 
 
 # Gemini refuses "none"; the others spend their reply budget on thinking.
@@ -29,4 +35,8 @@ def provider_for(model: str) -> dict[str, Any] | None:
     host = HOSTS.get(model)
     if host is None:
         return None
+    return only_host(host)
+
+
+def only_host(host: str) -> dict[str, Any]:
     return {"only": [host], "allow_fallbacks": False, "data_collection": "deny"}

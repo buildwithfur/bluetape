@@ -8,7 +8,7 @@ import type {
   TranslationRequestResponse,
 } from '@bluetape/core/contracts/translations';
 import { createTranslationRoutes } from '../src/routes/translations.js';
-import { ProviderError } from '../src/lib/openrouter.js';
+import { FALLBACK_MODEL, ProviderError } from '../src/lib/openrouter.js';
 import { processPendingTranslations } from '../src/services/translations.js';
 import {
   protectTranslatableText,
@@ -18,6 +18,7 @@ import type {
   TranslateBatch,
   TranslationProviderInput,
 } from '../src/translation/provider.js';
+import { translateBatch } from '../src/translation/provider.js';
 import { contentTranslations, tasks, userProfiles } from '../src/db/schema.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
@@ -547,5 +548,38 @@ describe('processPendingTranslations', () => {
     const rows = await testDb.db.select().from(contentTranslations);
     expect(rows[0].status).toBe('ready');
     expect(rows[0].leaseExpiresAt).toBeNull();
+  });
+});
+
+describe('translating when the main model is down', () => {
+  it('asks the fallback model without letting it think, and names it in the result', async () => {
+    const sent: Array<{ model: string; reasoning: unknown; provider: { only: string[] } }> = [];
+    const fetchImpl: typeof fetch = async (_url, init) => {
+      const body = JSON.parse(String(init?.body));
+      sent.push(body);
+      if (body.model !== FALLBACK_MODEL) return new Response('', { status: 503 });
+      const content = JSON.stringify({
+        results: [
+          {
+            id: 'a',
+            detectedSourceLocale: 'en',
+            normalizedSource: 'Wipe the table',
+            translatedText: 'Lap meja',
+            sourceIsTarget: false,
+          },
+        ],
+      });
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content } }] });
+    };
+    const [result] = await translateBatch(
+      [{ id: 'a', text: 'Wipe the table', targetLocale: 'id', mode: 'label' }],
+      { apiKey: 'k', fetchImpl },
+    );
+    expect(result).toMatchObject({ translatedText: 'Lap meja', model: FALLBACK_MODEL });
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({
+      reasoning: { effort: 'none' },
+      provider: { only: ['deepinfra/fp8'], allow_fallbacks: false, data_collection: 'deny' },
+    });
   });
 });

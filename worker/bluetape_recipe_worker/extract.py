@@ -3,12 +3,14 @@ from __future__ import annotations
 import base64
 import html
 import json
+import logging
 import re
+import secrets
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs, quote, urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
@@ -16,9 +18,11 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .client import ClaimedJob, ConvexWorkerClient
 from .config import Settings
-from .openrouter import provider_for, reasoning_for
+from .openrouter import FALLBACK_MODEL, YOUTUBE_HOST, only_host, provider_for, reasoning_for
 from .security import UnsafeSourceUrl, validate_public_url
 
+
+logger = logging.getLogger("bluetape.recipe-worker")
 
 MAX_LINKED_RECIPE_URLS = 3
 SOCIAL_SOURCE_HOSTS = ("instagram.com", "tiktok.com", "youtube.com", "youtu.be")
@@ -76,6 +80,10 @@ class SourceAccess:
     proxy_url: str | None
     using_proxy: bool = False
 
+    def _switch_to_proxy(self, error: ExtractionError) -> None:
+        logger.info("proxy_retry code=%s detail=%s", error.code, error)
+        self.using_proxy = True
+
     def _command(self, args: list[str]) -> list[str]:
         if self.using_proxy and self.proxy_url:
             return ["yt-dlp", "--proxy", self.proxy_url, *args]
@@ -97,7 +105,7 @@ class SourceAccess:
                 or not _should_retry_with_proxy(direct_error)
             ):
                 raise _redact_proxy_error(direct_error, self.proxy_url) from direct_error
-            self.using_proxy = True
+            self._switch_to_proxy(direct_error)
             try:
                 return _run(self._command(args), cwd=cwd, timeout=timeout)
             except ExtractionError as proxy_error:
@@ -125,7 +133,7 @@ class SourceAccess:
                 or not _should_retry_with_proxy(direct_error)
             ):
                 raise _redact_proxy_error(direct_error, self.proxy_url) from direct_error
-            self.using_proxy = True
+            self._switch_to_proxy(direct_error)
             try:
                 return _run(command(), cwd=cwd, timeout=timeout)
             except ExtractionError as proxy_error:
@@ -153,7 +161,7 @@ class SourceAccess:
                 or not _should_retry_fetch_with_proxy(direct_error)
             ):
                 raise _redact_proxy_error(direct_error, self.proxy_url) from direct_error
-            self.using_proxy = True
+            self._switch_to_proxy(direct_error)
             try:
                 return _safe_fetch(
                     url,
@@ -204,11 +212,11 @@ def _gallery_error(error: ExtractionError) -> ExtractionError:
     return error
 
 
-def _proxy_url_for_job(template: str | None, job_id: str) -> str | None:
+def _new_proxy_session(template: str | None) -> str | None:
+    """A fresh session each time, so a retry doesn't reuse a blocked address."""
     if not template:
         return None
-    session_id = re.sub(r"[^a-zA-Z0-9]", "", job_id)[-24:] or "bluetape"
-    return template.replace("{session}", session_id)
+    return template.replace("{session}", secrets.token_hex(12))
 
 
 def _run(command: list[str], *, cwd: Path, timeout: int = 180) -> subprocess.CompletedProcess[str]:
@@ -300,7 +308,7 @@ def persist_source_image(
         validate_public_url(source_image_url)
     except UnsafeSourceUrl as exc:
         raise ExtractionError("image_unavailable", str(exc)) from exc
-    access = SourceAccess(_proxy_url_for_job(settings.dataimpulse_proxy_url, job.job_id))
+    access = SourceAccess(_new_proxy_session(settings.dataimpulse_proxy_url))
     response = access.fetch(source_image_url, max_bytes=settings.max_source_image_bytes)
     content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
     if content_type not in SOURCE_IMAGE_CONTENT_TYPES:
@@ -451,60 +459,95 @@ def _provider(model: str) -> dict[str, Any]:
     return provider
 
 
+_RECIPE_PROMPT = (
+    "Extract only the recipe supported by the supplied evidence. Return one JSON "
+    "object with exactly these fields: title (string), ingredients (string array), "
+    "steps (string array), sufficient (boolean), missingEvidence (string array), "
+    "needsVisualReview (boolean), and sourceLanguage (BCP 47 language code or null). "
+    "Write title, ingredients, and steps in the dominant language of the recipe "
+    "evidence and do not translate them. Preserve every supported quantity, unit, "
+    "timing, temperature, ingredient, and action exactly. "
+    "Do not invent missing quantities, timings, temperatures, or actions. Mark "
+    "sufficient true only when there is a clear title, a useful ingredient list, "
+    "and actionable ordered cooking steps. Mark needsVisualReview true when text "
+    "refers to unseen actions or on-screen quantities, or when frames are still "
+    "needed to explain how ingredients are combined or cooked. When images are "
+    "provided, use them to fill only visually supported gaps."
+)
+
+
 def _parse_llm(
     settings: Settings,
     *,
     source: str,
     images: list[Path] | None = None,
+    youtube_url: str | None = None,
 ) -> RecipeAssessment:
     if not settings.openrouter_api_key:
         raise ExtractionError("recipe_parser_not_configured", "Recipe parser API key is missing")
-    user_content: str | list[dict[str, Any]] = source[:80_000]
-    model = settings.openrouter_model
-    if images:
-        model = settings.openrouter_vision_model
-        user_content = [{"type": "text", "text": source[:60_000]}]
-        for path in images:
-            encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-            mime_type = {
-                ".png": "image/png",
-                ".webp": "image/webp",
-            }.get(path.suffix.lower(), "image/jpeg")
-            user_content.append({
-                "type": "image_url",
-                "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
-            })
+    if youtube_url:
+        # No fallback: only Google opens a YouTube link.
+        return _ask_for_recipe(
+            settings,
+            settings.openrouter_vision_model,
+            [
+                {"type": "text", "text": source},
+                {"type": "video_url", "video_url": {"url": youtube_url}},
+            ],
+            provider=only_host(YOUTUBE_HOST),
+            timeout=300,
+        )
+    if not images:
+        model = settings.openrouter_model
+        return _ask_for_recipe(
+            settings, model, source[:80_000], provider=_provider(model), timeout=60
+        )
+
+    content: list[dict[str, Any]] = [{"type": "text", "text": source[:60_000]}]
+    for path in images:
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        mime_type = {
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }.get(path.suffix.lower(), "image/jpeg")
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
+        })
+    model = settings.openrouter_vision_model
+    try:
+        return _ask_for_recipe(settings, model, content, provider=_provider(model), timeout=120)
+    except (ExtractionError, httpx.HTTPError) as error:
+        if model == FALLBACK_MODEL:
+            raise
+        logger.warning("model_fallback model=%s detail=%s", model, error)
+        return _ask_for_recipe(
+            settings, FALLBACK_MODEL, content, provider=_provider(FALLBACK_MODEL), timeout=120
+        )
+
+
+def _ask_for_recipe(
+    settings: Settings,
+    model: str,
+    content: str | list[dict[str, Any]],
+    *,
+    provider: dict[str, Any],
+    timeout: int,
+) -> RecipeAssessment:
     response = httpx.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        timeout=120 if images else 60,
+        timeout=timeout,
         headers={"Authorization": f"Bearer {settings.openrouter_api_key}", "Content-Type": "application/json"},
         json={
             "model": model,
-            "provider": _provider(model),
+            "provider": provider,
             "reasoning": reasoning_for(model),
             "temperature": 0.1,
             "max_tokens": 4000,
             "response_format": {"type": "json_object"},
             "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "Extract only the recipe supported by the supplied evidence. Return one JSON "
-                        "object with exactly these fields: title (string), ingredients (string array), "
-                        "steps (string array), sufficient (boolean), missingEvidence (string array), "
-                        "needsVisualReview (boolean), and sourceLanguage (BCP 47 language code or null). "
-                        "Write title, ingredients, and steps in the dominant language of the recipe "
-                        "evidence and do not translate them. Preserve every supported quantity, unit, "
-                        "timing, temperature, ingredient, and action exactly. "
-                        "Do not invent missing quantities, timings, temperatures, or actions. Mark "
-                        "sufficient true only when there is a clear title, a useful ingredient list, "
-                        "and actionable ordered cooking steps. Mark needsVisualReview true when text "
-                        "refers to unseen actions or on-screen quantities, or when frames are still "
-                        "needed to explain how ingredients are combined or cooked. When images are "
-                        "provided, use them to fill only visually supported gaps."
-                    ),
-                },
-                {"role": "user", "content": user_content},
+                {"role": "system", "content": _RECIPE_PROMPT},
+                {"role": "user", "content": content},
             ],
         },
     )
@@ -920,7 +963,7 @@ def _download_gallery_images(
 
 def extract_social(settings: Settings, client: ConvexWorkerClient, job: ClaimedJob, temp: Path) -> RecipeResult:
     validate_public_url(job.source_url)
-    access = SourceAccess(_proxy_url_for_job(settings.dataimpulse_proxy_url, job.job_id))
+    access = SourceAccess(_new_proxy_session(settings.dataimpulse_proxy_url))
     metadata_result = access.run_ytdlp([
         "--dump-single-json", "--skip-download", "--no-playlist", "--ignore-errors",
         "--socket-timeout", "20", job.source_url,
@@ -1046,7 +1089,7 @@ def extract_website(
     require_sufficient: bool = False,
 ) -> RecipeResult:
     source_url = source_url or job.source_url
-    access = access or SourceAccess(_proxy_url_for_job(settings.dataimpulse_proxy_url, job.job_id))
+    access = access or SourceAccess(_new_proxy_session(settings.dataimpulse_proxy_url))
     response = access.fetch(source_url)
     page_image = source_page_image(response.text, source_url)
     schema_recipe = extract_recipe_schema(response.text)
@@ -1092,7 +1135,67 @@ def extract_website(
     return result
 
 
+def _youtube_watch_url(source_url: str) -> str | None:
+    parsed = urlparse(source_url)
+    host = (parsed.hostname or "").lower()
+    parts = [part for part in parsed.path.split("/") if part]
+    if host == "youtu.be":
+        video_id = parts[0] if parts else ""
+    elif parts[:1] in (["shorts"], ["live"], ["embed"]):
+        video_id = parts[1] if len(parts) > 1 else ""
+    else:
+        video_id = parse_qs(parsed.query).get("v", [""])[0]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{3,20}", video_id):
+        return None
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def extract_watched_youtube(
+    settings: Settings,
+    client: ConvexWorkerClient,
+    job: ClaimedJob,
+    watch_url: str,
+) -> RecipeResult:
+    """Let Gemini open the video, for when YouTube refuses our server.
+
+    The title is left out of the request, so a recipe can only come from the
+    video itself and not from the model guessing by name.
+    """
+    response = _safe_fetch(f"https://www.youtube.com/oembed?format=json&url={quote(watch_url, safe='')}")
+    details = response.json()
+    client.stage(job, "extracting_recipe")
+    try:
+        assessment = _parse_llm(
+            settings,
+            source=(
+                "Read the recipe in this video. List each ingredient once, on one line with all "
+                "the amounts used, even when several steps use it."
+            ),
+            youtube_url=watch_url,
+        )
+    except httpx.HTTPError as exc:
+        raise ExtractionError("source_unavailable", f"Gemini could not open the video: {exc}") from exc
+    result = _localized_result(
+        settings,
+        assessment,
+        target_locale=job.target_locale,
+        source_name=details.get("author_name"),
+        image=details.get("thumbnail_url"),
+        require_sufficient=False,
+    )
+    if not result:
+        raise ExtractionError("recipe_not_found", "The source did not contain a usable recipe")
+    return result
+
+
 def extract_job(settings: Settings, client: ConvexWorkerClient, job: ClaimedJob, temp: Path) -> RecipeResult:
     if job.source_type == "website":
         return extract_website(settings, client, job)
-    return extract_social(settings, client, job, temp)
+    try:
+        return extract_social(settings, client, job, temp)
+    except ExtractionError as error:
+        watch_url = _youtube_watch_url(job.source_url) if job.source_type == "youtube" else None
+        if not watch_url or error.code not in {"site_blocked", "source_unavailable"}:
+            raise
+        logger.info("youtube_blocked job_id=%s detail=%s", job.job_id, error)
+        return extract_watched_youtube(settings, client, job, watch_url)

@@ -14,7 +14,11 @@ export const OPENROUTER_ENDPOINT =
 const HOSTS: Record<string, string> = {
   'google/gemini-3.6-flash': 'google-vertex/global',
   'google/gemini-3.5-flash-lite': 'google-vertex/global',
+  'deepseek/deepseek-v4.1-flash-1214': 'deepinfra/fp8',
 };
+
+/** Takes over when the main model fails. */
+export const FALLBACK_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 
 export type ReasoningEffort =
   | 'none'
@@ -98,7 +102,10 @@ export async function completeJson(
       body: JSON.stringify({
         model: request.model,
         provider: { only: [host], allow_fallbacks: false, data_collection: 'deny' },
-        reasoning: { effort: request.reasoningEffort },
+        // The fallback spends its time and reply budget on thinking if it may.
+        reasoning: {
+          effort: request.model === FALLBACK_MODEL ? 'none' : request.reasoningEffort,
+        },
         temperature: request.temperature,
         max_tokens: request.maxTokens,
         response_format: { type: 'json_object' },
@@ -123,6 +130,35 @@ export async function completeJson(
     throw new ProviderError('provider_incomplete_response');
   }
   return choice.message.content;
+}
+
+/** Another model can't help with these. */
+const FINAL_CODES = ['provider_cancelled', 'provider_not_configured', 'provider_host_unknown'];
+
+/**
+ * Runs `ask` with the model, and once more with the fallback if the call fails or
+ * the reply can't be used. `ask` checks the reply too, so both models meet the
+ * same rules.
+ */
+export async function withFallback<T>(
+  model: string,
+  ask: (model: string) => Promise<T>,
+): Promise<T> {
+  try {
+    return await ask(model);
+  } catch (error) {
+    if (
+      !(error instanceof ProviderError) ||
+      model === FALLBACK_MODEL ||
+      FINAL_CODES.includes(error.code)
+    ) {
+      throw error;
+    }
+    console.warn(
+      JSON.stringify({ level: 'warn', msg: 'model_fallback', model, code: error.code }),
+    );
+    return ask(FALLBACK_MODEL);
+  }
 }
 
 function codeForStatus(status: number): string {
