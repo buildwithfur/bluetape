@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Page } from '@bluetape/core/contracts';
-import { foundLine, noteLine, tidyNote, toggleMark } from './notes';
+import { foundLine, noteLine, tidyNote } from './notes';
+import { noteLines } from './text';
 
 const note = (values: Partial<Page>) =>
   ({ id: 'n', title: 'Note', location: null, content: '', ...values }) as Page;
@@ -18,14 +19,16 @@ describe('notes', () => {
     expect(foundLine(keys, 'letter')).toBe('Letterbox');
   });
 
-  it('marks the line the cursor is on, and unmarks it', () => {
-    expect(toggleMark('Keys\nFront door', 7, 'list')).toEqual({
-      text: 'Keys\n\u2022 Front door',
-      cursor: 9,
-    });
-    expect(toggleMark('Keys\n\u2022 Front door', 9, 'heading').text).toBe('Keys\n# Front door');
-    expect(toggleMark('# Keys', 0, 'heading')).toEqual({ text: 'Keys', cursor: 0 });
-    expect(toggleMark('', 0, 'list')).toEqual({ text: '\u2022 ', cursor: 2 });
+  it('keeps the headings, lists and bold words of a saved note', () => {
+    const saved = '# Meals\n\u2022 One scoop\n- Fresh water\n1. Wash the bowl\n\n**No** milk';
+    expect(tidyNote(saved)).toBe(saved);
+    expect(noteLines(tidyNote(saved)).map(({ kind }) => kind)).toEqual([
+      'heading',
+      'bullet',
+      'bullet',
+      'number',
+      'text',
+    ]);
   });
 
   it('drops marks with nothing after them', () => {

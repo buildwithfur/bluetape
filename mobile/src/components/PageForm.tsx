@@ -5,12 +5,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BackHandler, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSavePage } from '../api';
-import { tidyNote, toggleMark } from '../notes';
+import { tidyNote } from '../notes';
 import { useLinkedText } from '../linkedText';
 import { useNotesView } from '../notesView';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
-import { Ask, FormError, ModalHeader, PillButton, SmallButton } from './form';
+import { Ask, FormError, ModalHeader, PillButton } from './form';
 import { LinkPicker } from './LinkPicker';
 import { PhotoField } from './PhotoField';
 import type { UploadedPhoto } from '../photoUpload';
@@ -69,11 +69,6 @@ export function PageForm({
     });
     return () => back.remove();
   }, [changed]);
-
-  const mark = (style: 'heading' | 'list') => {
-    const next = toggleMark(content.text, content.cursor, style);
-    content.replace(next.text, next.cursor);
-  };
 
   const submit = async () => {
     try {
@@ -153,12 +148,6 @@ export function PageForm({
             style={[ui.input, styles.text]}
           />
           <LinkPicker field={content} />
-          {content.asking ? null : (
-            <View style={styles.marks}>
-              <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
-              <SmallButton label={t('page.list')} onPress={() => mark('list')} />
-            </View>
-          )}
         </Group>
 
         {content.asking ? null : isNote ? (
@@ -200,7 +189,6 @@ const styles = StyleSheet.create({
   short: { minHeight: 54, fontFamily: fonts.sansSemiBold, fontSize: 18 },
   taken: { ...type.button, fontSize: 15, lineHeight: 20, color: colors.errorText },
   text: { minHeight: 198, paddingVertical: 12, lineHeight: 25 },
-  marks: { flexDirection: 'row', gap: spacing.sm },
   footer: { gap: spacing.sm, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
   leaving: { paddingTop: 14, borderTopWidth: hairline, borderTopColor: colors.border },
 });
