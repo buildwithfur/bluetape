@@ -4,7 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View } from 'react-native';
-import { useInvite, useJoinFamily } from '../../src/api';
+import { useFamilies, useInvite, useJoinFamily } from '../../src/api';
 import { PillButton } from '../../src/components/form';
 import { KeyboardScreen } from '../../src/components/KeyboardScreen';
 import { NameField, SetUpPage, TitleTape } from '../../src/components/setUp';
@@ -20,13 +20,19 @@ export default function InviteScreen() {
   const { isLoaded, isSignedIn } = useAuth();
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
+  const families = useFamilies();
   const join = useJoinFamily();
   const setUp = useSetUp();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  // Joining loads everything again, this invite too.
-  const [shown, setShown] = useState(invite.data);
-  if (invite.data && invite.data !== shown && !busy) setShown(invite.data);
+  // The invite itself is looked up without knowing who asks.
+  const isMember = Boolean(families.data?.some(({ id }) => id === invite.data?.familyId));
+  // Kept while joining, which loads everything again.
+  const [shown, setShown] = useState<{ name: string; isMember: boolean } | null>(null);
+  if (invite.data && families.data && !busy) {
+    const { name } = invite.data;
+    if (shown?.name !== name || shown.isMember !== isMember) setShown({ name, isMember });
+  }
 
   useEffect(() => {
     if (isLoaded) holdInvite(isSignedIn ? null : token);
@@ -50,7 +56,7 @@ export default function InviteScreen() {
   };
 
   const ready = shown && setUp.asks;
-  const loadFailed = invite.isError || setUp.profile.isError;
+  const loadFailed = invite.isError || families.isError || setUp.profile.isError;
 
   return (
     <KeyboardScreen>
@@ -99,7 +105,9 @@ export default function InviteScreen() {
                   )
                 : undefined
             }
-            onRetry={() => void Promise.all([invite.refetch(), setUp.profile.refetch()])}
+            onRetry={() =>
+              void Promise.all([invite.refetch(), families.refetch(), setUp.profile.refetch()])
+            }
           />
         )}
       </SetUpPage>
