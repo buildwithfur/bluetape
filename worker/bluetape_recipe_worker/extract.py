@@ -1183,7 +1183,11 @@ def extract_job(settings: Settings, client: ConvexWorkerClient, job: ClaimedJob,
         return extract_social(settings, client, job, temp)
     except ExtractionError as error:
         watch_url = _youtube_watch_url(job.source_url) if job.source_type == "youtube" else None
-        if not watch_url or error.code not in {"site_blocked", "source_unavailable"}:
+        if (
+            not watch_url
+            or not settings.watch_blocked_youtube
+            or error.code not in {"site_blocked", "source_unavailable"}
+        ):
             raise
         logger.info("youtube_blocked job_id=%s detail=%s", job.job_id, error)
         return extract_watched_youtube(settings, client, job, watch_url)

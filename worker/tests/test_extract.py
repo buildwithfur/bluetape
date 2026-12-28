@@ -127,6 +127,7 @@ def social_job() -> ClaimedJob:
 def social_settings() -> SimpleNamespace:
     return SimpleNamespace(
         dataimpulse_proxy_url=None,
+        watch_blocked_youtube=True,
         max_video_seconds=1800,
         max_download_bytes=10_000_000,
         max_source_image_bytes=2_000_000,
@@ -956,6 +957,21 @@ def test_a_blocked_youtube_video_is_watched_by_gemini(
         "video_url": {"url": "https://www.youtube.com/watch?v=abc"},
     }
     assert "Secret soup" not in json.dumps(sent[0])
+
+
+def test_blocked_youtube_fails_as_before_when_watching_is_off(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def blocked(*_args, **_kwargs):
+        raise ExtractionError("source_unavailable", "Sign in to confirm you're not a bot")
+
+    monkeypatch.setattr(extract, "_run", blocked)
+    monkeypatch.setattr(extract, "extract_watched_youtube", lambda *_args: pytest.fail("watched"))
+    settings = social_settings()
+    settings.watch_blocked_youtube = False
+
+    with pytest.raises(ExtractionError, match="not a bot"):
+        extract.extract_job(settings, FakeClient(), social_job(), tmp_path)
 
 
 def test_a_video_that_is_too_long_is_not_sent_to_gemini(
