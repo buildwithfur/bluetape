@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Text } from './Text';
 import { EVERYONE, NOBODY } from '../dayView';
 import { colors, fonts } from '../theme';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
@@ -75,5 +76,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   on: { backgroundColor: colors.border },
-  name: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  // As wide as there is room for: marks can reach past the last letter.
+  name: {
+    alignSelf: 'stretch',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: colors.ink,
+    textAlign: 'center',
+  },
 });

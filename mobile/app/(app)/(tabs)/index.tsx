@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import { useAiPermission } from '../../../src/aiPermission';
@@ -18,6 +19,7 @@ import {
   toPeople,
   type Person,
 } from '../../../src/components/people';
+import { EmptyDay } from '../../../src/components/EmptyDay';
 import { PeopleFilter } from '../../../src/components/PeopleFilter';
 import { RuleTape } from '../../../src/components/Tape';
 import { SectionLabel, StateView, ui } from '../../../src/components/ui';
@@ -46,11 +48,13 @@ function FamilyDay({ items, people, day, litFor, onToggle, onOpen }: ListProps) 
   const groups = groupByPerson(items, people);
 
   // A folded group opens for work that was just saved into it.
-  const litGroup = groups.find((group) => group.items.some((item) => item.key === lit));
-  const litId = litGroup ? (litGroup.person?.userId ?? '') : null;
+  const litIds = groups
+    .filter((group) => group.items.some((item) => lit.includes(item.key)))
+    .map(({ person }) => person?.userId ?? '')
+    .join();
   useEffect(() => {
-    if (litId !== null) setFolded((ids) => ids.filter((id) => id !== litId));
-  }, [litId]);
+    if (lit.length > 0) setFolded((ids) => ids.filter((id) => !litIds.split(',').includes(id)));
+  }, [lit, litIds]);
 
   const aside = (work: WorkItem[]) => {
     const count = work.filter((item) => !item.done).length;
@@ -172,8 +176,8 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const items = all.filter(shows);
 
   // Saved work must be on show, so a filter that hides it gives way.
-  const litItem = all.find((item) => item.key === view.lit);
-  const litHidden = Boolean(litItem && !shows(litItem));
+  const litItems = all.filter((item) => view.lit.includes(item.key));
+  const litHidden = litItems.some((item) => !shows(item));
   const { showWho } = view;
   useEffect(() => {
     if (litHidden) showWho(EVERYONE);
@@ -181,11 +185,12 @@ function DayScreen({ base }: { base: SyncResponse }) {
 
   const { list, content, bringIntoView } = useBringIntoView(room);
   const litFor = (item: WorkItem): Lit | undefined => {
-    if (item.key !== view.lit) return undefined;
+    if (!view.lit.includes(item.key)) return undefined;
     const person = people.find((row) => row.userId === item.assigneeId);
     return {
       color: (person?.tape ?? PLAIN_TAPE).glow,
-      onShow: bringIntoView,
+      // Only the first of several is brought into view.
+      onShow: item.key === litItems[0]?.key ? bringIntoView : () => undefined,
       onEnd: view.dim,
     };
   };
@@ -314,7 +319,13 @@ function DayScreen({ base }: { base: SyncResponse }) {
                 </Pressable>
               ))}
               {items.length === 0 ? (
-                <Text style={styles.empty}>{t('today.nothingPlanned')}</Text>
+                <EmptyDay
+                  day={day}
+                  role={base.role}
+                  shows={shows}
+                  everyone={who === EVERYONE}
+                  userId={base.profile.userId}
+                />
               ) : (
                 <Day
                   items={items}
@@ -398,10 +409,4 @@ const styles = StyleSheet.create({
   },
   offerText: { ...type.button, flex: 1, color: colors.ink },
   rule: { marginBottom: 12 },
-  empty: {
-    ...type.body,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginVertical: spacing.xxl,
-  },
 });

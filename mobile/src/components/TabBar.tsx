@@ -10,10 +10,10 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from './Text';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { BAR, useBarGap } from '../bar';
 import { useDayView } from '../dayView';

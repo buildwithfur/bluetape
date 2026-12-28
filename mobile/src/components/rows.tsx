@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { colors, fonts, hairline, spacing } from '../theme';
 import { Ask } from './form';
 import { LineIcon, type LineIconName } from './LineIcon';

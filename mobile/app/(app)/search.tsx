@@ -2,7 +2,8 @@ import type { Page } from '@bluetape/core/contracts/pages';
 import { useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMembers, useSearch, useSync } from '../../src/api';
 import { PillButton } from '../../src/components/form';
@@ -15,7 +16,7 @@ import { dayAndDate, todayInSingapore } from '../../src/dates';
 import { routineItem, taskItem, type WorkItem } from '../../src/day';
 import { foundLine } from '../../src/notes';
 import { useScheduleText } from '../../src/schedule';
-import { plainText, tallText } from '../../src/text';
+import { plainText } from '../../src/text';
 import { colors, fonts, spacing, type } from '../../src/theme';
 import { closesKeyboard } from '../../src/keyboard';
 
@@ -59,9 +60,9 @@ function Found({
     <Pressable accessibilityRole="button" onPress={onOpen} style={[ui.row, styles.row]}>
       {picture}
       <View style={ui.rowText}>
-        <Text style={[styles.title, tallText(title, 17)]}>{title}</Text>
+        <Text style={styles.title}>{title}</Text>
         {detail ? (
-          <Text numberOfLines={1} style={[styles.detail, tallText(detail, 15)]}>
+          <Text numberOfLines={1} style={styles.detail}>
             {detail}
           </Text>
         ) : null}

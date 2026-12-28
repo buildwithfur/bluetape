@@ -2,11 +2,14 @@ import type { Page, PageType } from '@bluetape/core/contracts/pages';
 import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotes, useRules, useSync } from '../../../src/api';
 import { useBarRoom } from '../../../src/bar';
 import { Segments } from '../../../src/components/Choices';
+import { Empty } from '../../../src/components/Empty';
+import { SmallButton } from '../../../src/components/form';
 import { LitView, type Lit } from '../../../src/components/Lit';
 import { NoteThumb } from '../../../src/components/NoteThumb';
 import { RuleTape } from '../../../src/components/Tape';
@@ -14,7 +17,7 @@ import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/
 import { noteLine } from '../../../src/notes';
 import { useNotesView } from '../../../src/notesView';
 import { useReadPages } from '../../../src/reading';
-import { plainText, tallText } from '../../../src/text';
+import { plainText } from '../../../src/text';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 
 interface RowProps {
@@ -31,11 +34,11 @@ function NoteRow({ page, lit, onOpen }: RowProps) {
       <Pressable accessibilityRole="button" onPress={onOpen} style={[ui.row, styles.note]}>
         <NoteThumb note={page} />
         <View style={ui.rowText}>
-          <Text numberOfLines={2} style={[styles.title, tallText(title, 17)]}>
+          <Text numberOfLines={2} style={styles.title}>
             {title}
           </Text>
           {line ? (
-            <Text numberOfLines={1} style={[styles.line, tallText(line, 15)]}>
+            <Text numberOfLines={1} style={styles.line}>
               {line}
             </Text>
           ) : null}
@@ -138,7 +141,15 @@ export default function NotesScreen() {
             onRetry={() => void shown.refetch()}
           />
         ) : shown.data.length === 0 ? (
-          <StateView kind="empty" message={t(isNotes ? 'note.empty' : 'rule.empty')} />
+          <Empty drawing="notes" title={t(isNotes ? 'note.empty' : 'rule.empty')}>
+            {canAdd ? (
+              <SmallButton
+                tone="accent"
+                label={t(isNotes ? 'note.add' : 'rule.add')}
+                onPress={() => router.push(`${base}/new`)}
+              />
+            ) : null}
+          </Empty>
         ) : (
           pages.map((page) => (
             <Row

@@ -9,12 +9,13 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
+import { itemKey } from '@bluetape/core/items';
 import { groceryCount, grocerySize, MAX_GROCERY_COUNT } from '@bluetape/core/contracts/grocery';
 import {
   useAddGroceryItem,
@@ -26,6 +27,7 @@ import {
   useToggleGroceryBought,
 } from '../../../src/api';
 import { useBarRoom } from '../../../src/bar';
+import { DrawingButton, DrawingButtons, Empty } from '../../../src/components/Empty';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
@@ -34,14 +36,22 @@ import { SwipeToDelete } from '../../../src/components/SwipeToDelete';
 import { PictureFrame } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
+import { ITEM_ICONS } from '../../../src/itemIconDrawings';
 import { useLinkedText } from '../../../src/linkedText';
 import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
 import { inListOrder, mayDelete } from '../../../src/shopping';
-import { tallText } from '../../../src/text';
 import { useUndoable } from '../../../src/undo';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
+
+/** Offered while the list is short. */
+const QUICK = [
+  { id: 'eggs', icon: 'eggs' },
+  { id: 'milk', icon: 'milk' },
+  { id: 'rice', icon: 'white-rice' },
+  { id: 'fruit', icon: 'fruit' },
+] as const;
 
 /** The Undo bar and the space above it. */
 const UNDO_ROOM = 68;
@@ -120,8 +130,8 @@ function ItemRow({
           >
             <PictureFrame picture={picture} style={[styles.picture, bought && styles.faded]} />
             <View style={ui.rowText}>
-              <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>{name}</Text>
-              {about ? <Text style={[type.meta, tallText(about, 15)]}>{about}</Text> : null}
+              <Text style={[ui.rowTitle, bought && ui.done]}>{name}</Text>
+              {about ? <Text style={type.meta}>{about}</Text> : null}
             </View>
           </Pressable>
           {bought ? (
@@ -194,6 +204,27 @@ export default function ShoppingScreen() {
       // The failure shows under the field, with the text still there.
     }
   };
+
+  const listed = new Set((shopping.data ?? []).map((item) => itemKey(item.name)));
+  const quick = QUICK.map(({ id, icon }) => ({ id, icon, name: t(`shopping.quick.${id}`) })).filter(
+    ({ name }) => !listed.has(itemKey(name)),
+  );
+  const addQuick = (name: string) =>
+    addItem.mutate({ name, count: 1 }, { onSuccess: (added) => setLitId(added.id) });
+  const quickItems = (
+    <DrawingButtons>
+      {quick.map(({ id, icon, name }) => (
+        <DrawingButton
+          key={id}
+          drawing={ITEM_ICONS[icon]}
+          label={name}
+          accessibilityLabel={`${t('action.add')}: ${name}`}
+          disabled={addItem.isPending}
+          onPress={() => addQuick(name)}
+        />
+      ))}
+    </DrawingButtons>
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -281,7 +312,9 @@ export default function ShoppingScreen() {
               onRetry={() => void shopping.refetch()}
             />
           ) : items.length === 0 ? (
-            <StateView kind="empty" message={t('shopping.empty')} />
+            <Empty drawing="shopping" title={t('shopping.empty')}>
+              {quickItems}
+            </Empty>
           ) : (
             <>
               {items.map(({ item, ...names }) => (
@@ -321,6 +354,9 @@ export default function ShoppingScreen() {
                   }
                 />
               ))}
+              {items.length < QUICK.length && quick.length > 0 ? (
+                <View style={styles.quick}>{quickItems}</View>
+              ) : null}
               {bought.length > 0 ? (
                 <View style={styles.clear}>
                   <ActionRow
@@ -358,6 +394,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   list: { paddingTop: 10 },
+  quick: { paddingVertical: spacing.lg, paddingHorizontal: spacing.page },
   clear: { paddingHorizontal: spacing.page },
   item: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   line: {

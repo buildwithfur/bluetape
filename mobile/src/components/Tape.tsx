@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import Svg, { Polygon } from 'react-native-svg';
-import { tallText } from '../text';
 import { colors, fonts, spacing } from '../theme';
 import { LineIcon } from './LineIcon';
 
@@ -63,11 +63,11 @@ export function RuleTape({
       <View style={styles.rule}>
         {small ? icon : null}
         <View style={styles.ruleWords}>
-          <Text style={[small ? styles.ruleSmall : styles.ruleTitle, tallText(title, small ? 17 : 20)]}>
+          <Text style={small ? styles.ruleSmall : styles.ruleTitle}>
             {title}
           </Text>
           {detail ? (
-            <Text numberOfLines={2} style={[styles.ruleDetail, tallText(detail, 15)]}>
+            <Text numberOfLines={2} style={styles.ruleDetail}>
               {detail}
             </Text>
           ) : null}

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { languageOptions, setLocale, type SupportedLocale } from '../i18n';
 import { colors, radius, spacing, type } from '../theme';

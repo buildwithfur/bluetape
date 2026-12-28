@@ -5,11 +5,11 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
+import { Text } from './Text';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
 import { RoundButton } from './ui';
@@ -174,7 +174,12 @@ export function SmallButton({
       style={({ pressed }) => [styles.small, SMALL[tone], pressed && styles.smallPressed]}
     >
       {icon}
-      <Text style={[styles.smallText, tone === 'accent' && { color: colors.textOnAccent }]}>
+      <Text
+        style={[
+          styles.smallText,
+          tone === 'accent' && { color: colors.textOnAccent },
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -222,7 +227,7 @@ export function Ask({
 
 export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={styles.link}>
       <Text style={styles.linkText}>{label}</Text>
     </Pressable>
   );

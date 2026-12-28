@@ -1,14 +1,8 @@
 import * as Linking from 'expo-linking';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  BackHandler,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { BackHandler, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './Text';
 import {
   RECIPE_LIMITS,
   type PublishRecipeImportInput,

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { sampleDay, weekdayInitial, weekdayName, WEEKDAYS } from '../dates';
 import { colors, fonts, radius, spacing } from '../theme';
 import type { LineIconName } from './LineIcon';

@@ -1,0 +1,49 @@
+import { Children, isValidElement, type ReactNode } from 'react';
+import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
+import { tallText } from '../text';
+
+function wordsOf(children: ReactNode): string {
+  return Children.toArray(children)
+    .map((child) =>
+      isValidElement<{ children?: ReactNode }>(child)
+        ? wordsOf(child.props.children)
+        : String(child),
+    )
+    .join('');
+}
+
+/** All text in the app. Burmese gets the room it needs, whatever the style says. */
+export function Text({
+  style,
+  words,
+  ...props
+}: TextProps & {
+  /** What it says, when a component inside holds the words. */
+  words?: string;
+}) {
+  const {
+    fontSize,
+    lineHeight = 0,
+    paddingTop,
+    paddingVertical,
+    padding,
+  } = StyleSheet.flatten(style) ?? {};
+  const room = fontSize ? tallText(words ?? wordsOf(props.children), fontSize) : undefined;
+  const top = paddingTop ?? paddingVertical ?? padding;
+  return (
+    <NativeText
+      {...props}
+      style={
+        room
+          ? [
+              style,
+              {
+                lineHeight: Math.max(lineHeight, room.lineHeight),
+                paddingTop: Math.max(typeof top === 'number' ? top : 0, room.paddingTop),
+              },
+            ]
+          : style
+      }
+    />
+  );
+}

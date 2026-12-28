@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './Text';
 import type { Schedule } from '@bluetape/core/schedule';
 import { useSaveWork } from '../api';
 import {
@@ -105,7 +106,7 @@ export function TaskForm({
         },
       });
       const lands = nextDay(saved, today);
-      view.land(saved.key, lands === today ? null : lands);
+      view.land([saved.key], lands === today ? null : lands);
       router.dismissTo('/');
     } catch {
       setError(t('task.saveFailed'));
@@ -296,6 +297,7 @@ const styles = StyleSheet.create({
   },
   personSelected: { borderColor: colors.ink },
   personName: {
+    alignSelf: 'stretch',
     fontFamily: fonts.sansSemiBold,
     fontSize: 14,
     lineHeight: 19,

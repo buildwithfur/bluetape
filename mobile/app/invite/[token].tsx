@@ -1,56 +1,103 @@
-import { useAuth } from '@clerk/expo';
 import { AppError } from '@bluetape/core/api';
+import { useAuth } from '@clerk/expo';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useInvite, useJoinFamily, useProfile } from '../../src/api';
-import { FormError, PillButton } from '../../src/components/form';
-import { Tape } from '../../src/components/Tape';
-import { StateView, ui } from '../../src/components/ui';
-import { inviteProblem } from '../../src/invite';
-import { colors, spacing, type } from '../../src/theme';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { useFamilies, useInvite, useJoinFamily } from '../../src/api';
+import { PillButton } from '../../src/components/form';
+import { KeyboardScreen } from '../../src/components/KeyboardScreen';
+import { NameField, SetUpPage, TitleTape } from '../../src/components/setUp';
+import { StateView } from '../../src/components/ui';
+import { holdInvite, inviteProblem } from '../../src/invite';
+import { spacing } from '../../src/theme';
+import { useSetUp } from '../../src/useSetUp';
 
-/** Asks before joining the family an invite is for. */
+/** Asks before joining the family an invite is for. Someone new is set up on the same screen. */
 export default function InviteScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
+  const families = useFamilies();
   const join = useJoinFamily();
-  const profile = useProfile();
-
-  if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
-  if (profile.data === null) {
-    return <Redirect href={{ pathname: '/onboarding', params: { invite: token } }} />;
+  const setUp = useSetUp();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // The invite itself is looked up without knowing who asks.
+  const isMember = Boolean(families.data?.some(({ id }) => id === invite.data?.familyId));
+  // Kept while joining, which loads everything again.
+  const [shown, setShown] = useState<{ name: string; isMember: boolean } | null>(null);
+  if (invite.data && families.data && !busy) {
+    const { name } = invite.data;
+    if (shown?.name !== name || shown.isMember !== isMember) setShown({ name, isMember });
   }
 
+  useEffect(() => {
+    if (isLoaded) holdInvite(isSignedIn ? null : token);
+  }, [isLoaded, isSignedIn, token]);
+
+  if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
+
   const joinNow = async () => {
+    Keyboard.dismiss();
+    if (!setUp.check()) return;
+    setBusy(true);
+    setFailed(false);
     try {
+      await setUp.save();
       await join.mutateAsync(token);
       router.replace('/');
     } catch {
-      // The failure shows above the button.
+      setFailed(true);
+      setBusy(false);
     }
   };
-  // Someone without a family is sent on from there to joining one.
-  const leave = () => router.replace('/');
+
+  const ready = shown && setUp.asks;
+  const loadFailed = invite.isError || families.isError || setUp.profile.isError;
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <View style={styles.middle}>
-        {invite.data ? (
-          <Tape color={colors.tapeBlue} size="label">
-            <Text accessibilityRole="header" style={styles.title}>
-              {t(invite.data.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
-                family: invite.data.name,
+    <KeyboardScreen>
+      <SetUpPage
+        setUp={setUp}
+        contentStyle={ready ? styles.page : styles.middle}
+        error={failed ? t('invite.joinFailed') : null}
+        button={
+          ready ? (
+            <PillButton
+              tone="accent"
+              label={t(shown.isMember ? 'invite.open' : 'invite.join')}
+              busy={busy}
+              onPress={() => void joinNow()}
+            />
+          ) : null
+        }
+        others={
+          <PillButton
+            tone="outline"
+            label={t('action.notNow')}
+            disabled={busy}
+            // Someone without a family is sent on from there to starting one.
+            onPress={() => router.replace('/')}
+          />
+        }
+      >
+        {ready ? (
+          <>
+            <TitleTape
+              title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
+                family: shown.name,
               })}
-            </Text>
-          </Tape>
+            />
+            <View style={styles.fields}>
+              <NameField setUp={setUp} />
+            </View>
+          </>
         ) : (
           <StateView
-            kind={invite.isPending ? 'loading' : 'error'}
+            kind={loadFailed ? 'error' : 'loading'}
             message={
               invite.isError
                 ? t(
@@ -58,37 +105,18 @@ export default function InviteScreen() {
                   )
                 : undefined
             }
-            onRetry={() => void invite.refetch()}
+            onRetry={() =>
+              void Promise.all([invite.refetch(), families.refetch(), setUp.profile.refetch()])
+            }
           />
         )}
-      </View>
-      <View style={styles.footer}>
-        <FormError message={join.isError ? t('invite.joinFailed') : null} />
-        {invite.data ? (
-          <PillButton
-            tone="accent"
-            label={t(
-              join.isError ? 'action.retry' : invite.data.isMember ? 'invite.open' : 'invite.join',
-            )}
-            busy={join.isPending}
-            onPress={() => void joinNow()}
-          />
-        ) : null}
-        <PillButton tone="outline" label={t('action.notNow')} onPress={leave} />
-      </View>
-    </SafeAreaView>
+      </SetUpPage>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  middle: { flex: 1, justifyContent: 'center' },
-  title: {
-    ...type.largeTitle,
-    flex: 1,
-    paddingVertical: spacing.lg,
-    fontSize: 42,
-    lineHeight: 48,
-    color: colors.textOnAccent,
-  },
-  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+  middle: { justifyContent: 'center' },
+  page: { gap: spacing.lg, paddingTop: 88, paddingBottom: spacing.md },
+  fields: { paddingHorizontal: spacing.page },
 });

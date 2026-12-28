@@ -2,7 +2,8 @@ import { MIN_PASSWORD_LENGTH, type FamilyMember } from '@bluetape/core/contracts
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMembers, useResetPassword, useSync } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
