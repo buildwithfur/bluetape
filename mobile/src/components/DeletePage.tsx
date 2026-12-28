@@ -1,7 +1,8 @@
 import type { FamilyContents } from '@bluetape/core/contracts';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './Text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
 import { DetailBar } from './DetailBar';

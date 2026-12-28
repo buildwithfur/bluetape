@@ -1,7 +1,8 @@
 import type { Page } from '@bluetape/core/contracts/pages';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMembers, usePage, useRemovePage, useSavePage, useSync } from '../../../src/api';
 import { AuthedImage } from '../../../src/components/AuthedImage';
@@ -16,7 +17,7 @@ import { StateView, ui } from '../../../src/components/ui';
 import { shortDate, todayInSingapore } from '../../../src/dates';
 import { useReadPage } from '../../../src/reading';
 import { noteMessage, shareText } from '../../../src/share';
-import { plainText, tallText } from '../../../src/text';
+import { plainText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 function PageDetail({ page: written }: { page: Page }) {
@@ -61,7 +62,7 @@ function PageDetail({ page: written }: { page: Page }) {
       <ScrollView>
         {isRule ? (
           <Tape color={colors.kraft} size="rule">
-            <Text accessibilityRole="header" style={[styles.ruleTitle, tallText(title, 28)]}>
+            <Text accessibilityRole="header" style={styles.ruleTitle}>
               {title}
             </Text>
           </Tape>
@@ -70,7 +71,7 @@ function PageDetail({ page: written }: { page: Page }) {
           {page.photoId ? <AuthedImage fileId={page.photoId} style={styles.photo} /> : null}
           {isRule ? null : (
             <View>
-              <Text accessibilityRole="header" style={[styles.title, tallText(title, 32)]}>
+              <Text accessibilityRole="header" style={styles.title}>
                 {title}
               </Text>
               {page.location ? (

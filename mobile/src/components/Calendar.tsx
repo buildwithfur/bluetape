@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import {
   dayAndDate,
   dayOfMonth,
@@ -39,7 +40,13 @@ export function WeekStrip({ selected, today, onPick }: DaysProps) {
             onPress={() => onPick(date)}
             style={[styles.weekDay, on && styles.on]}
           >
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.weekName, { color }]}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              maxFontSizeMultiplier={1.2}
+              style={[styles.weekName, { color }]}
+            >
               {shortWeekday(date, i18n.language)}
             </Text>
             <Text maxFontSizeMultiplier={1.2} style={[styles.weekNumber, { color }]}>

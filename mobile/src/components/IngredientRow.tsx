@@ -1,11 +1,12 @@
 import { COMMON_ITEM } from '@bluetape/core/wiki';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { commonIngredient, readIngredient, type ReadLine } from '../ingredient';
 import { linkHref } from '../links';
 import { usePictures } from '../pictures';
 import type { LineState } from '../recipeShopping';
-import { plainText, tallText } from '../text';
+import { plainText } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { ShoppingToggle } from './ShoppingToggle';
 import { PictureFrame } from './ThingPicture';
@@ -39,12 +40,12 @@ export function IngredientRow({
       >
         <PictureFrame picture={picture} style={styles.picture} />
         <View style={ui.rowText}>
-          <Text style={[styles.name, tallText(name, 18)]}>{name}</Text>
+          <Text style={styles.name}>{name}</Text>
           {original ? (
-            <Text style={[styles.original, tallText(original, 15)]}>{original}</Text>
+            <Text style={styles.original}>{original}</Text>
           ) : null}
         </View>
-        {amount ? <Text style={[styles.amount, tallText(amount, 17)]}>{amount}</Text> : null}
+        {amount ? <Text style={styles.amount}>{amount}</Text> : null}
       </Pressable>
       {shopping ? <ShoppingToggle name={name} {...shopping} /> : null}
     </View>

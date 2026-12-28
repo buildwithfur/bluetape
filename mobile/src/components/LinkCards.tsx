@@ -2,10 +2,10 @@ import { commonItem, commonTitle } from '@bluetape/core/items';
 import { COMMON_ITEM } from '@bluetape/core/wiki';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { useLinkTargets } from '../api';
 import { linkedThing, linkHref, linksOf } from '../links';
-import { tallText } from '../text';
 import { colors, fonts, spacing, type } from '../theme';
 import { LineIcon } from './LineIcon';
 import { ThingPicture } from './ThingPicture';
@@ -56,8 +56,8 @@ export function LinkCards({
         >
           <ThingPicture thing={thing} size={72} />
           <View style={ui.rowText}>
-            <Text style={[styles.name, tallText(name, 18)]}>{name}</Text>
-            {original ? <Text style={[type.meta, tallText(original, 15)]}>{original}</Text> : null}
+            <Text style={styles.name}>{name}</Text>
+            {original ? <Text style={type.meta}>{original}</Text> : null}
           </View>
           <LineIcon name="next" size={20} />
         </Pressable>

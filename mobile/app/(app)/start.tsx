@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import { useAddWork, useFamily, useMembers, useSync } from '../../src/api';
@@ -18,13 +19,12 @@ import { useDayView } from '../../src/dayView';
 import { JOB_DRAWINGS } from '../../src/drawings';
 import { JOB_IDS, JOBS, jobWork, type JobId } from '../../src/jobs';
 import { useScheduleText } from '../../src/schedule';
-import { tallText } from '../../src/text';
 import { colors, fonts, hairline, radius, spacing, type } from '../../src/theme';
 import { useShareInvite } from '../../src/useShareInvite';
 
 function Title({ text }: { text: string }) {
   return (
-    <Text accessibilityRole="header" style={[type.largeTitle, tallText(text, 36)]}>
+    <Text accessibilityRole="header" style={type.largeTitle}>
       {text}
     </Text>
   );
@@ -51,8 +51,8 @@ function People({ base, onNext }: { base: SyncResponse; onNext: () => void }) {
           <View style={styles.person}>
             <RollAvatar label={name} tape={me?.tape ?? PLAIN_TAPE} size={50} />
             <View style={ui.rowText}>
-              <Text style={[styles.name, tallText(name, 18)]}>{name}</Text>
-              <Text style={[type.meta, tallText(t('family.you'), 14)]}>{t('family.you')}</Text>
+              <Text style={styles.name}>{name}</Text>
+              <Text style={type.meta}>{t('family.you')}</Text>
             </View>
           </View>
           {token ? (
@@ -103,8 +103,8 @@ function JobCard({
     >
       <Drawing drawing={JOB_DRAWINGS[id]} size={52} />
       <View>
-        <Text style={[styles.job, tallText(title, 16)]}>{title}</Text>
-        <Text style={[type.meta, tallText(when, 14)]}>{when}</Text>
+        <Text style={styles.job}>{title}</Text>
+        <Text style={type.meta}>{when}</Text>
       </View>
       {picked ? (
         <View style={styles.badge}>

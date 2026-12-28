@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { noteLines } from '../text';
 import { colors, fonts } from '../theme';
 import { LinkedWords } from './LinkedWords';

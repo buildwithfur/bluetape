@@ -9,10 +9,10 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
 import { itemKey } from '@bluetape/core/items';
@@ -41,7 +41,6 @@ import { useLinkedText } from '../../../src/linkedText';
 import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
 import { inListOrder, mayDelete } from '../../../src/shopping';
-import { tallText } from '../../../src/text';
 import { useUndoable } from '../../../src/undo';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
@@ -131,8 +130,8 @@ function ItemRow({
           >
             <PictureFrame picture={picture} style={[styles.picture, bought && styles.faded]} />
             <View style={ui.rowText}>
-              <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>{name}</Text>
-              {about ? <Text style={[type.meta, tallText(about, 15)]}>{about}</Text> : null}
+              <Text style={[ui.rowTitle, bought && ui.done]}>{name}</Text>
+              {about ? <Text style={type.meta}>{about}</Text> : null}
             </View>
           </Pressable>
           {bought ? (

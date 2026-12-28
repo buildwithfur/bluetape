@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Text } from './Text';
 import { EVERYONE, NOBODY } from '../dayView';
 import { colors, fonts } from '../theme';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';

@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
@@ -10,9 +9,9 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Text';
 import Svg, { Polygon } from 'react-native-svg';
 import { useKeyboardUp } from '../keyboard';
-import { tallText } from '../text';
 import { colors, fonts, spacing, type } from '../theme';
 import type { useSetUp } from '../useSetUp';
 import { AgeSwitch } from './AgeSwitch';
@@ -57,7 +56,7 @@ export function TitleTape({ title }: { title: string }) {
     <Tape color={colors.tapeBlue} size="label">
       <Text
         accessibilityRole="header"
-        style={[styles.title, tallText(title, 34), styles.titleRoom]}
+        style={[styles.title, styles.titleRoom]}
       >
         {title}
       </Text>

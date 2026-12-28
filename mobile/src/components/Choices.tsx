@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { sampleDay, weekdayInitial, weekdayName, WEEKDAYS } from '../dates';
-import { tallText } from '../text';
 import { colors, fonts, radius, spacing } from '../theme';
 import type { LineIconName } from './LineIcon';
 import { LineIcon } from './LineIcon';
@@ -21,7 +21,7 @@ export function Group({
   return (
     <View style={styles.group}>
       <View style={styles.heading}>
-        <Text style={[styles.label, tallText(label, 15)]}>{label}</Text>
+        <Text style={styles.label}>{label}</Text>
         {value ? <Text style={[styles.label, styles.value]}>{value}</Text> : null}
       </View>
       {children}

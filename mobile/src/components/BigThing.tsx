@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Picture } from '../pictures';
-import { tallText } from '../text';
 import { colors, fonts, spacing, type } from '../theme';
 import { PictureFrame } from './ThingPicture';
 import { RoundButton } from './ui';
@@ -57,11 +57,11 @@ export function BigThing({
       )}
       <View style={styles.content}>
         <View style={styles.names}>
-          <Text accessibilityRole="header" style={[styles.name, tallText(name, 38)]}>
+          <Text accessibilityRole="header" style={styles.name}>
             {name}
           </Text>
           {original ? (
-            <Text style={[styles.original, tallText(original, 26)]}>{original}</Text>
+            <Text style={styles.original}>{original}</Text>
           ) : null}
           {size ? <Text style={styles.size}>{size}</Text> : null}
         </View>

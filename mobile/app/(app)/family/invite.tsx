@@ -1,7 +1,8 @@
 import type { FamilyDetail } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { inviteLink, useFamily, useNewInviteCode, useSync } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { SvgXml } from 'react-native-svg';
 import { EMPTY_DRAWINGS } from '../drawings';
-import { tallText } from '../text';
 import { colors, fonts, spacing, type } from '../theme';
 
 /** A flat drawing, cut to a rounded square. */
@@ -38,8 +38,8 @@ export function Empty({
     <View style={styles.empty}>
       <Drawing drawing={EMPTY_DRAWINGS[drawing]} size={132} />
       <View style={styles.words}>
-        <Text style={[styles.title, tallText(title, 24)]}>{title}</Text>
-        {detail ? <Text style={[styles.detail, tallText(detail, 16)]}>{detail}</Text> : null}
+        <Text style={styles.title}>{title}</Text>
+        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
       {children}
     </View>
@@ -70,7 +70,7 @@ export function DrawingButton({
       style={({ pressed }) => [styles.button, (pressed || disabled) && styles.faded]}
     >
       <Drawing drawing={drawing} size={68} />
-      <Text style={[styles.label, tallText(label, 15)]}>{label}</Text>
+      <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
 }
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     maxWidth: 86,
-    paddingHorizontal: 1,
+    paddingHorizontal: 3,
     alignItems: 'center',
     gap: 6,
   },
