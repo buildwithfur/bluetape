@@ -17,6 +17,7 @@ import { ApiTokenBridge } from '../src/auth';
 import { tokenCache } from '../src/tokenCache';
 import { isApiConfigured } from '../src/api';
 import i18n, { restoreLocale } from '../src/i18n';
+import { WINDOW_BUTTONS } from '../src/ipad';
 import { colors, spacing, type } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -105,19 +106,21 @@ export default function RootLayout() {
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <QueryClientProvider client={queryClient}>
         <SafeAreaProvider>
-          <ApiTokenBridge />
-          <StatusBar style="dark" />
-          <Stack
-            screenOptions={{
-              contentStyle: { backgroundColor: colors.background },
-              headerShown: false,
-            }}
-          >
-            <Stack.Screen name="(app)" />
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="onboarding" />
-            <Stack.Screen name="invite/[token]" />
-          </Stack>
+          <View style={styles.app}>
+            <ApiTokenBridge />
+            <StatusBar style="dark" />
+            <Stack
+              screenOptions={{
+                contentStyle: { backgroundColor: colors.background },
+                headerShown: false,
+              }}
+            >
+              <Stack.Screen name="(app)" />
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="invite/[token]" />
+            </Stack>
+          </View>
         </SafeAreaProvider>
       </QueryClientProvider>
     </ClerkProvider>
@@ -125,6 +128,7 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  app: { flex: 1, paddingTop: WINDOW_BUTTONS, backgroundColor: colors.background },
   configScreen: {
     flex: 1,
     backgroundColor: colors.background,

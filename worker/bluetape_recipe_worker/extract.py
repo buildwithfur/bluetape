@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .client import ClaimedJob, ConvexWorkerClient
 from .config import Settings
-from .openrouter import FALLBACK_MODEL, YOUTUBE_HOST, only_host, provider_for, reasoning_for
+from .openrouter import FALLBACK_MODEL, PROVIDER, YOUTUBE_PROVIDER, reasoning_for
 from .security import UnsafeSourceUrl, validate_public_url
 
 
@@ -452,13 +452,6 @@ def _json_object(content: str) -> dict[str, Any]:
     return payload
 
 
-def _provider(model: str) -> dict[str, Any]:
-    provider = provider_for(model)
-    if provider is None:
-        raise ExtractionError("model_host_unknown", f"No known host runs {model}")
-    return provider
-
-
 _RECIPE_PROMPT = (
     "Extract only the recipe supported by the supplied evidence. Return one JSON "
     "object with exactly these fields: title (string), ingredients (string array), "
@@ -494,14 +487,11 @@ def _parse_llm(
                 {"type": "text", "text": source},
                 {"type": "video_url", "video_url": {"url": youtube_url}},
             ],
-            provider=only_host(YOUTUBE_HOST),
+            provider=YOUTUBE_PROVIDER,
             timeout=300,
         )
     if not images:
-        model = settings.openrouter_model
-        return _ask_for_recipe(
-            settings, model, source[:80_000], provider=_provider(model), timeout=60
-        )
+        return _ask_for_recipe(settings, settings.openrouter_model, source[:80_000], timeout=60)
 
     content: list[dict[str, Any]] = [{"type": "text", "text": source[:60_000]}]
     for path in images:
@@ -516,14 +506,12 @@ def _parse_llm(
         })
     model = settings.openrouter_vision_model
     try:
-        return _ask_for_recipe(settings, model, content, provider=_provider(model), timeout=120)
+        return _ask_for_recipe(settings, model, content, timeout=120)
     except (ExtractionError, httpx.HTTPError) as error:
         if model == FALLBACK_MODEL:
             raise
         logger.warning("model_fallback model=%s detail=%s", model, error)
-        return _ask_for_recipe(
-            settings, FALLBACK_MODEL, content, provider=_provider(FALLBACK_MODEL), timeout=120
-        )
+        return _ask_for_recipe(settings, FALLBACK_MODEL, content, timeout=120)
 
 
 def _ask_for_recipe(
@@ -531,8 +519,8 @@ def _ask_for_recipe(
     model: str,
     content: str | list[dict[str, Any]],
     *,
-    provider: dict[str, Any],
     timeout: int,
+    provider: dict[str, Any] = PROVIDER,
 ) -> RecipeAssessment:
     response = httpx.post(
         "https://openrouter.ai/api/v1/chat/completions",
@@ -587,7 +575,7 @@ def _translate_assessment(
         headers={"Authorization": f"Bearer {settings.openrouter_api_key}", "Content-Type": "application/json"},
         json={
             "model": settings.openrouter_model,
-            "provider": _provider(settings.openrouter_model),
+            "provider": PROVIDER,
             "reasoning": reasoning_for(settings.openrouter_model),
             "temperature": 0,
             "max_tokens": 3000,
@@ -763,7 +751,7 @@ def _transcribe_api(settings: Settings, audio: Path) -> str:
                 "model": settings.transcription_model,
                 "response_format": "json",
                 # A form field holds text, so this one is JSON.
-                "provider": json.dumps(_provider(settings.transcription_model)),
+                "provider": json.dumps(PROVIDER),
             },
             files={"file": (audio.name, handle, "audio/mpeg")},
         )
@@ -1195,7 +1183,11 @@ def extract_job(settings: Settings, client: ConvexWorkerClient, job: ClaimedJob,
         return extract_social(settings, client, job, temp)
     except ExtractionError as error:
         watch_url = _youtube_watch_url(job.source_url) if job.source_type == "youtube" else None
-        if not watch_url or error.code not in {"site_blocked", "source_unavailable"}:
+        if (
+            not watch_url
+            or not settings.watch_blocked_youtube
+            or error.code not in {"site_blocked", "source_unavailable"}
+        ):
             raise
         logger.info("youtube_blocked job_id=%s detail=%s", job.job_id, error)
         return extract_watched_youtube(settings, client, job, watch_url)

@@ -37,9 +37,12 @@ function AboveKeyboard({ children }: { children: ReactNode }) {
       Keyboard.scheduleLayoutAnimation(event);
       setKeyboard(0);
     });
+    // A keyboard that was already closing when this screen opened sends only this.
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
     return () => {
       show.remove();
       hide.remove();
+      hidden.remove();
     };
   }, []);
 

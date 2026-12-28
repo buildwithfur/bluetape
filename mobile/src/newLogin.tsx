@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 /** A password just set for someone, held only until their page is left. */
 interface NewLogin {
@@ -14,7 +14,9 @@ const NewLoginContext = createContext<{
 
 export function NewLoginProvider({ children }: { children: ReactNode }) {
   const [login, setLogin] = useState<NewLogin | null>(null);
-  const value = useMemo(() => ({ login, show: setLogin, forget: () => setLogin(null) }), [login]);
+  // One function for good: the person's page runs it on leaving, and a new one would run it at once.
+  const forget = useCallback(() => setLogin(null), []);
+  const value = useMemo(() => ({ login, show: setLogin, forget }), [login, forget]);
   return <NewLoginContext.Provider value={value}>{children}</NewLoginContext.Provider>;
 }
 
