@@ -9,3 +9,11 @@ export function inviteProblem(error: { status: number } | null): 'offline' | 'go
   if (error?.status === 0) return 'offline';
   return error?.status === 404 ? 'gone' : 'failed';
 }
+
+let held: string | null = null;
+
+/** Keeps an invite that was opened while signed out, until the person has signed in. */
+export const holdInvite = (token: string | null) => {
+  held = token;
+};
+export const heldInvite = (): string | null => held;

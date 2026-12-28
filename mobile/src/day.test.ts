@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SyncResponse } from '@bluetape/core/contracts';
 import type { Person } from './components/people';
 import {
+  nextAfter,
   clockParts,
   dayItems,
   groupByPerson,
@@ -74,6 +75,22 @@ describe('the day saved work lands on', () => {
   it('is found even across short months', () => {
     const item = routineItem(routine({ frequency: 'monthly', dayOfMonth: 31 }));
     expect(nextDay(item, '2027-02-01')).toBe('2027-03-31');
+  });
+});
+
+describe('what comes next', () => {
+  const bins = routineItem(
+    routine({ frequency: 'weekly', daysOfWeek: [2, 5], isActive: true }),
+  );
+
+  it('is the first work after the day, today’s own left out', () => {
+    expect(nextAfter([bins], '2026-12-28')?.date).toBe('2026-12-29');
+    expect(nextAfter([bins], '2026-12-29')?.date).toBe('2027-01-01');
+  });
+
+  it('is nothing for paused work, or none', () => {
+    expect(nextAfter([{ ...bins, paused: true }], '2026-12-28')).toBeNull();
+    expect(nextAfter([], '2026-12-28')).toBeNull();
   });
 });
 

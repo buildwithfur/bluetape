@@ -1,7 +1,7 @@
 import type { FamilyDetail } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { inviteLink, useFamily, useNewInviteCode, useSync } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
@@ -10,12 +10,14 @@ import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
 import { Tape } from '../../../src/components/Tape';
 import { StateView, ui } from '../../../src/components/ui';
 import { useCopy } from '../../../src/useCopy';
+import { useShareInvite } from '../../../src/useShareInvite';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 
 function Invite({ family, token }: { family: FamilyDetail; token: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const replace = useNewInviteCode(family.id);
+  const share = useShareInvite();
   const { copied, copy } = useCopy();
   const link = inviteLink(token);
 
@@ -34,11 +36,7 @@ function Invite({ family, token }: { family: FamilyDetail; token: string }) {
           <PillButton
             tone="accent"
             label={t('invite.share')}
-            onPress={() =>
-              void Share.share({
-                message: t('family.inviteMessage', { family: family.name, code: link }),
-              }).catch(() => undefined)
-            }
+            onPress={() => void share(family.name, token)}
           />
           <PillButton
             tone="outline"
