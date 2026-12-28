@@ -6,12 +6,14 @@ import { undo, useUndoable } from '../undo';
 /** What was just deleted, for as long as that can be undone. */
 export function UndoBar() {
   const { t } = useTranslation();
-  const name = useUndoable();
-  if (name === null) return null;
+  const names = useUndoable();
+  if (names.length === 0) return null;
   return (
     <View accessibilityLiveRegion="polite" style={styles.bar}>
       <Text numberOfLines={2} style={styles.text}>
-        {t('common.deleted', { name })}
+        {names.length === 1
+          ? t('common.deleted', { name: names[0] })
+          : t('shopping.deleted', { count: names.length })}
       </Text>
       <Pressable accessibilityRole="button" onPress={undo} style={styles.button}>
         <Text style={styles.undo}>{t('action.undo')}</Text>

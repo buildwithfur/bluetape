@@ -25,6 +25,7 @@ import { LanguageSheet } from '../../../src/components/LanguageSheet';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RollAvatar, toPeople } from '../../../src/components/people';
 import { AskRow, SwitchRow } from '../../../src/components/rows';
+import { VersionRow } from '../../../src/components/VersionRow';
 import { LinkRow, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { isSupportedLocale, languageOptions, type SupportedLocale } from '../../../src/i18n';
 import { useNotesView } from '../../../src/notesView';
@@ -240,6 +241,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             onPress={() => router.push('/account/delete')}
           />
         </View>
+        <VersionRow userId={data.profile.userId} />
       </ScrollView>
       <LanguageSheet
         open={languageOpen}

@@ -172,6 +172,8 @@ export const pages = pgTable(
     createdBy: text('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),
+    /** Null when it isn't known: pages from before this was kept. */
+    createdAt: ms('created_at'),
     updatedBy: text('updated_by').references(() => users.id, {
       onDelete: 'set null',
     }),

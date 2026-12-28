@@ -211,6 +211,18 @@ describe('grocery bought-today visibility', () => {
 });
 
 describe('grocery delete permissions', () => {
+  it('lets anyone delete what is bought, but not once it is unticked again', async () => {
+    const item = await addItem(seed.memberId, { name: 'Bought by all' });
+    const path = `/grocery-items/${item.id}`;
+    await request(app, 'POST', `${path}/bought`, seed.memberId);
+    await request(app, 'POST', `${path}/unbought`, seed.memberId);
+    const late = `${path}?onlyBought=true`;
+    expect((await request(app, 'DELETE', late, otherMemberId)).status).toBe(403);
+    expect((await request(app, 'DELETE', late, seed.adminId)).status).toBe(409);
+    await request(app, 'POST', `${path}/bought`, seed.memberId);
+    expect((await request(app, 'DELETE', late, otherMemberId)).status).toBe(204);
+  });
+
   it('lets the creator delete, blocks other members, and admits admins/owners', async () => {
     const own = await addItem(seed.memberId, { name: 'Own' });
     const ownDelete = await request(

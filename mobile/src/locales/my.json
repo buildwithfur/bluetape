@@ -370,5 +370,10 @@
   "shopping.addThing": "ဈေးဝယ်စာရင်းသို့ ထည့်ရန်",
   "common.deleted": "{{name}} ကို ဖျက်ပြီးပါပြီ",
   "reading.offer": "မြန်မာဘာသာသို့ ပြန်ရန်",
-  "reading.translate": "ဘာသာပြန်ရန်"
+  "reading.translate": "ဘာသာပြန်ရန်",
+  "shopping.deleted_one": "ပစ္စည်း {{count}} ခု ဖျက်ပြီး",
+  "shopping.deleted_other": "ပစ္စည်း {{count}} ခု ဖျက်ပြီး",
+  "shopping.deleteBought": "ဝယ်ပြီး {{count}} ခုကို ဖျက်ရန်",
+  "page.updatedBy": "ပြင်ဆင်သူ",
+  "family.version": "ဗားရှင်း {{version}} · ID {{id}}"
 }

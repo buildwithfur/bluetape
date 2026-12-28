@@ -28,6 +28,7 @@ import {
 import { LineIcon } from '../../../src/components/LineIcon';
 import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
+import { ActionRow } from '../../../src/components/rows';
 import { SwipeAway } from '../../../src/components/SwipeAway';
 import { PictureFrame } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
@@ -35,7 +36,7 @@ import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/co
 import { useLinkedText } from '../../../src/linkedText';
 import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
-import { inListOrder } from '../../../src/shopping';
+import { inListOrder, mayDelete } from '../../../src/shopping';
 import { tallText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
@@ -61,7 +62,7 @@ function ItemRow({
   canDelete: boolean;
   /** Deleting it was tried, and failed. */
   notDeleted: boolean;
-  onDelete: (item: { id: string; name: string }) => void;
+  onDelete: (item: { id: string; name: string; bought: boolean }) => void;
   onSwiping: (swiping: boolean) => void;
   lit?: Lit;
 }) {
@@ -69,7 +70,7 @@ function ItemRow({
   const toggleBought = useToggleGroceryBought();
   const adjust = useAdjustGroceryCount();
   const bought = item.status === 'bought';
-  const drop = () => onDelete({ id: item.id, name });
+  const drop = () => onDelete({ id: item.id, name, bought });
   const count = groceryCount(item);
   const about = [original, grocerySize(item)].filter(Boolean).join(' · ');
   const failure = notDeleted
@@ -159,9 +160,8 @@ export default function ShoppingScreen() {
 
   const items = useReadGroceries(inListOrder(shopping.data ?? []));
   const toBuy = items.filter(({ item }) => item.status === 'pending').length;
-  const canDelete = (item: GroceryItem) =>
-    sync.data !== undefined &&
-    (sync.data.role !== 'user' || item.addedBy === sync.data.profile.userId);
+  const canDelete = (item: GroceryItem) => sync.data !== undefined && mayDelete(item, sync.data);
+  const bought = items.filter(({ item }) => item.status === 'bought' && canDelete(item));
 
   const add = async () => {
     const name = draft.stored();
@@ -251,36 +251,52 @@ export default function ShoppingScreen() {
           ) : items.length === 0 ? (
             <StateView kind="empty" message={t('shopping.empty')} />
           ) : (
-            items.map(({ item, ...names }) => (
-              <ItemRow
-                key={item.id}
-                read={{ item, ...names }}
-                picture={pictures.ofName(item.name)}
-                counting={item.id === countingId}
-                onCount={() => setCountingId(item.id)}
-                onOpen={() => {
-                  setCountingId(null);
-                  router.push({ pathname: '/shopping/[id]', params: { id: item.id } });
-                }}
-                canDelete={canDelete(item)}
-                notDeleted={notDeleted.includes(item.id)}
-                onDelete={(gone) => {
-                  // Undo shows at the foot of the screen, where the keyboard would cover it.
-                  Keyboard.dismiss();
-                  drop.mutate(gone);
-                }}
-                onSwiping={setSwiping}
-                lit={
-                  item.id === litId
-                    ? {
-                        color: colors.accentGlow,
-                        onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
-                        onEnd: () => setLitId(null),
+            <>
+              {items.map(({ item, ...names }) => (
+                <ItemRow
+                  key={item.id}
+                  read={{ item, ...names }}
+                  picture={pictures.ofName(item.name)}
+                  counting={item.id === countingId}
+                  onCount={() => setCountingId(item.id)}
+                  onOpen={() => {
+                    setCountingId(null);
+                    router.push({ pathname: '/shopping/[id]', params: { id: item.id } });
+                  }}
+                  canDelete={canDelete(item)}
+                  notDeleted={notDeleted.includes(item.id)}
+                  onDelete={(gone) => {
+                    // Undo shows at the foot of the screen, where the keyboard would cover it.
+                    Keyboard.dismiss();
+                    drop.mutate(gone);
+                  }}
+                  onSwiping={setSwiping}
+                  lit={
+                    item.id === litId
+                      ? {
+                          color: colors.accentGlow,
+                          onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
+                          onEnd: () => setLitId(null),
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+              {bought.length > 0 ? (
+                <View style={styles.clear}>
+                  <ActionRow
+                    danger
+                    label={t('shopping.deleteBought', { count: bought.length })}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      for (const { item, name } of bought) {
+                        drop.mutate({ id: item.id, name, bought: true });
                       }
-                    : undefined
-                }
-              />
-            ))
+                    }}
+                  />
+                </View>
+              ) : null}
+            </>
           )}
         </ScrollView>
       )}
@@ -302,7 +318,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.accent,
   },
-  list: { paddingTop: 10, paddingBottom: spacing.xl },
+  list: { paddingTop: 10, paddingBottom: 88 },
+  clear: { paddingHorizontal: spacing.page },
   item: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   line: {
     minHeight: 76,

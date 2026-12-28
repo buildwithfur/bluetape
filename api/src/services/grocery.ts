@@ -309,27 +309,40 @@ export async function unmarkGroceryItemBought(
   return toGroceryItem(updated);
 }
 
-/** Hard delete: the creator or a family admin/owner. */
+/**
+ * Hard delete. Bought items can go by anyone in the family; one still to buy only by whoever added
+ * it, or an admin or owner. `onlyBought` keeps an item that was unticked in the meantime.
+ */
 export async function removeGroceryItem(
   db: Database,
   userId: string,
   familyId: string,
   itemId: string,
+  { onlyBought = false }: { onlyBought?: boolean } = {},
 ): Promise<void> {
   const existing = await loadItem(db, familyId, itemId);
   const member = await requireMember(db, familyId, userId);
+  const mayDeleteAny =
+    existing.addedBy === userId || member.role === 'owner' || member.role === 'admin';
 
-  const canDelete =
-    existing.addedBy === userId ||
-    member.role === 'owner' ||
-    member.role === 'admin';
-  if (!canDelete) {
+  // Checked in the delete itself, as another phone can untick the item at any time.
+  const deleted = await db
+    .delete(groceryItems)
+    .where(
+      and(
+        eq(groceryItems.id, itemId),
+        onlyBought || !mayDeleteAny ? eq(groceryItems.status, 'bought') : undefined,
+      ),
+    )
+    .returning({ id: groceryItems.id });
+  if (deleted.length > 0) return;
+
+  if (!mayDeleteAny) {
     throw new AppError(
       403,
       'forbidden',
-      'Only the item creator or a family admin can delete this item',
+      'Only the item creator or a family admin can delete an item that is still to buy',
     );
   }
-
-  await db.delete(groceryItems).where(eq(groceryItems.id, itemId));
+  throw new AppError(409, 'conflict', 'Item is not bought');
 }

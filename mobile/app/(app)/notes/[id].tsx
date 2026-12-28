@@ -10,15 +10,17 @@ import { FormError, SmallButton } from '../../../src/components/form';
 import { LinkCards } from '../../../src/components/LinkCards';
 import { NoteText } from '../../../src/components/NoteText';
 import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
-import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
+import { ActionRow, DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { Tape } from '../../../src/components/Tape';
 import { StateView, ui } from '../../../src/components/ui';
+import { shortDate, todayInSingapore } from '../../../src/dates';
 import { useReadPage } from '../../../src/reading';
+import { noteMessage, shareText } from '../../../src/share';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 function PageDetail({ page: written }: { page: Page }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const sync = useSync();
   const members = useMembers(written.familyId);
@@ -29,7 +31,14 @@ function PageDetail({ page: written }: { page: Page }) {
   const canEdit = sync.data !== undefined && sync.data.role !== 'user';
   const isRule = page.type === 'rule';
   const title = plainText(page.title);
-  const author = members.data?.find((member) => member.userId === page.createdBy);
+  const by = (userId: string | null, at: number | null) => {
+    const member = members.data?.find((other) => other.userId === userId);
+    const name = member?.you ? t('family.you') : member?.displayName;
+    const date = at === null ? null : shortDate(todayInSingapore(new Date(at)), i18n.language);
+    return [name, date].filter(Boolean).join(', ');
+  };
+  const addedBy = by(page.createdBy, page.createdAt);
+  const edited = page.createdAt !== null && page.updatedAt !== page.createdAt;
   const pinned = save.isPending
     ? (save.variables.pinnedToToday ?? false)
     : (page.pinnedToToday ?? false);
@@ -87,12 +96,21 @@ function PageDetail({ page: written }: { page: Page }) {
                 }
               />
             ) : null}
-            {author ? (
-              <ValueRow
-                label={t('task.addedBy')}
-                value={author.you ? t('family.you') : author.displayName}
-              />
+            {addedBy ? <ValueRow label={t('task.addedBy')} value={addedBy} /> : null}
+            {edited ? (
+              <ValueRow label={t('page.updatedBy')} value={by(page.updatedBy, page.updatedAt)} />
             ) : null}
+            <ActionRow
+              label={t('action.share')}
+              icon="share"
+              onPress={() =>
+                shareText(
+                  title,
+                  page.location ? plainText(page.location) : null,
+                  noteMessage(page.content),
+                )
+              }
+            />
             {canEdit ? (
               <DeleteRow
                 question={t('task.deleteConfirm', { title })}

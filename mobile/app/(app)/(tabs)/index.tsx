@@ -23,7 +23,7 @@ import { SectionLabel, StateView, ui } from '../../../src/components/ui';
 import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
-import { plainText } from '../../../src/text';
+import { noteLines, plainText } from '../../../src/text';
 import { useReadDay, useReadPages } from '../../../src/reading';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
@@ -152,9 +152,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const own = base.role === 'user';
   const { items: all, offer } = useReadDay(sync.data ? dayItems(sync.data) : []);
   const { withAi } = useAiPermission();
-  const rules = useReadPages(
-    (sync.data?.pinnedRules ?? []).map((rule) => ({ ...rule, content: '' })),
-  );
+  const rules = useReadPages(sync.data?.pinnedRules ?? []);
   const nobodys = (item: WorkItem) =>
     !people.some((person) => person.userId === item.assigneeId);
   const nobody = members.data !== undefined && all.some(nobodys);
@@ -304,7 +302,13 @@ function DayScreen({ base }: { base: SyncResponse }) {
                   onPress={() => router.push(`/rules/${rule.id}`)}
                   style={styles.rule}
                 >
-                  <RuleTape title={plainText(rule.title)} pin="before" />
+                  <RuleTape
+                    title={plainText(rule.title)}
+                    detail={noteLines(rule.content)
+                      .map(({ text }) => text)
+                      .join(' ')}
+                    pin="before"
+                  />
                 </Pressable>
               ))}
               {items.length === 0 ? (

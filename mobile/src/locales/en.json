@@ -370,5 +370,10 @@
   "shopping.addThing": "Add to Shopping",
   "common.deleted": "{{name}} deleted",
   "reading.offer": "Translate to English",
-  "reading.translate": "Translate"
+  "reading.translate": "Translate",
+  "shopping.deleted_one": "{{count}} item deleted",
+  "shopping.deleted_other": "{{count}} items deleted",
+  "shopping.deleteBought": "Delete {{count}} bought",
+  "page.updatedBy": "Updated by",
+  "family.version": "Version {{version}} · ID {{id}}"
 }

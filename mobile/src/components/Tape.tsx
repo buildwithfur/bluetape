@@ -37,10 +37,13 @@ export function Tape({
 /** A house rule on kraft tape. In a list the pin marks the ones on Today. */
 export function RuleTape({
   title,
+  detail,
   pin,
   lit = false,
 }: {
   title: string;
+  /** The start of what it says. */
+  detail?: string;
   pin?: 'before' | 'after';
   lit?: boolean;
 }) {
@@ -59,9 +62,16 @@ export function RuleTape({
     <Tape color={lit ? colors.kraftSoft : colors.kraft} size={small ? 'label' : 'rule'}>
       <View style={styles.rule}>
         {small ? icon : null}
-        <Text style={[small ? styles.ruleSmall : styles.ruleTitle, tallText(title, small ? 17 : 20)]}>
-          {title}
-        </Text>
+        <View style={styles.ruleWords}>
+          <Text style={[small ? styles.ruleSmall : styles.ruleTitle, tallText(title, small ? 17 : 20)]}>
+            {title}
+          </Text>
+          {detail ? (
+            <Text numberOfLines={2} style={[styles.ruleDetail, tallText(detail, 15)]}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
         {pin === 'after' ? icon : null}
       </View>
     </Tape>
@@ -86,8 +96,10 @@ const styles = StyleSheet.create({
   torn: { position: 'absolute', top: 0, bottom: 0, right: 0, width: TORN_WIDTH + 0.5 },
   ruleBody: { minHeight: 64, paddingVertical: 12, paddingRight: spacing.page },
   rule: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  ruleTitle: { flex: 1, fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink },
-  ruleSmall: { flex: 1, fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 22, color: colors.ink },
+  ruleWords: { flex: 1 },
+  ruleTitle: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23, color: colors.ink },
+  ruleDetail: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 21, color: colors.ink },
+  ruleSmall: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 22, color: colors.ink },
 });
 
 const STRIP = { strip: null, short: styles.short, label: styles.label, rule: styles.label };

@@ -370,5 +370,10 @@
   "shopping.addThing": "Tambah ke Belanja",
   "common.deleted": "{{name}} dihapus",
   "reading.offer": "Terjemahkan ke Bahasa Indonesia",
-  "reading.translate": "Terjemahkan"
+  "reading.translate": "Terjemahkan",
+  "shopping.deleted_one": "{{count}} barang dihapus",
+  "shopping.deleted_other": "{{count}} barang dihapus",
+  "shopping.deleteBought": "Hapus {{count}} yang sudah dibeli",
+  "page.updatedBy": "Diubah oleh",
+  "family.version": "Versi {{version}} · ID {{id}}"
 }
