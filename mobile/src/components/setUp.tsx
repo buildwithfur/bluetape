@@ -45,7 +45,7 @@ export function StepBar({ step, children }: { step: number; children?: ReactNode
 export function TitleTape({ title }: { title: string }) {
   return (
     <Tape color={colors.tapeBlue} size="label">
-      <Text accessibilityRole="header" style={[styles.title, tallText(title, 34)]}>
+      <Text accessibilityRole="header" style={[styles.title, tallText(title, 34), styles.titleRoom]}>
         {title}
       </Text>
     </Tape>
@@ -123,10 +123,9 @@ const styles = StyleSheet.create({
   },
   pieces: { flexDirection: 'row', gap: 5 },
   ahead: { width: 34, height: 12, borderRadius: 2, backgroundColor: colors.border },
+  titleRoom: { flex: 1, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   title: {
     ...type.largeTitle,
-    flex: 1,
-    paddingVertical: spacing.lg,
     fontSize: 34,
     lineHeight: 40,
     color: colors.textOnAccent,

@@ -18,8 +18,17 @@ import { useDayView } from '../../src/dayView';
 import { JOB_DRAWINGS } from '../../src/drawings';
 import { JOB_IDS, JOBS, jobWork, type JobId } from '../../src/jobs';
 import { useScheduleText } from '../../src/schedule';
+import { tallText } from '../../src/text';
 import { colors, fonts, hairline, radius, spacing, type } from '../../src/theme';
 import { useShareInvite } from '../../src/useShareInvite';
+
+function Title({ text }: { text: string }) {
+  return (
+    <Text accessibilityRole="header" style={[type.largeTitle, tallText(text, 36)]}>
+      {text}
+    </Text>
+  );
+}
 
 function People({ base, onNext }: { base: SyncResponse; onNext: () => void }) {
   const { t } = useTranslation();
@@ -37,15 +46,13 @@ function People({ base, onNext }: { base: SyncResponse; onNext: () => void }) {
         {shared ? null : <LinkButton label={t('action.skip')} onPress={onNext} />}
       </StepBar>
       <ScrollView style={styles.fill} contentContainerStyle={styles.page}>
-        <Text accessibilityRole="header" style={type.largeTitle}>
-          {t('start.who')}
-        </Text>
+        <Title text={t('start.who')} />
         <View>
           <View style={styles.person}>
             <RollAvatar label={name} tape={me?.tape ?? PLAIN_TAPE} size={50} />
             <View style={ui.rowText}>
-              <Text style={styles.name}>{name}</Text>
-              <Text style={type.meta}>{t('family.you')}</Text>
+              <Text style={[styles.name, tallText(name, 18)]}>{name}</Text>
+              <Text style={[type.meta, tallText(t('family.you'), 14)]}>{t('family.you')}</Text>
             </View>
           </View>
           {token ? (
@@ -84,6 +91,8 @@ function JobCard({
   const scheduleText = useScheduleText();
   const { schedule, time } = JOBS[id];
   const at = time ? clockParts(time, i18n.language) : null;
+  const title = t(`job.${id}`);
+  const when = [scheduleText(schedule), at && `${at.clock}${at.half}`].filter(Boolean).join(', ');
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -94,10 +103,8 @@ function JobCard({
     >
       <Drawing drawing={JOB_DRAWINGS[id]} size={52} />
       <View>
-        <Text style={styles.job}>{t(`job.${id}`)}</Text>
-        <Text style={type.meta}>
-          {[scheduleText(schedule), at && `${at.clock}${at.half}`].filter(Boolean).join(', ')}
-        </Text>
+        <Text style={[styles.job, tallText(title, 16)]}>{title}</Text>
+        <Text style={[type.meta, tallText(when, 14)]}>{when}</Text>
       </View>
       {picked ? (
         <View style={styles.badge}>
@@ -149,9 +156,7 @@ function Jobs({ userId }: { userId: string }) {
         ) : null}
       </StepBar>
       <ScrollView style={styles.fill} contentContainerStyle={styles.page}>
-        <Text accessibilityRole="header" style={type.largeTitle}>
-          {t('start.jobs')}
-        </Text>
+        <Title text={t('start.jobs')} />
         <View style={styles.cards}>
           {JOB_IDS.map((id) => (
             <JobCard
@@ -172,7 +177,7 @@ function Jobs({ userId }: { userId: string }) {
         <FormError message={add.isError ? t('common.saveFailed') : null} />
         <PillButton
           tone="accent"
-          label={t('start.addJobs', { count })}
+          label={count === 0 ? t('action.add') : t('start.addJobs', { count })}
           disabled={count === 0}
           busy={add.isPending}
           onPress={finish}

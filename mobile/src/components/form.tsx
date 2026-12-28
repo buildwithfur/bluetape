@@ -229,7 +229,7 @@ export function Ask({
 
 export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={styles.link}>
       <Text style={[styles.linkText, tallText(label, 16)]}>{label}</Text>
     </Pressable>
   );
