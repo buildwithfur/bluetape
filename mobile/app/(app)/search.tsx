@@ -17,6 +17,7 @@ import { foundLine } from '../../src/notes';
 import { useScheduleText } from '../../src/schedule';
 import { plainText, tallText } from '../../src/text';
 import { colors, fonts, spacing, type } from '../../src/theme';
+import { closesKeyboard } from '../../src/keyboard';
 
 const PAUSE_MS = 250;
 const THUMB = 44;
@@ -154,7 +155,7 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
         {search.isError && text.trim() ? (
           <View style={styles.answer}>
             <Text accessibilityRole="alert" style={[styles.message, { color: colors.errorText }]}>

@@ -18,7 +18,7 @@ export default function ReviewImportScreen() {
   const title = t('recipe.reviewTitle');
 
   return (
-    <SafeAreaView style={ui.screen}>
+    <SafeAreaView edges={['top']} style={ui.screen}>
       {detail.data?.job.status === 'needs_review' ? (
         <RecipeForm
           title={title}

@@ -29,6 +29,7 @@ import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
 import { useRecipeLanding } from '../../../src/recipeLanding';
 import { useRecipeShopping } from '../../../src/recipeShopping';
 import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
+import { closesKeyboard } from '../../../src/keyboard';
 
 const VIEWS = ['day', 'week', 'recipes'] as const;
 type View_ = (typeof VIEWS)[number];
@@ -373,7 +374,7 @@ export default function MealsScreen() {
       <ScrollView
         {...list}
         style={styles.fill}
-        keyboardShouldPersistTaps="handled"
+        {...closesKeyboard}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

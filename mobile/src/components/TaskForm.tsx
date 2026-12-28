@@ -1,20 +1,16 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Schedule } from '@bluetape/core/schedule';
 import { useSaveWork } from '../api';
-import { dayAndDate, dayOfMonth, formatTimeInSingapore, todayInSingapore, weekdayOf } from '../dates';
+import {
+  dayAndDate,
+  dayOfMonth,
+  formatTimeInSingapore,
+  todayInSingapore,
+  weekdayOf,
+} from '../dates';
 import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
 import { useDayView } from '../dayView';
 import { useScheduleText } from '../schedule';
@@ -24,6 +20,8 @@ import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 import { ui } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
+import { closesKeyboard } from '../keyboard';
 
 type Repeat = 'once' | 'daily' | 'weekly' | 'monthly';
 
@@ -122,156 +120,148 @@ export function TaskForm({
   ];
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <KeyboardAvoidingView
-        style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ModalHeader
-          title={t(item ? 'task.edit' : 'task.add')}
-          onClose={() => router.back()}
-        />
+    <KeyboardScreen>
+      <ModalHeader title={t(item ? 'task.edit' : 'task.add')} onClose={() => router.back()} />
 
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-          <Group label={t('task.title')}>
-            <TextInput
-              value={title}
-              onChangeText={setTitle}
-              accessibilityLabel={t('task.title')}
-              autoFocus={!item}
-              maxLength={200}
-              returnKeyType="done"
-              style={[ui.input, styles.name]}
-            />
-          </Group>
+      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
+        <Group label={t('task.title')}>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            accessibilityLabel={t('task.title')}
+            autoFocus={!item}
+            maxLength={200}
+            returnKeyType="done"
+            style={[ui.input, styles.name]}
+          />
+        </Group>
 
-          <Group label={t('task.who')}>
-            <View style={styles.people}>
-              {who.map((person) => {
-                const selected = person.userId === assigneeId;
-                return (
-                  <Pressable
-                    key={person.userId ?? 'nobody'}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected }}
-                    accessibilityLabel={person.name}
-                    onPress={() => setAssigneeId(person.userId)}
-                    style={[
-                      styles.person,
-                      { flexBasis: who.length === 5 ? '17%' : '22%' },
-                      selected && styles.personSelected,
-                    ]}
+        <Group label={t('task.who')}>
+          <View style={styles.people}>
+            {who.map((person) => {
+              const selected = person.userId === assigneeId;
+              return (
+                <Pressable
+                  key={person.userId ?? 'nobody'}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={person.name}
+                  onPress={() => setAssigneeId(person.userId)}
+                  style={[
+                    styles.person,
+                    { flexBasis: who.length === 5 ? '17%' : '22%' },
+                    selected && styles.personSelected,
+                  ]}
+                >
+                  <RollAvatar label={person.label} tape={person.tape} size={42} />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={styles.personName}
                   >
-                    <RollAvatar label={person.label} tape={person.tape} size={42} />
-                    <Text
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.8}
-                      style={styles.personName}
-                    >
-                      {person.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </Group>
+                    {person.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Group>
 
-          <Group
-            label={t('task.day')}
-            value={
-              schedule
-                ? repeat === 'weekly'
-                  ? scheduleText(schedule)
-                  : undefined
-                : date
-                  ? dayAndDate(date, i18n.language)
-                  : undefined
-            }
-          >
-            {canRepeat ? (
-              <Choices
-                value={repeat}
-                onChange={setRepeat}
-                options={[
-                  { value: 'once', label: t('repeat.once') },
-                  { value: 'daily', label: t('repeat.daily') },
-                  { value: 'weekly', label: t('repeat.weekly') },
-                  { value: 'monthly', label: t('repeat.monthly') },
-                ]}
-              />
-            ) : null}
-            {repeat === 'once' ? (
-              <MonthCalendar selected={date} today={today} from={today} onPick={setDate} />
-            ) : null}
-            {repeat === 'weekly' ? (
-              <View style={styles.weekdays}>
-                <WeekdayCircles days={weekdays} tape={tape} size={44} onToggle={toggleWeekday} />
-              </View>
-            ) : null}
-            {repeat === 'monthly' ? (
-              <StepRow
-                less={t('repeat.earlierDay')}
-                more={t('repeat.laterDay')}
-                onLess={() => setMonthDay(Math.max(1, monthDay - 1))}
-                onMore={() => setMonthDay(Math.min(31, monthDay + 1))}
-              >
-                <Text accessibilityLiveRegion="polite" style={styles.monthDay}>
-                  {t('repeat.dayNumber', { day: monthDay })}
-                </Text>
-              </StepRow>
-            ) : null}
-          </Group>
-
-          <Group label={t('task.time')}>
+        <Group
+          label={t('task.day')}
+          value={
+            schedule
+              ? repeat === 'weekly'
+                ? scheduleText(schedule)
+                : undefined
+              : date
+                ? dayAndDate(date, i18n.language)
+                : undefined
+          }
+        >
+          {canRepeat ? (
             <Choices
-              value={timed ? 'timed' : 'any'}
-              onChange={(value) => setTimed(value === 'timed')}
+              value={repeat}
+              onChange={setRepeat}
               options={[
-                { value: 'any', label: t('today.anyTime') },
-                { value: 'timed', label: t('task.atTime') },
+                { value: 'once', label: t('repeat.once') },
+                { value: 'daily', label: t('repeat.daily') },
+                { value: 'weekly', label: t('repeat.weekly') },
+                { value: 'monthly', label: t('repeat.monthly') },
               ]}
             />
-            {timed ? (
-              <StepRow
-                less={t('task.earlier')}
-                more={t('task.later')}
-                onLess={() => setTime((value) => shiftTime(value, -15))}
-                onMore={() => setTime((value) => shiftTime(value, 15))}
-              >
-                <Text accessibilityLiveRegion="polite" style={styles.time}>
-                  {clock.clock}
-                  <Text style={styles.half}> {clock.half}</Text>
-                </Text>
-              </StepRow>
-            ) : null}
-          </Group>
+          ) : null}
+          {repeat === 'once' ? (
+            <MonthCalendar selected={date} today={today} from={today} onPick={setDate} />
+          ) : null}
+          {repeat === 'weekly' ? (
+            <View style={styles.weekdays}>
+              <WeekdayCircles days={weekdays} tape={tape} size={44} onToggle={toggleWeekday} />
+            </View>
+          ) : null}
+          {repeat === 'monthly' ? (
+            <StepRow
+              less={t('repeat.earlierDay')}
+              more={t('repeat.laterDay')}
+              onLess={() => setMonthDay(Math.max(1, monthDay - 1))}
+              onMore={() => setMonthDay(Math.min(31, monthDay + 1))}
+            >
+              <Text accessibilityLiveRegion="polite" style={styles.monthDay}>
+                {t('repeat.dayNumber', { day: monthDay })}
+              </Text>
+            </StepRow>
+          ) : null}
+        </Group>
 
-          <Group label={t('task.note')}>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              accessibilityLabel={t('task.note')}
-              multiline
-              maxLength={4000}
-              textAlignVertical="top"
-              style={[ui.input, styles.note]}
-            />
-          </Group>
-        </ScrollView>
-
-        <View style={styles.footer}>
-          <FormError message={error} />
-          <PillButton
-            tone="accent"
-            label={t(item ? 'action.save' : 'action.add')}
-            busy={saveWork.isPending}
-            disabled={!title.trim()}
-            onPress={() => void save()}
+        <Group label={t('task.time')}>
+          <Choices
+            value={timed ? 'timed' : 'any'}
+            onChange={(value) => setTimed(value === 'timed')}
+            options={[
+              { value: 'any', label: t('today.anyTime') },
+              { value: 'timed', label: t('task.atTime') },
+            ]}
           />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          {timed ? (
+            <StepRow
+              less={t('task.earlier')}
+              more={t('task.later')}
+              onLess={() => setTime((value) => shiftTime(value, -15))}
+              onMore={() => setTime((value) => shiftTime(value, 15))}
+            >
+              <Text accessibilityLiveRegion="polite" style={styles.time}>
+                {clock.clock}
+                <Text style={styles.half}> {clock.half}</Text>
+              </Text>
+            </StepRow>
+          ) : null}
+        </Group>
+
+        <Group label={t('task.note')}>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            accessibilityLabel={t('task.note')}
+            multiline
+            maxLength={4000}
+            textAlignVertical="top"
+            style={[ui.input, styles.note]}
+          />
+        </Group>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <FormError message={error} />
+        <PillButton
+          tone="accent"
+          label={t(item ? 'action.save' : 'action.add')}
+          busy={saveWork.isPending}
+          disabled={!title.trim()}
+          onPress={() => void save()}
+        />
+      </View>
+    </KeyboardScreen>
   );
 }
 

@@ -29,6 +29,7 @@ import { LinkRow, RoundButton, StateView, ui } from '../../../src/components/ui'
 import { isSupportedLocale, languageOptions, type SupportedLocale } from '../../../src/i18n';
 import { useNotesView } from '../../../src/notesView';
 import { colors, fonts, spacing, type } from '../../../src/theme';
+import { closesKeyboard } from '../../../src/keyboard';
 
 /** The family's name, which the owner can change in place. */
 function FamilyName({ id, name, isOwner }: { id: string; name: string; isOwner: boolean }) {
@@ -133,7 +134,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
         {!members.data ? (
           <StateView
             kind={members.isPending ? 'loading' : 'error'}

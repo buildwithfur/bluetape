@@ -4,6 +4,7 @@ import { withTag } from '../meals';
 import { colors, fonts, spacing } from '../theme';
 import { Chips, Group } from './Choices';
 import { LineIcon } from './LineIcon';
+import { submitForMore } from '../keyboard';
 
 export interface Tags {
   selected: string[];
@@ -54,7 +55,7 @@ export function TagField({
           value={text}
           onChangeText={(next) => onChange({ selected, text: next })}
           onSubmitEditing={add}
-          submitBehavior="submit"
+          submitBehavior={submitForMore(text)}
           returnKeyType="done"
           maxLength={60}
           style={styles.input}

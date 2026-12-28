@@ -3,8 +3,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BackHandler,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -32,6 +30,8 @@ import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Ask, FormError, ModalHeader, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { ui } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
+import { closesKeyboard } from '../keyboard';
 
 function RemoveButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -140,9 +140,7 @@ function PartName({
       <FormError message={problem ? t(`recipe.partNameProblem.${problem}`) : null} />
       {asking ? (
         <Ask
-          question={
-            name ? t('recipe.removeNamedConfirm', { name }) : t('recipe.removePartConfirm')
-          }
+          question={name ? t('recipe.removeNamedConfirm', { name }) : t('recipe.removePartConfirm')}
           confirm={t('action.remove')}
           onKeep={() => setAsking(false)}
           onConfirm={() => {
@@ -230,12 +228,9 @@ export function RecipeForm({
   };
 
   return (
-    <KeyboardAvoidingView
-      style={ui.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    <KeyboardScreen>
       <ModalHeader title={title} leading onClose={leave} />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} {...closesKeyboard}>
         <View style={styles.source}>
           <Pressable
             accessibilityRole="link"
@@ -260,9 +255,7 @@ export function RecipeForm({
             returnKeyType="done"
             style={[ui.input, styles.title]}
           />
-          <FormError
-            message={tried && !draft.title.trim() ? t('recipe.needs.title') : null}
-          />
+          <FormError message={tried && !draft.title.trim() ? t('recipe.needs.title') : null} />
         </View>
 
         {draft.parts.map((part, index) => (
@@ -351,7 +344,7 @@ export function RecipeForm({
           </>
         )}
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
 }
 
@@ -372,7 +365,14 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   title: { minHeight: 54, fontFamily: fonts.sansSemiBold, fontSize: 18 },
   line: { flexDirection: 'row', alignItems: 'flex-start' },
-  number: { width: 26, paddingTop: 12, fontFamily: fonts.display, fontSize: 18, lineHeight: 24, color: colors.ink },
+  number: {
+    width: 26,
+    paddingTop: 12,
+    fontFamily: fonts.display,
+    fontSize: 18,
+    lineHeight: 24,
+    color: colors.ink,
+  },
   lineInput: {
     flex: 1,
     minWidth: 0,
@@ -382,8 +382,20 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 22,
   },
-  remove: { width: 44, height: 48, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  add: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  remove: {
+    width: 44,
+    height: 48,
+    marginRight: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  add: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   addText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.accent },
   partHead: {
     gap: 10,

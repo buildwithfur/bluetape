@@ -2,8 +2,7 @@ import * as Crypto from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Recipe } from '@bluetape/core/contracts';
 import { calendarDateSchema } from '@bluetape/core/contracts/today';
 import { MEAL_LIMITS, mealSchema } from '@bluetape/core/contracts/meals';
@@ -12,12 +11,19 @@ import { Field, FormError, ModalHeader, PillButton } from '../../../src/componen
 import { RecipeList } from '../../../src/components/RecipeList';
 import { matchRecipes } from '../../../src/meals';
 import { colors, spacing } from '../../../src/theme';
+import { KeyboardScreen } from '../../../src/components/KeyboardScreen';
+import { closesKeyboard } from '../../../src/keyboard';
 
 /** Adds a dish to a meal, or finds the saved recipe for a dish already there. */
 export default function DishScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string; name?: string; date?: string; meal?: string }>();
+  const params = useLocalSearchParams<{
+    id?: string;
+    name?: string;
+    date?: string;
+    meal?: string;
+  }>();
   const recipes = useRecipes();
   const save = useSaveDishes();
   const link = useLinkRecipe();
@@ -59,53 +65,48 @@ export default function DishScreen() {
   const matches = matchRecipes(recipes.data ?? [], text);
 
   return (
-    <SafeAreaView style={styles.fill}>
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ModalHeader
-          title={dishId ? t('meals.findRecipe') : t('meals.addTo', { meal: t(`meals.${meal ?? 'dinner'}`) })}
-          onClose={() => router.back()}
+    <KeyboardScreen>
+      <ModalHeader
+        title={
+          dishId
+            ? t('meals.findRecipe')
+            : t('meals.addTo', { meal: t(`meals.${meal ?? 'dinner'}`) })
+        }
+        onClose={() => router.back()}
+      />
+      <View style={styles.field}>
+        <Field
+          label={t('meals.dish')}
+          value={text}
+          onChangeText={(value) => {
+            setText(value);
+            setError(null);
+          }}
+          autoFocus={!dishId}
+          maxLength={MEAL_LIMITS.name}
+          returnKeyType="done"
+          onSubmitEditing={dishId ? undefined : () => void choose(null)}
         />
-        <View style={styles.field}>
-          <Field
-            label={t('meals.dish')}
-            value={text}
-            onChangeText={(value) => {
-              setText(value);
-              setError(null);
-            }}
-            autoFocus={!dishId}
-            maxLength={MEAL_LIMITS.name}
-            returnKeyType="done"
-            onSubmitEditing={dishId ? undefined : () => void choose(null)}
+        <FormError message={error} />
+      </View>
+      <ScrollView style={styles.fill} contentContainerStyle={styles.list} {...closesKeyboard}>
+        <RecipeList
+          // No title close to this dish: show every recipe instead of none.
+          recipes={dishId && matches.length === 0 ? (recipes.data ?? []) : matches}
+          onSelect={(recipe) => void choose(recipe)}
+        />
+      </ScrollView>
+      {dishId ? null : (
+        <View style={styles.footer}>
+          <PillButton
+            tone="accent"
+            label={t('action.add')}
+            busy={busy}
+            onPress={() => void choose(null)}
           />
-          <FormError message={error} />
         </View>
-        <ScrollView
-          style={styles.fill}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-        >
-          <RecipeList
-            // No title close to this dish: show every recipe instead of none.
-            recipes={dishId && matches.length === 0 ? (recipes.data ?? []) : matches}
-            onSelect={(recipe) => void choose(recipe)}
-          />
-        </ScrollView>
-        {dishId ? null : (
-          <View style={styles.footer}>
-            <PillButton
-              tone="accent"
-              label={t('action.add')}
-              busy={busy}
-              onPress={() => void choose(null)}
-            />
-          </View>
-        )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      )}
+    </KeyboardScreen>
   );
 }
 

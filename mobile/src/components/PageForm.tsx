@@ -3,17 +3,7 @@ import type { Page, PageType } from '@bluetape/core/contracts/pages';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackHandler, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSavePage } from '../api';
 import { tidyNote, toggleMark } from '../notes';
 import { useNotesView } from '../notesView';
@@ -23,6 +13,8 @@ import { Ask, FormError, ModalHeader, PillButton, SmallButton } from './form';
 import { PhotoField, type NotePhoto } from './PhotoField';
 import { Rows, SwitchRow } from './rows';
 import { ui } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
+import { closesKeyboard } from '../keyboard';
 
 /** Which kind already has the title, when that is why saving failed. */
 function takenBy(error: unknown): PageType | null {
@@ -116,99 +108,94 @@ export function PageForm({
   const heading = isNote ? (page ? 'note.edit' : 'note.new') : page ? 'rule.edit' : 'rule.new';
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <KeyboardAvoidingView
-        style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ModalHeader title={t(heading)} leading onClose={close} />
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-          <Group label={t('page.title')}>
+    <KeyboardScreen>
+      <ModalHeader title={t(heading)} leading onClose={close} />
+      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
+        <Group label={t('page.title')}>
+          <TextInput
+            value={title}
+            onChangeText={(text) => {
+              setTitle(text);
+              if (taken) save.reset();
+            }}
+            accessibilityLabel={t('page.title')}
+            autoFocus={!page}
+            maxLength={200}
+            returnKeyType="done"
+            style={[ui.input, styles.short]}
+          />
+          {taken ? (
+            <Text accessibilityRole="alert" style={styles.taken}>
+              {t(taken === 'rule' ? 'rule.nameTaken' : 'note.nameTaken')}
+            </Text>
+          ) : null}
+        </Group>
+
+        {isNote ? (
+          <Group label={t('note.where')}>
             <TextInput
-              value={title}
-              onChangeText={(text) => {
-                setTitle(text);
-                if (taken) save.reset();
-              }}
-              accessibilityLabel={t('page.title')}
-              autoFocus={!page}
-              maxLength={200}
+              value={location}
+              onChangeText={setLocation}
+              accessibilityLabel={t('note.where')}
+              maxLength={500}
               returnKeyType="done"
               style={[ui.input, styles.short]}
             />
-            {taken ? (
-              <Text accessibilityRole="alert" style={styles.taken}>
-                {t(taken === 'rule' ? 'rule.nameTaken' : 'note.nameTaken')}
-              </Text>
-            ) : null}
           </Group>
+        ) : null}
 
-          {isNote ? (
-            <Group label={t('note.where')}>
-              <TextInput
-                value={location}
-                onChangeText={setLocation}
-                accessibilityLabel={t('note.where')}
-                maxLength={500}
-                returnKeyType="done"
-                style={[ui.input, styles.short]}
-              />
-            </Group>
-          ) : null}
-
-          <Group label={t('page.text')}>
-            <TextInput
-              value={content}
-              onChangeText={setContent}
-              selection={moveTo === null ? undefined : { start: moveTo, end: moveTo }}
-              onSelectionChange={({ nativeEvent }) => {
-                setCursor(nativeEvent.selection.start);
-                setMoveTo(null);
-              }}
-              accessibilityLabel={t('page.text')}
-              multiline
-              maxLength={100_000}
-              textAlignVertical="top"
-              style={[ui.input, styles.text]}
-            />
-            <View style={styles.marks}>
-              <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
-              <SmallButton label={t('page.list')} onPress={() => mark('list')} />
-            </View>
-          </Group>
-
-          {isNote ? (
-            <PhotoField photo={photo} onChange={setPhoto} onBusy={setUploading} />
-          ) : (
-            <Rows>
-              <SwitchRow label={t('rule.showOnToday')} value={pinned} onChange={setPinned} />
-            </Rows>
-          )}
-        </ScrollView>
-
-        {leaving ? (
-          <View style={[styles.footer, styles.leaving]}>
-            <Ask
-              question={t('page.discardConfirm')}
-              confirm={t('action.discard')}
-              onKeep={() => setLeaving(false)}
-              onConfirm={() => router.back()}
-            />
+        <Group label={t('page.text')}>
+          <TextInput
+            value={content}
+            onChangeText={setContent}
+            selection={moveTo === null ? undefined : { start: moveTo, end: moveTo }}
+            onSelectionChange={({ nativeEvent }) => {
+              setCursor(nativeEvent.selection.start);
+              setMoveTo(null);
+            }}
+            accessibilityLabel={t('page.text')}
+            multiline
+            maxLength={100_000}
+            textAlignVertical="top"
+            style={[ui.input, styles.text]}
+          />
+          <View style={styles.marks}>
+            <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
+            <SmallButton label={t('page.list')} onPress={() => mark('list')} />
           </View>
+        </Group>
+
+        {isNote ? (
+          <PhotoField photo={photo} onChange={setPhoto} onBusy={setUploading} />
         ) : (
-          <View style={styles.footer}>
-            <FormError message={failed ? t('common.saveFailed') : null} />
-            <PillButton
-              tone="accent"
-              label={t(failed ? 'action.retry' : 'action.save')}
-              disabled={!title.trim() || uploading}
-              busy={save.isPending}
-              onPress={() => void submit()}
-            />
-          </View>
+          <Rows>
+            <SwitchRow label={t('rule.showOnToday')} value={pinned} onChange={setPinned} />
+          </Rows>
         )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </ScrollView>
+
+      {leaving ? (
+        <View style={[styles.footer, styles.leaving]}>
+          <Ask
+            question={t('page.discardConfirm')}
+            confirm={t('action.discard')}
+            onKeep={() => setLeaving(false)}
+            onConfirm={() => router.back()}
+          />
+        </View>
+      ) : (
+        <View style={styles.footer}>
+          <FormError message={failed ? t('common.saveFailed') : null} />
+          <PillButton
+            tone="accent"
+            label={t(failed ? 'action.retry' : 'action.save')}
+            disabled={!title.trim() || uploading}
+            busy={save.isPending}
+            onPress={() => void submit()}
+          />
+        </View>
+      )}
+    </KeyboardScreen>
   );
 }
 
