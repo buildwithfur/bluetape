@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,7 +14,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
 import { RoundButton } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 const ROLL_WIDTH = 390;
 const ROLL_HEIGHT = 430;
@@ -68,7 +67,7 @@ export function FormScreen({
           <Ionicons name="chevron-back" size={26} color={colors.ink} />
         </Pressable>
       ) : null}
-      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
+      <FormScroll contentStyle={styles.form}>
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={type.largeTitle}>
             {title}
@@ -76,7 +75,7 @@ export function FormScreen({
           {description ? <Text style={styles.description}>{description}</Text> : null}
         </View>
         {children}
-      </ScrollView>
+      </FormScroll>
     </KeyboardScreen>
   );
 }

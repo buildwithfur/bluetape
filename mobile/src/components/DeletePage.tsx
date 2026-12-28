@@ -1,14 +1,14 @@
 import type { FamilyContents } from '@bluetape/core/contracts';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
 import { DetailBar } from './DetailBar';
 import { FormError, PillButton } from './form';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 export interface Loss {
   label: string;
@@ -67,7 +67,7 @@ export function DeletePage({
   return (
     <KeyboardScreen>
       <DetailBar title={title} />
-      <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
+      <FormScroll contentStyle={styles.content}>
         <Text style={styles.warning}>{warning}</Text>
         {children}
         <Group label={label}>
@@ -79,7 +79,7 @@ export function DeletePage({
             style={[ui.input, styles.input]}
           />
         </Group>
-      </ScrollView>
+      </FormScroll>
       <View style={styles.footer}>
         <FormError message={error} />
         <PillButton

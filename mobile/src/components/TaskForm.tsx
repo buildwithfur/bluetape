@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Schedule } from '@bluetape/core/schedule';
 import { useSaveWork } from '../api';
 import {
@@ -23,7 +23,7 @@ import { LinkSuggestions } from './LinkSuggestions';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 type Repeat = 'once' | 'daily' | 'weekly' | 'monthly';
 
@@ -125,7 +125,7 @@ export function TaskForm({
     <KeyboardScreen>
       <ModalHeader title={t(item ? 'task.edit' : 'task.add')} onClose={() => router.back()} />
 
-      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
+      <FormScroll contentStyle={styles.form}>
         <Group label={t('task.title')}>
           <TextInput
             {...title.input}
@@ -247,7 +247,7 @@ export function TaskForm({
             style={[ui.input, styles.note]}
           />
         </Group>
-      </ScrollView>
+      </FormScroll>
 
       <LinkSuggestions field={title} />
       <LinkSuggestions field={note} />

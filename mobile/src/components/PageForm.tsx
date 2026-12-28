@@ -3,7 +3,7 @@ import type { Page, PageType } from '@bluetape/core/contracts/pages';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSavePage } from '../api';
 import { tidyNote, toggleMark } from '../notes';
 import { useLinkedText } from '../linkedText';
@@ -16,7 +16,7 @@ import { PhotoField, type NotePhoto } from './PhotoField';
 import { Rows, SwitchRow } from './rows';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 /** Which kind already has the title, when that is why saving failed. */
 function takenBy(error: unknown): PageType | null {
@@ -107,7 +107,7 @@ export function PageForm({
   return (
     <KeyboardScreen>
       <ModalHeader title={t(heading)} leading onClose={close} />
-      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
+      <FormScroll contentStyle={styles.form}>
         <Group label={t('page.title')}>
           <TextInput
             value={title}
@@ -162,7 +162,7 @@ export function PageForm({
             <SwitchRow label={t('rule.showOnToday')} value={pinned} onChange={setPinned} />
           </Rows>
         )}
-      </ScrollView>
+      </FormScroll>
 
       <LinkSuggestions field={content} />
       {leaving ? (
