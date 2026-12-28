@@ -79,7 +79,7 @@ export function setApiTokenGetter(getter: TokenGetter | null): void {
   tokenGetter = getter;
 }
 
-async function getToken(): Promise<string | null> {
+export async function getToken(): Promise<string | null> {
   return tokenGetter ? tokenGetter() : null;
 }
 
