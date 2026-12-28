@@ -63,5 +63,6 @@ old database still opens, copy those rows across before deleting it.
 - **Sign-in accounts** live in Clerk. The database keeps who belongs to which
   family, but not passwords.
 - **Secrets** (API keys, Railway variables) belong in the password manager.
-- **Deleted accounts** stay inside encrypted backups for up to 38 days. After a
-  restore, delete again any account removed since the run was taken.
+- **Deleted accounts** stay inside encrypted backups for about 31 days, and longer
+  if backups stop, because old runs are removed only after a new one succeeds.
+  After a restore, delete again any account removed since the run was taken.
