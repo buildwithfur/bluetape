@@ -11,6 +11,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -119,6 +120,8 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const gap = useBarGap();
+  // By hand: Android's own limit holds the letters back but not their line height.
+  const grown = Math.min(useWindowDimensions().fontScale, 1.1);
   const { day, who } = useDayView();
   const [track, setTrack] = useState(0);
   const typing = useKeyboardOpen();
@@ -174,8 +177,12 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.8}
-                      maxFontSizeMultiplier={1.1}
-                      style={[styles.label, focused && styles.labelActive]}
+                      allowFontScaling={false}
+                      style={[
+                        styles.label,
+                        { fontSize: 12 * grown, lineHeight: 17 * grown },
+                        focused && styles.labelActive,
+                      ]}
                     >
                       {t(tab.label)}
                     </Text>
@@ -238,8 +245,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
     color: colors.textSecondary,
   },
   labelActive: { fontFamily: fonts.sansBold },
