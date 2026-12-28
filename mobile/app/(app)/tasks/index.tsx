@@ -14,6 +14,7 @@ import { dayAndDate, todayInSingapore } from '../../../src/dates';
 import { byNextDay, groupByPerson, scheduleDays, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY } from '../../../src/dayView';
 import { useScheduleText } from '../../../src/schedule';
+import { useReadWork } from '../../../src/reading';
 import { noteSummary } from '../../../src/text';
 import { RowWords } from '../../../src/components/LinkedWords';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
@@ -81,7 +82,7 @@ export default function AllTasksScreen() {
   const today = todayInSingapore();
 
   const people = othersFirst(toPeople(members.data ?? []));
-  const all = groupByPerson(byNextDay(work.data ?? [], today), people);
+  const all = groupByPerson(byNextDay(useReadWork(work.data ?? []), today), people);
   const nobody = all.some((group) => !group.person);
   // The last of nobody's work can go while it is on show.
   const who = picked === NOBODY && work.data && !nobody ? EVERYONE : picked;

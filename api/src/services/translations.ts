@@ -42,6 +42,8 @@ import { requireActiveFamily } from './today.js';
 export const MAX_PROVIDER_BATCH = TRANSLATION_BATCH;
 /** A request processes at most one provider batch inline; cron drains the rest. */
 export const MAX_INLINE_CLAIMS = MAX_PROVIDER_BATCH;
+/** Long texts go in calls of their own, so a slow one doesn't hold up or spoil the rest. */
+const MAX_PROVIDER_CHARACTERS = 1500;
 export const TRANSLATION_LEASE_MS = 2 * 60 * 1000;
 export const TRANSLATION_RETRY_MS = 5 * 60 * 1000;
 
@@ -134,6 +136,10 @@ function notFound(): AppError {
   return new AppError(404, 'not_found', 'Not found');
 }
 
+/** A note over several lines keeps its lines; as an instruction it would become one sentence. */
+const noteMode = (note: string | null): TranslationMode =>
+  note?.trim().includes('\n') ? 'document' : 'instruction';
+
 /**
  * Loads the current authored source and its locale metadata, asserting family
  * ownership. A row from another household is indistinguishable from missing.
@@ -156,7 +162,7 @@ export async function loadSourceField(
         source: ref.field === 'title' ? row.title : (row.note ?? ''),
         sourceLocale:
           ref.field === 'title' ? row.titleLocale : row.noteLocale,
-        mode: ref.field === 'title' ? 'label' : 'instruction',
+        mode: ref.field === 'title' ? 'label' : noteMode(row.note),
       };
     }
     case 'routine': {
@@ -174,7 +180,7 @@ export async function loadSourceField(
           ref.field === 'title'
             ? row.titleLocale
             : row.descriptionLocale,
-        mode: ref.field === 'title' ? 'label' : 'instruction',
+        mode: ref.field === 'title' ? 'label' : noteMode(row.description),
       };
     }
     case 'page': {
@@ -524,6 +530,34 @@ function sqlClaimable(hash: string, now: number) {
   )`;
 }
 
+interface LoadedClaim {
+  claim: TranslationClaim;
+  current: SourceField;
+  protectedText: ProtectedText;
+  providerId: string;
+}
+
+function providerBatches(items: LoadedClaim[]): LoadedClaim[][] {
+  const batches: LoadedClaim[][] = [];
+  let characters = 0;
+  for (const item of items) {
+    const size = item.protectedText.text.length;
+    const last = batches.at(-1);
+    if (
+      !last ||
+      last.length === MAX_PROVIDER_BATCH ||
+      characters + size > MAX_PROVIDER_CHARACTERS
+    ) {
+      batches.push([item]);
+      characters = size;
+    } else {
+      last.push(item);
+      characters += size;
+    }
+  }
+  return batches;
+}
+
 /**
  * Processes explicit claims, rechecking generation, hash, and family before any
  * write. Provider failures become `failed` rows with a cooldown; they never
@@ -542,12 +576,7 @@ export async function processClaims(
     claimed: claims.length,
   };
 
-  const loaded: Array<{
-    claim: TranslationClaim;
-    current: SourceField;
-    protectedText: ProtectedText;
-    providerId: string;
-  }> = [];
+  const loaded: LoadedClaim[] = [];
 
   for (const claim of claims) {
     const [row] = await db
@@ -606,8 +635,7 @@ export async function processClaims(
     });
   }
 
-  for (let offset = 0; offset < loaded.length; offset += MAX_PROVIDER_BATCH) {
-    const batch = loaded.slice(offset, offset + MAX_PROVIDER_BATCH);
+  const translateLoaded = async (batch: LoadedClaim[]) => {
     let providerResults: TranslationProviderResult[];
     try {
       providerResults = await translate(
@@ -633,7 +661,7 @@ export async function processClaims(
         if (written) result.failed += 1;
         else result.skipped += 1;
       }
-      continue;
+      return;
     }
 
     const byId = new Map(
@@ -694,7 +722,8 @@ export async function processClaims(
         result.failed += 1;
       }
     }
-  }
+  };
+  await Promise.all(providerBatches(loaded).map(translateLoaded));
 
   return result;
 }

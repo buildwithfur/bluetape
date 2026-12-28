@@ -15,7 +15,9 @@ export interface WorkItem {
   title: string;
   /** As saved, with its links. */
   storedTitle: string;
+  titleLocale: string | null;
   note: string | null;
+  noteLocale: string | null;
   assigneeId: string | null;
   /** `HH:MM`, or null for any time that day. */
   time: string | null;
@@ -36,7 +38,9 @@ export function taskItem(task: Task): WorkItem {
     id: task.id,
     title: plainText(task.title),
     storedTitle: task.title,
+    titleLocale: task.titleLocale,
     note: task.note,
+    noteLocale: task.noteLocale,
     assigneeId: task.assigneeId,
     time: task.timeOfDay,
     dueDate: task.dueDate,
@@ -53,7 +57,9 @@ export function routineItem(routine: Routine, done = false): WorkItem {
     id: routine.id,
     title: plainText(routine.title),
     storedTitle: routine.title,
+    titleLocale: routine.titleLocale,
     note: routine.description,
+    noteLocale: routine.descriptionLocale,
     assigneeId: routine.assigneeId,
     time: routine.timeOfDay,
     dueDate: null,

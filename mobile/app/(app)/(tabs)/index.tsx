@@ -22,6 +22,7 @@ import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
 import { plainText } from '../../../src/text';
+import { useReadPages, useReadWork } from '../../../src/reading';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 interface ListProps {
@@ -147,7 +148,10 @@ function DayScreen({ base }: { base: SyncResponse }) {
 
   // Owners and admins run the household; everyone else starts on their own day.
   const own = base.role === 'user';
-  const all = sync.data ? dayItems(sync.data) : [];
+  const all = useReadWork(sync.data ? dayItems(sync.data) : []);
+  const rules = useReadPages(
+    (sync.data?.pinnedRules ?? []).map((rule) => ({ ...rule, content: '' })),
+  );
   const nobodys = (item: WorkItem) =>
     !people.some((person) => person.userId === item.assigneeId);
   const nobody = members.data !== undefined && all.some(nobodys);
@@ -278,7 +282,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
             />
           ) : (
             <>
-              {sync.data.pinnedRules.map((rule) => (
+              {rules.map((rule) => (
                 <Pressable
                   key={rule.id}
                   accessibilityRole="button"

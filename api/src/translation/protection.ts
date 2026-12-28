@@ -47,7 +47,7 @@ export function protectTranslatableText(source: string): ProtectedText {
   // Preserve the document skeleton for page and recipe-note Markdown. Text
   // inside the structure remains translatable; only the syntax is protected.
   text = text.replace(
-    /^(\s*(?:#{1,6}|[-+*]|\d+[.)]|>)\s+)/gm,
+    /^(\s*(?:(?:#{1,6}|[-+*]|\d+[.)]|>)\s+|•\s*))/gm,
     (match) => protect(match),
   );
 

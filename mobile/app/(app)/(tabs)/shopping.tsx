@@ -33,6 +33,7 @@ import { SwipeAway } from '../../../src/components/SwipeAway';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { useLinkedText } from '../../../src/linkedText';
+import { useReadGroceries } from '../../../src/reading';
 import { inListOrder } from '../../../src/shopping';
 import { plainText, tallText, textParts } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
@@ -133,7 +134,7 @@ export default function ShoppingScreen() {
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const items = inListOrder(shopping.data ?? []);
+  const items = useReadGroceries(inListOrder(shopping.data ?? []));
   const toBuy = items.filter((item) => item.status === 'pending').length;
   const others = members.data?.filter((member) => !member.you) ?? [];
   const canDelete = (item: GroceryItem) =>

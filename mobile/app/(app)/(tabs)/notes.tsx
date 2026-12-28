@@ -12,6 +12,7 @@ import { RuleTape } from '../../../src/components/Tape';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { noteLine } from '../../../src/notes';
 import { useNotesView } from '../../../src/notesView';
+import { useReadPages } from '../../../src/reading';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 
@@ -72,6 +73,12 @@ export default function NotesScreen() {
 
   const isNotes = tab === 'item';
   const shown = queries[tab];
+  const pages = useReadPages(
+    // A row shows a note's text only when it doesn't say where the thing is.
+    (shown.data ?? []).map((page) =>
+      isNotes && !page.location?.trim() ? page : { ...page, content: '' },
+    ),
+  );
   const base = isNotes ? '/notes' : '/rules';
   const canAdd = isNotes || (sync.data !== undefined && sync.data.role !== 'user');
   const Row = isNotes ? NoteRow : RuleRow;
@@ -131,7 +138,7 @@ export default function NotesScreen() {
         ) : shown.data.length === 0 ? (
           <StateView kind="empty" message={t(isNotes ? 'note.empty' : 'rule.empty')} />
         ) : (
-          shown.data.map((page) => (
+          pages.map((page) => (
             <Row
               key={page.id}
               page={page}

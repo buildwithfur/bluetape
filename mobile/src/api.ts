@@ -50,6 +50,7 @@ import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
 import { groceryCount, grocerySize } from '@bluetape/core/contracts/grocery';
 import { todayInSingapore } from './dates';
 import { fieldKey } from './recipeLanguage';
+import { textKey, type FamilyText } from './familyText';
 import { shoppingName } from './shopping';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 import { runUnlessUndone, settleUndo } from './undo';
@@ -984,6 +985,59 @@ export function useTranslate() {
       if (after.missing.length > 0) throw new Error('Some lines were not translated');
     },
   });
+}
+
+/** How many batches of new translations are asked for at once. */
+const BATCHES_AT_ONCE = 3;
+
+/**
+ * The family's own words in the reader's language, by `textKey`. What has no
+ * translation yet is translated once, for whoever reads that language, and only
+ * for someone who allows AI.
+ */
+export function useWords(
+  texts: FamilyText[],
+  locale: string,
+): ReadonlyMap<string, string> | undefined {
+  const queryClient = useQueryClient();
+  const allowed = useSync().data?.profile.aiConsent === true;
+  const byField = new Map(texts.map((text) => [fieldKey(text.ref), textKey(text)]));
+  const queryKey = ['words', locale, allowed, [...byField.values()].sort()] as const;
+
+  return useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      const known = new Map<string, string>();
+      const read = async (fields: TranslationFieldRef[]) => {
+        const { texts: found, missing } = await readTranslations(fields, locale, signal);
+        for (const [field, translated] of found) known.set(byField.get(field)!, translated);
+        return missing;
+      };
+      const missing = await read(texts.map(({ ref }) => ref));
+      if (!allowed) return known;
+      const batches = inGroups(inGroups(missing, TRANSLATION_BATCH), BATCHES_AT_ONCE);
+      for (const batch of batches) {
+        // What is ready shows while the rest is on its way.
+        queryClient.setQueryData(queryKey, new Map(known));
+        await Promise.all(
+          batch.map((fields) =>
+            apiClient.post<TranslationRequestResponse>(
+              '/api/v1/translations/request',
+              { fields, targetLocale: locale, asked: true },
+              { signal, timeLimitMs: SLOW_TIME_LIMIT_MS },
+            ),
+          ),
+        );
+        await read(batch.flat());
+      }
+      return known;
+    },
+    enabled: texts.length > 0,
+    // An older text keeps its translation while a new one beside it gets its own.
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: false,
+  }).data;
 }
 
 // ─── Meals ─────────────────────────────────────────────────────────────

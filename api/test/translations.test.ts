@@ -332,6 +332,31 @@ describe('translation read-through cache', () => {
   });
 });
 
+describe('long notes', () => {
+  it('go to AI on their own, so a failed one does not spoil the rest', async () => {
+    await setAutoTranslate(seed.memberId, true);
+    const note = `Every morning\n• ${'Wipe the table. '.repeat(120)}`;
+    const long = await seedTask({ title: 'Kitchen', note, noteLocale: 'en' });
+    const short = await seedTask({ title: 'Mop', note: 'Use cold water' });
+    const calls: TranslationProviderInput[][] = [];
+    translateImpl = async (inputs) => {
+      calls.push(inputs);
+      if (inputs.some(({ text }) => text.length > 1500)) throw new ProviderError('provider_timeout');
+      return echoTranslate()(inputs);
+    };
+    const fields = [taskRef(long, 'title'), taskRef(long, 'note'), taskRef(short, 'note')];
+    await postRequest(seed.memberId, fields, 'my');
+
+    expect(calls.map((inputs) => inputs.map(({ mode }) => mode))).toEqual([
+      ['label'],
+      ['document'],
+      ['instruction'],
+    ]);
+    const read = await bodyOf<TranslationReadResponse>(await postRead(seed.memberId, fields, 'my'));
+    expect(read.results.map(({ state }) => state)).toEqual(['ready', 'failed', 'ready']);
+  });
+});
+
 describe('translation authorization and gate', () => {
   it('hides another family’s entities behind 404', async () => {
     await setAutoTranslate(seed.outsiderId, true);
