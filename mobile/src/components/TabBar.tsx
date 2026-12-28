@@ -99,7 +99,9 @@ function Fade({ height }: { height: number }) {
 }
 
 function useKeyboardOpen() {
-  const [open, setOpen] = useState(() => Keyboard.isVisible());
+  // Not Keyboard.isVisible(): after signing in, the keyboard can still be on its way out, and
+  // its "will hide" has already been sent. The bar would then stay away.
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     const [show, hide] =
       Platform.OS === 'ios'
