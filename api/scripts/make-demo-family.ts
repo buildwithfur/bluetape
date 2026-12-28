@@ -333,21 +333,16 @@ async function makeFamily(rachel: string) {
     content: 'Weekends are free.',
   });
 
+  // No lunch from tomorrow on, so there is something to plan with AI.
   const dinners = [salmon, noodles, soup, rice];
-  const from = -1;
   const dishes = Array.from({ length: PLANNED_DAYS }, (_, index) => {
-    const date = day(from + index);
-    const dinner = dinners[index % dinners.length];
+    const date = day(index - 1);
+    const breakfast = index % 2 === 1 ? pancakes : undefined;
     const lunch = dinners[(index + 2) % dinners.length];
-    const breakfast = index % 3 === 1 ? pancakes : undefined;
+    const dinner = dinners[index % dinners.length];
     return [
       { date, meal: 'breakfast' as const, dish: breakfast, name: 'Toast and eggs' },
-      {
-        date,
-        meal: 'lunch' as const,
-        dish: index % 2 ? lunch : undefined,
-        name: 'Chicken sandwich',
-      },
+      ...(index <= 1 ? [{ date, meal: 'lunch' as const, dish: lunch, name: '' }] : []),
       { date, meal: 'dinner' as const, dish: dinner, name: '' },
     ].map(({ dish, name, ...slot }) => ({
       ...slot,
