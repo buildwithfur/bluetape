@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotes, useRules, useSync } from '../../../src/api';
+import { useBarRoom } from '../../../src/bar';
 import { Segments } from '../../../src/components/Choices';
 import { LitView, type Lit } from '../../../src/components/Lit';
 import { NoteThumb } from '../../../src/components/NoteThumb';
@@ -62,6 +63,7 @@ function RuleRow({ page, lit, onOpen }: RowProps) {
 export default function NotesScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const room = useBarRoom();
   const { tab, showTab, lit, dim } = useNotesView();
   const sync = useSync();
   const queries: Record<PageType, ReturnType<typeof useNotes>> = {
@@ -121,7 +123,7 @@ export default function NotesScreen() {
 
       <ScrollView
         ref={list}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: room }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -162,7 +164,7 @@ export default function NotesScreen() {
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm },
-  list: { paddingTop: spacing.md, paddingBottom: spacing.xl },
+  list: { paddingTop: spacing.md },
   note: { minHeight: 84, gap: 14 },
   title: { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 22, color: colors.ink },
   line: { ...type.meta, fontSize: 15, lineHeight: 20 },

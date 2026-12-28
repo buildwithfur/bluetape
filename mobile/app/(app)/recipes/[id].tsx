@@ -30,6 +30,7 @@ import {
   savedLanguage,
 } from '../../../src/recipeLanguage';
 import { useRecipeShopping } from '../../../src/recipeShopping';
+import { shareText } from '../../../src/share';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 
@@ -85,6 +86,17 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
   const { locale, wanted, saved, choices, text, busy, failed, pick } = useRecipeReading(detail);
   const [menuOpen, setMenuOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+
+  const share = () =>
+    shareText(
+      text.title,
+      ...text.parts.flatMap(({ name, ingredients, steps }) => [
+        name || null,
+        ingredients.map((ingredient) => `• ${ingredient}`).join('\n'),
+        steps.map((step, index) => `${index + 1}. ${step}`).join('\n'),
+      ]),
+      text.notes || null,
+    );
 
   const savedTitle = plainText(detail.recipe.title);
   // The original can hold other lines than the saved recipe, once that was edited.
@@ -203,12 +215,20 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
             accessibilityRole="link"
             accessibilityLabel={t('recipe.openSource')}
             onPress={() => void Linking.openURL(detail.recipe.sourceUrl)}
-            style={[styles.row, detail.canManage && styles.rowLine]}
+            style={[styles.row, styles.rowLine]}
           >
             <Text numberOfLines={1} style={[styles.rowText, ui.rowText]}>
               {detail.recipe.sourceName ?? detail.recipe.sourceDomain}
             </Text>
             <LineIcon name="open" />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={share}
+            style={[styles.row, detail.canManage && styles.rowLine]}
+          >
+            <Text style={[styles.rowText, ui.rowText]}>{t('action.share')}</Text>
+            <LineIcon name="share" />
           </Pressable>
           {detail.canManage ? (
             <Pressable

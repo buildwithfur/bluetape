@@ -25,20 +25,26 @@ import {
   useSync,
   useToggleGroceryBought,
 } from '../../../src/api';
+import { useBarRoom } from '../../../src/bar';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
-import { SwipeAway } from '../../../src/components/SwipeAway';
+import { ActionRow } from '../../../src/components/rows';
+import { SwipeToDelete } from '../../../src/components/SwipeToDelete';
 import { PictureFrame } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { useLinkedText } from '../../../src/linkedText';
 import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
-import { inListOrder } from '../../../src/shopping';
+import { inListOrder, mayDelete } from '../../../src/shopping';
 import { tallText } from '../../../src/text';
+import { useUndoable } from '../../../src/undo';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
+
+/** The Undo bar and the space above it. */
+const UNDO_ROOM = 68;
 
 function ItemRow({
   read: { item, name, original },
@@ -49,6 +55,8 @@ function ItemRow({
   canDelete,
   notDeleted,
   onDelete,
+  aside,
+  onAside,
   onSwiping,
   lit,
 }: {
@@ -61,7 +69,10 @@ function ItemRow({
   canDelete: boolean;
   /** Deleting it was tried, and failed. */
   notDeleted: boolean;
-  onDelete: (item: { id: string; name: string }) => void;
+  onDelete: (item: { id: string; name: string; bought: boolean }) => void;
+  /** Slid to the left, with its Delete button showing. */
+  aside: boolean;
+  onAside: (aside: boolean) => void;
   onSwiping: (swiping: boolean) => void;
   lit?: Lit;
 }) {
@@ -69,7 +80,7 @@ function ItemRow({
   const toggleBought = useToggleGroceryBought();
   const adjust = useAdjustGroceryCount();
   const bought = item.status === 'bought';
-  const drop = () => onDelete({ id: item.id, name });
+  const drop = () => onDelete({ id: item.id, name, bought });
   const count = groceryCount(item);
   const about = [original, grocerySize(item)].filter(Boolean).join(' · ');
   const failure = notDeleted
@@ -80,7 +91,14 @@ function ItemRow({
 
   return (
     <LitView lit={lit} style={styles.item}>
-      <SwipeAway enabled={canDelete} onSwiping={onSwiping} onAway={drop}>
+      <SwipeToDelete
+        name={name}
+        enabled={canDelete}
+        open={aside}
+        onOpen={onAside}
+        onSwiping={onSwiping}
+        onDelete={drop}
+      >
         <View style={styles.line}>
           <CheckCircle
             checked={bought}
@@ -136,7 +154,7 @@ function ItemRow({
             {failure}
           </Text>
         ) : null}
-      </SwipeAway>
+      </SwipeToDelete>
     </LitView>
   );
 }
@@ -150,7 +168,10 @@ export default function ShoppingScreen() {
   const drop = useDropGroceryItem();
   const notDeleted = useGroceryNotDeleted();
   const [swiping, setSwiping] = useState(false);
+  const [asideId, setAsideId] = useState<string | null>(null);
   const router = useRouter();
+  const room = useBarRoom();
+  const undoable = useUndoable().length > 0;
   const pictures = usePictures();
   const [countingId, setCountingId] = useState<string | null>(null);
   const [litId, setLitId] = useState<string | null>(null);
@@ -159,9 +180,8 @@ export default function ShoppingScreen() {
 
   const items = useReadGroceries(inListOrder(shopping.data ?? []));
   const toBuy = items.filter(({ item }) => item.status === 'pending').length;
-  const canDelete = (item: GroceryItem) =>
-    sync.data !== undefined &&
-    (sync.data.role !== 'user' || item.addedBy === sync.data.profile.userId);
+  const canDelete = (item: GroceryItem) => sync.data !== undefined && mayDelete(item, sync.data);
+  const bought = items.filter(({ item }) => item.status === 'bought' && canDelete(item));
 
   const add = async () => {
     const name = draft.stored();
@@ -206,15 +226,23 @@ export default function ShoppingScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('action.add')}
           onPress={() => void add()}
+          accessibilityState={{ disabled: !draft.text.trim() }}
           style={({ pressed }) => [
             styles.addButton,
-            pressed && { backgroundColor: colors.accentHover },
+            // One blue + at a time: the bar has its own.
+            !draft.text.trim() && !addItem.isPending && { backgroundColor: colors.backgroundAlt },
+            pressed && draft.text.trim() && { backgroundColor: colors.accentHover },
           ]}
         >
           {addItem.isPending ? (
             <ActivityIndicator color={colors.textOnAccent} />
           ) : (
-            <LineIcon name="add" size={24} color={colors.textOnAccent} weight={2.5} />
+            <LineIcon
+              name="add"
+              size={24}
+              color={draft.text.trim() ? colors.textOnAccent : colors.ink}
+              weight={2.5}
+            />
           )}
         </Pressable>
       </View>
@@ -233,7 +261,11 @@ export default function ShoppingScreen() {
         <ScrollView
           ref={list}
           scrollEnabled={!swiping}
-          contentContainerStyle={styles.list}
+          onScrollBeginDrag={() => setAsideId(null)}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: room + (undoable ? UNDO_ROOM : 0) },
+          ]}
           {...closesKeyboard}
           refreshControl={
             <RefreshControl
@@ -251,36 +283,59 @@ export default function ShoppingScreen() {
           ) : items.length === 0 ? (
             <StateView kind="empty" message={t('shopping.empty')} />
           ) : (
-            items.map(({ item, ...names }) => (
-              <ItemRow
-                key={item.id}
-                read={{ item, ...names }}
-                picture={pictures.ofName(item.name)}
-                counting={item.id === countingId}
-                onCount={() => setCountingId(item.id)}
-                onOpen={() => {
-                  setCountingId(null);
-                  router.push({ pathname: '/shopping/[id]', params: { id: item.id } });
-                }}
-                canDelete={canDelete(item)}
-                notDeleted={notDeleted.includes(item.id)}
-                onDelete={(gone) => {
-                  // Undo shows at the foot of the screen, where the keyboard would cover it.
-                  Keyboard.dismiss();
-                  drop.mutate(gone);
-                }}
-                onSwiping={setSwiping}
-                lit={
-                  item.id === litId
-                    ? {
-                        color: colors.accentGlow,
-                        onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
-                        onEnd: () => setLitId(null),
+            <>
+              {items.map(({ item, ...names }) => (
+                <ItemRow
+                  key={item.id}
+                  read={{ item, ...names }}
+                  picture={pictures.ofName(item.name)}
+                  counting={item.id === countingId}
+                  onCount={() => setCountingId(item.id)}
+                  onOpen={() => {
+                    setCountingId(null);
+                    setAsideId(null);
+                    router.push({ pathname: '/shopping/[id]', params: { id: item.id } });
+                  }}
+                  canDelete={canDelete(item)}
+                  notDeleted={notDeleted.includes(item.id)}
+                  onDelete={(gone) => {
+                    // Undo shows at the foot of the screen, where the keyboard would cover it.
+                    Keyboard.dismiss();
+                    setAsideId(null);
+                    drop.mutate(gone);
+                  }}
+                  aside={item.id === asideId}
+                  // A row that closes must not close the one opened after it.
+                  onAside={(aside) =>
+                    setAsideId((now) => (aside ? item.id : now === item.id ? null : now))
+                  }
+                  onSwiping={setSwiping}
+                  lit={
+                    item.id === litId
+                      ? {
+                          color: colors.accentGlow,
+                          onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
+                          onEnd: () => setLitId(null),
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+              {bought.length > 0 ? (
+                <View style={styles.clear}>
+                  <ActionRow
+                    danger
+                    label={t('shopping.deleteBought', { count: bought.length })}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      for (const { item, name } of bought) {
+                        drop.mutate({ id: item.id, name, bought: true });
                       }
-                    : undefined
-                }
-              />
-            ))
+                    }}
+                  />
+                </View>
+              ) : null}
+            </>
           )}
         </ScrollView>
       )}
@@ -302,7 +357,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.accent,
   },
-  list: { paddingTop: 10, paddingBottom: spacing.xl },
+  list: { paddingTop: 10 },
+  clear: { paddingHorizontal: spacing.page },
   item: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   line: {
     minHeight: 76,

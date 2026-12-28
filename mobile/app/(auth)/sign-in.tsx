@@ -4,8 +4,9 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { apiBaseUrl } from '../../src/api';
 import { authErrorMessage } from '../../src/authErrors';
 import { FormError, LinkButton, PillButton, SmallButton, TapeRoll } from '../../src/components/form';
 import { LanguageSheet } from '../../src/components/LanguageSheet';
@@ -111,6 +112,16 @@ export default function WelcomeScreen() {
             <LinkButton label={t('auth.identifier')} onPress={() => router.push('/username')} />
             <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
           </View>
+          <View style={styles.links}>
+            <LinkButton
+              label={t('account.terms')}
+              onPress={() => void Linking.openURL(`${apiBaseUrl}/terms`)}
+            />
+            <LinkButton
+              label={t('account.privacyPolicy')}
+              onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+            />
+          </View>
         </View>
       </View>
     </ScrollView>
@@ -130,7 +141,7 @@ const styles = StyleSheet.create({
   language: { position: 'absolute', right: spacing.page },
   title: { ...type.largeTitle, fontSize: 46, lineHeight: 50, letterSpacing: -1.4 },
   actions: { gap: 10 },
-  links: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', columnGap: 16 },
   appleButton: { height: 56, width: '100%' },
   googleMark: { width: 20, height: 20 },
 });

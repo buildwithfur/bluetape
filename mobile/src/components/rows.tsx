@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { colors, fonts, hairline, spacing } from '../theme';
 import { Ask } from './form';
-import { LineIcon } from './LineIcon';
+import { LineIcon, type LineIconName } from './LineIcon';
 
 /** The facts and settings at the end of a detail page. */
 export function Rows({ children }: { children: ReactNode }) {
@@ -53,8 +53,33 @@ export function SwitchRow({
         onValueChange={onChange}
         trackColor={{ false: colors.outline, true: colors.accent }}
         thumbColor={colors.background}
+        style={styles.switch}
       />
     </View>
+  );
+}
+
+/** Something to do with what the page shows, at once. */
+export function ActionRow({
+  label,
+  icon,
+  danger = false,
+  onPress,
+}: {
+  label: string;
+  icon?: LineIconName;
+  danger?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.row, danger && styles.last]}
+    >
+      <Text style={[styles.label, danger && { color: colors.errorText }]}>{label}</Text>
+      {icon ? <LineIcon name={icon} size={20} /> : null}
+    </Pressable>
   );
 }
 
@@ -110,6 +135,8 @@ export function DeleteRow({
 }
 
 const styles = StyleSheet.create({
+  // On iOS a switch otherwise sits at the top of its row.
+  switch: { alignSelf: 'center' },
   rows: { borderTopWidth: hairline, borderTopColor: colors.border },
   row: {
     minHeight: 60,

@@ -48,7 +48,7 @@ export function Choices<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.choice, selected && styles.choiceSelected]}
+            style={[styles.pill, styles.choice, selected && styles.pillSelected]}
           >
             <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}>
               {option.label}
@@ -112,7 +112,7 @@ export function Chips<T extends string>({
             accessibilityRole="checkbox"
             accessibilityState={{ checked }}
             onPress={() => onToggle(value)}
-            style={[styles.choice, styles.chip, checked && styles.choiceSelected]}
+            style={[styles.pill, styles.chip, checked && styles.pillSelected]}
           >
             <Text style={[styles.choiceText, checked && { color: colors.textOnAccent }]}>
               {label}
@@ -210,16 +210,15 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },
   value: { flexShrink: 1, color: colors.accent },
   choices: { flexDirection: 'row', gap: spacing.sm },
-  choice: {
-    flex: 1,
+  pill: {
     minHeight: 46,
     borderRadius: radius.full,
     borderWidth: 2,
     borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
   },
+  choice: { flex: 1, paddingHorizontal: 4 },
   segments: {
     flexDirection: 'row',
     marginHorizontal: spacing.page,
@@ -230,8 +229,9 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   segmentText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', paddingHorizontal: 15 },
-  choiceSelected: { borderColor: colors.ink, backgroundColor: colors.ink },
+  // No `flex: 1` here: on a phone it shrinks a chip to its padding, without its word.
+  chip: { flexShrink: 1, paddingHorizontal: 15 },
+  pillSelected: { borderColor: colors.ink, backgroundColor: colors.ink },
   choiceText: {
     fontFamily: fonts.sansSemiBold,
     fontSize: 15,

@@ -114,6 +114,7 @@ export function toPageDto(row: typeof pages.$inferSelect): Page {
     thumbnailPhotoId: row.thumbnailPhotoId,
     pinnedToToday: row.pinnedToToday,
     createdBy: row.createdBy,
+    createdAt: row.createdAt,
     updatedBy: row.updatedBy,
     updatedAt: row.updatedAt,
   };

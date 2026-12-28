@@ -63,7 +63,6 @@
   "recipe.loadFailed": "Resep tidak dapat dimuat",
   "recipe.addToCartFailed": "Tidak ditambahkan ke belanja",
   "page.photo.uploadFailed": "Foto tidak terunggah",
-  "page.photo.libraryRequired": "Akses foto nonaktif",
   "page.photo.cameraRequired": "Akses kamera nonaktif",
   "common.loadFailed": "Tidak dapat dimuat",
   "common.empty": "Kosong",
@@ -97,9 +96,10 @@
   "family.inviteMessage": "{{family}} di Bluetape: {{code}}",
   "settings.language": "Bahasa",
   "settings.languageFailed": "Bahasa tidak tersimpan",
-  "account.privacy": "Privasi",
   "account.privacyPolicy": "Kebijakan privasi",
+  "account.terms": "Ketentuan penggunaan",
   "account.delete": "Hapus akun",
+  "account.appleConnection": "Masuk dengan Apple",
   "account.signOutConfirm": "Keluar?",
   "action.cancel": "Batal",
   "action.save": "Simpan",
@@ -370,5 +370,11 @@
   "shopping.addThing": "Tambah ke Belanja",
   "common.deleted": "{{name}} dihapus",
   "reading.offer": "Terjemahkan ke Bahasa Indonesia",
-  "reading.translate": "Terjemahkan"
+  "reading.translate": "Terjemahkan",
+  "shopping.deleted_one": "{{count}} barang dihapus",
+  "shopping.deleted_other": "{{count}} barang dihapus",
+  "shopping.deleteBought": "Hapus {{count}} yang sudah dibeli",
+  "page.updatedBy": "Diubah oleh",
+  "family.version": "Versi",
+  "family.userId": "ID pengguna"
 }

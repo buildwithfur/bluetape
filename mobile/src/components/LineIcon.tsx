@@ -28,6 +28,8 @@ const SHAPES = {
     </>
   ),
   open: <Path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" />,
+  share: <Path d="M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9h14v-9h-2" />,
+  copy: <Path d="M9 9h11v11H9zM15 9V4H4v11h5" />,
   globe: (
     <>
       <Circle cx={12} cy={12} r={9} />

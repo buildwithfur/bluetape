@@ -2,7 +2,6 @@ import { visibleText } from '../wiki/authoring.js';
 import { CATALOGUE } from './catalogue.js';
 
 export interface CommonItem {
-  /** Names the picture's files. */
   id: string;
   group: string;
   names: { en: string; id: string; my: string };

@@ -14,7 +14,13 @@ import { LineIcon, type LineIconName } from './LineIcon';
 export function PageHeader({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <View style={styles.pageHeader}>
-      <Text accessibilityRole="header" numberOfLines={1} style={[type.largeTitle, styles.pageTitle]}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={[type.largeTitle, styles.pageTitle]}
+      >
         {title}
       </Text>
       {right}
@@ -68,6 +74,7 @@ export function LinkRow({
   value,
   danger = false,
   plain = false,
+  icon = 'next',
   onPress,
 }: {
   label: string;
@@ -75,6 +82,7 @@ export function LinkRow({
   danger?: boolean;
   /** Without an arrow: it does something here instead of opening a page. */
   plain?: boolean;
+  icon?: 'next' | 'copy';
   onPress: () => void;
 }) {
   const color = danger ? colors.errorText : colors.ink;
@@ -82,7 +90,7 @@ export function LinkRow({
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.linkRow}>
       <Text style={[styles.linkLabel, { color }]}>{label}</Text>
       {value ? <Text style={styles.linkValue}>{value}</Text> : null}
-      {plain ? null : <LineIcon name="next" size={20} color={color} />}
+      {plain ? null : <LineIcon name={icon} size={20} color={color} />}
     </Pressable>
   );
 }

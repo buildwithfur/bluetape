@@ -25,6 +25,7 @@ import {
   requireMember,
   requireProfile,
 } from './permissions.js';
+import { toPageDto } from './today.js';
 
 type PageRow = typeof pages.$inferSelect;
 
@@ -69,27 +70,6 @@ export function slugifyTitle(title: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-+|-+$/g, '');
-}
-
-function toPageDto(row: PageRow): Page {
-  return {
-    id: row.id,
-    familyId: row.familyId,
-    title: row.title,
-    titleLocale: row.titleLocale,
-    slug: row.slug,
-    type: row.type as Page['type'],
-    content: row.content,
-    contentLocale: row.contentLocale,
-    location: row.location,
-    locationLocale: row.locationLocale,
-    photoId: row.photoId,
-    thumbnailPhotoId: row.thumbnailPhotoId,
-    pinnedToToday: row.pinnedToToday,
-    createdBy: row.createdBy,
-    updatedBy: row.updatedBy,
-    updatedAt: row.updatedAt,
-  };
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -381,6 +361,7 @@ export async function save(
           id: pageId,
           familyId,
           createdBy: userId,
+          createdAt: now,
           ...values,
         });
       }

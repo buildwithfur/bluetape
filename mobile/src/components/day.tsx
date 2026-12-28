@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
 import { useScheduleText } from '../schedule';
-import { noteSummary } from '../text';
+import { noteSummary, tallText } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { LitView, type Lit } from './Lit';
 import { NOBODY_TAPE, PLAIN_TAPE, type Person } from './people';
@@ -24,14 +24,15 @@ function useToggle(item: WorkItem, onToggle: (item: WorkItem) => void) {
   };
 }
 
-/** When the work is late, or how it repeats. */
-function useTiming(day: string) {
+/** What matters most about the work: that it is late, its note, or how it repeats. */
+function useDetail(day: string) {
   const { t, i18n } = useTranslation();
   const scheduleText = useScheduleText();
   return (item: WorkItem): string | null => {
-    if (item.schedule) return scheduleText(item.schedule);
-    if (!item.dueDate || item.dueDate >= day) return null;
-    return t('task.due', { date: dayAndDate(item.dueDate, i18n.language) });
+    if (item.dueDate && item.dueDate < day) {
+      return t('task.due', { date: dayAndDate(item.dueDate, i18n.language) });
+    }
+    return noteSummary(item.note ?? '') || (item.schedule ? scheduleText(item.schedule) : null);
   };
 }
 
@@ -60,7 +61,7 @@ export function DayRow({
   onToggle: (item: WorkItem) => void;
   onOpen: (item: WorkItem) => void;
 }) {
-  const timing = useTiming(day)(item);
+  const detail = useDetail(day)(item);
   const toggle = useToggle(item, onToggle);
 
   return (
@@ -71,7 +72,11 @@ export function DayRow({
           <Text style={[ui.rowTitle, item.done && ui.done]}>
             {item.title}
           </Text>
-          {timing ? <Text style={type.meta}>{timing}</Text> : null}
+          {detail ? (
+            <Text numberOfLines={1} style={[type.meta, tallText(detail, 15)]}>
+              {detail}
+            </Text>
+          ) : null}
         </View>
         {item.time ? <ClockTime time={item.time} done={item.done} /> : null}
       </Pressable>
@@ -134,8 +139,7 @@ export function TapeStrip({
   onToggle: (item: WorkItem) => void;
   onOpen: (item: WorkItem) => void;
 }) {
-  const timing = useTiming(day)(item);
-  const detail = noteSummary(item.note ?? '') || timing;
+  const detail = useDetail(day)(item);
   const toggle = useToggle(item, onToggle);
   const tape = person?.tape ?? PLAIN_TAPE;
   const { i18n } = useTranslation();

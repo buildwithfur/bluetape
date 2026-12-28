@@ -20,7 +20,7 @@ import { LinkCards } from '../../../src/components/LinkCards';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
-import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
+import { ActionRow, DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import {
   dayAndDate,
@@ -30,6 +30,7 @@ import {
 } from '../../../src/dates';
 import { clockParts, dayItems, scheduleDays, workKey, type WorkKind } from '../../../src/day';
 import { useReadTask } from '../../../src/reading';
+import { noteMessage, shareText } from '../../../src/share';
 import { useScheduleText } from '../../../src/schedule';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
@@ -146,6 +147,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
         <LinkCards
           written={[work.item.storedTitle, work.item.note]}
           read={[item.storedTitle, item.note]}
+          also={work.pageId ? `page:${work.pageId}` : null}
         />
 
         <Rows>
@@ -160,6 +162,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
             />
           ) : null}
           {addedBy ? <ValueRow label={t('task.addedBy')} value={addedBy} /> : null}
+          <ActionRow label={t('action.share')} icon="share" onPress={() => shareText(item.title, noteMessage(item.note ?? ''))} />
           {canDelete ? (
             <DeleteRow
               question={t(kind === 'routine' ? 'task.deleteRepeatConfirm' : 'task.deleteConfirm', {

@@ -104,6 +104,8 @@ export const pageSchema = z.object({
   thumbnailPhotoId: idSchema.nullable(),
   pinnedToToday: z.boolean().nullable(),
   createdBy: idSchema.nullable(),
+  /** Null when it isn't known. */
+  createdAt: unixMsSchema.nullable(),
   updatedBy: idSchema.nullable(),
   updatedAt: unixMsSchema,
 });

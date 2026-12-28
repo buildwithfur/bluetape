@@ -18,18 +18,24 @@ import { ui } from './ui';
 export function LinkCards({
   written,
   read,
+  also = null,
 }: {
   written: Array<string | null>;
   read: Array<string | null>;
+  /** One more target, which no text names. */
+  also?: string | null;
 }) {
   const { i18n } = useTranslation();
   const router = useRouter();
   const targets = useLinkTargets().data;
   const readLabels = new Map(linksOf(...read).map(({ target, label }) => [target, label]));
 
-  const cards = linksOf(...written).flatMap(({ target, label }) => {
+  const linked: Array<{ target: string; label?: string }> = linksOf(...written);
+  if (also && !linked.some(({ target }) => target === also)) linked.push({ target: also });
+  const cards = linked.flatMap(({ target, label: writtenLabel }) => {
     const thing = linkedThing(target, targets);
     if (!thing) return [];
+    const label = writtenLabel ?? thing.title;
     const common = thing.type === COMMON_ITEM ? commonItem(thing.id) : null;
     const name = common ? commonTitle(common, i18n.language) : (readLabels.get(target) ?? label);
     return [{ target, thing, name, original: name === label ? null : label }];

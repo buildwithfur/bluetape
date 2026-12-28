@@ -4,7 +4,9 @@ import { AppState } from 'react-native';
 const UNDO_MS = 5000;
 
 interface Undoable {
-  name: string;
+  names: string[];
+  timer: ReturnType<typeof setTimeout>;
+  undone: Promise<boolean>;
   finish: (undone: boolean) => void;
 }
 
@@ -17,25 +19,33 @@ function show(next: Undoable | null) {
   listeners.forEach((listener) => listener());
 }
 
+function begin(): Omit<Undoable, 'names' | 'timer'> {
+  let settle: (undone: boolean) => void = () => undefined;
+  const undone = new Promise<boolean>((resolve) => {
+    settle = resolve;
+  });
+  return {
+    undone,
+    finish: (value) => {
+      clearTimeout(current?.timer);
+      show(null);
+      settle(value);
+    },
+  };
+}
+
 /**
  * Runs `work` once the time to undo it is over. Gives false when it was undone.
- * One thing can be undone at a time: the next one settles the one before.
+ * What starts while something can still be undone joins it: one Undo brings all of it back, and
+ * the time starts again.
  */
 export function runUnlessUndone(name: string, work: () => Promise<void>): Promise<boolean> {
-  current?.finish(false);
-  const result = new Promise<boolean>((resolve) => {
-    const entry: Undoable = {
-      name,
-      finish: (undone) => {
-        clearTimeout(timer);
-        if (current === entry) show(null);
-        resolve(undone);
-      },
-    };
-    const timer = setTimeout(() => entry.finish(false), UNDO_MS);
-    show(entry);
-  }).then(async (undone) => {
-    if (undone) return false;
+  const { undone, finish } = current ?? begin();
+  clearTimeout(current?.timer);
+  const timer = setTimeout(() => finish(false), UNDO_MS);
+  show({ names: [...(current?.names ?? []), name], timer, undone, finish });
+  const result = undone.then(async (value) => {
+    if (value) return false;
     await work();
     return true;
   });
@@ -63,5 +73,7 @@ function listen(listener: () => void) {
   };
 }
 
+const NOTHING: string[] = [];
+
 /** What can be undone now, by name. */
-export const useUndoable = () => useSyncExternalStore(listen, () => current)?.name ?? null;
+export const useUndoable = () => useSyncExternalStore(listen, () => current)?.names ?? NOTHING;

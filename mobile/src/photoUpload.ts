@@ -51,8 +51,7 @@ export function usePhotoUpload(onDone: (photo: UploadedPhoto) => void | Promise<
   };
 
   const choose = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return Alert.alert(t('page.photo.libraryRequired'));
+    // The system's own picker: it hands over only what is chosen, so it needs no permission.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       quality: 1,

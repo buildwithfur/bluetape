@@ -1,11 +1,13 @@
 import type { GroceryItem } from '@bluetape/core/contracts';
 import { groceryCount, grocerySize, MAX_GROCERY_COUNT } from '@bluetape/core/contracts/grocery';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   useAdjustGroceryCount,
+  useDropGroceryItem,
   useMembers,
   useSaveItemPhoto,
   useShopping,
@@ -16,15 +18,17 @@ import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError } from '../../../src/components/form';
 import { LinkCards } from '../../../src/components/LinkCards';
 import { PhotoButtons } from '../../../src/components/PhotoField';
-import { Rows, ValueRow } from '../../../src/components/rows';
+import { ActionRow, Rows, ValueRow } from '../../../src/components/rows';
 import { StateView, Stepper, ui } from '../../../src/components/ui';
+import { shortDate, todayInSingapore } from '../../../src/dates';
 import { usePhotoUpload } from '../../../src/photoUpload';
 import { usePictures } from '../../../src/pictures';
 import { useReadGroceries } from '../../../src/reading';
+import { mayDelete } from '../../../src/shopping';
 import { colors, fonts, hairline } from '../../../src/theme';
 
-function ShoppingItem({ item }: { item: GroceryItem }) {
-  const { t } = useTranslation();
+function ShoppingItem({ item, onDelete }: { item: GroceryItem; onDelete: (name: string) => void }) {
+  const { t, i18n } = useTranslation();
   const sync = useSync();
   const members = useMembers(sync.data?.family.id);
   const adjust = useAdjustGroceryCount();
@@ -68,8 +72,17 @@ function ShoppingItem({ item }: { item: GroceryItem }) {
             onChange={(delta) => adjust.mutate({ id: item.id, delta })}
           />
         </View>
-        {by ? (
-          <ValueRow label={t('task.addedBy')} value={by.you ? t('family.you') : by.displayName} />
+        <ValueRow
+          label={t('task.addedBy')}
+          value={[
+            by?.you ? t('family.you') : by?.displayName,
+            shortDate(todayInSingapore(new Date(item.createdAt)), i18n.language),
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        />
+        {sync.data && mayDelete(item, sync.data) ? (
+          <ActionRow danger label={t('action.delete')} onPress={() => onDelete(name)} />
         ) : null}
       </Rows>
     </BigThing>
@@ -80,12 +93,25 @@ export default function ShoppingItemScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const shopping = useShopping();
-  const item = shopping.data?.find((row) => row.id === id);
+  const router = useRouter();
+  const drop = useDropGroceryItem();
+  /** Still shown while the page closes. */
+  const [leaving, setLeaving] = useState<GroceryItem | null>(null);
+  const item = shopping.data?.find((row) => row.id === id) ?? leaving;
 
   return (
     <SafeAreaView edges={item ? [] : ['top']} style={ui.screen}>
       {item ? (
-        <ShoppingItem item={item} />
+        <ShoppingItem
+          item={item}
+          onDelete={(name) => {
+            if (leaving) return;
+            setLeaving(item);
+            drop.mutate({ id: item.id, name, bought: item.status === 'bought' });
+            // The list has the Undo.
+            router.dismissTo('/shopping');
+          }}
+        />
       ) : (
         <>
           <DetailBar />

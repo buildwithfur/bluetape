@@ -1,8 +1,11 @@
 import { useAuth } from '@clerk/expo';
-import { Redirect, Stack } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { Redirect, Stack, usePathname } from 'expo-router';
+import { reloadAsync } from 'expo-updates';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import { AiPermissionProvider } from '../../src/aiPermission';
 import { useFamilies } from '../../src/api';
+import { StateView, ui } from '../../src/components/ui';
 import { DayViewProvider } from '../../src/dayView';
 import { NewLoginProvider } from '../../src/newLogin';
 import { NotesViewProvider } from '../../src/notesView';
@@ -12,41 +15,35 @@ import { colors } from '../../src/theme';
 /** A form that asks before it drops changes, so it can't be swiped away. */
 const FORM = { presentation: 'modal', gestureEnabled: false } as const;
 
+/** How long to load before offering to try again. */
+const START_LIMIT_MS = 12_000;
+
+/** Without a connection, sign-in never finishes loading and gives no error. */
+function Starting() {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setStuck(true), START_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <View style={[ui.screen, { justifyContent: 'center' }]}>
+      <StateView kind={stuck ? 'error' : 'loading'} onRetry={() => void reloadAsync()} />
+    </View>
+  );
+}
+
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth();
   const families = useFamilies();
+  const pathname = usePathname();
 
-  if (!isLoaded) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.background,
-        }}
-      >
-        <ActivityIndicator color={colors.textTertiary} />
-      </View>
-    );
-  }
-
+  if (!isLoaded) return <Starting />;
   if (!isSignedIn) return <Redirect href="/sign-in" />;
-  if (families.isPending) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.background,
-        }}
-      >
-        <ActivityIndicator color={colors.textTertiary} />
-      </View>
-    );
+  if (families.isPending) return <Starting />;
+  // Someone without a family can still delete their account.
+  if (families.data?.length === 0 && pathname !== '/account/delete') {
+    return <Redirect href="/onboarding" />;
   }
-  if (families.data && families.data.length === 0) return <Redirect href="/onboarding" />;
 
   return (
     <AiPermissionProvider>
@@ -85,7 +82,6 @@ export default function AppLayout() {
                 <Stack.Screen name="recipes/edit" options={FORM} />
                 <Stack.Screen name="recipes/import/[id]" options={FORM} />
                 <Stack.Screen name="rules/[id]" />
-                <Stack.Screen name="privacy" />
                 <Stack.Screen name="account/delete" />
                 <Stack.Screen name="account/password" />
               </Stack>

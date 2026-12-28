@@ -109,3 +109,20 @@ the nightly `pg_dump` to R2) and follow the expand/contract pattern.
 API imports `@bluetape/core/contracts` for the profile, family, and API-key
 DTOs plus their zod request schemas; keep that module free of React, DOM, and
 Node APIs.
+
+## Railway settings
+
+Each service keeps its own settings in Railway, not in a file: Railway stops reading
+`railway.toml` on 1 January 2027. To build one again:
+
+| Setting | `api` | `recipe-worker` |
+| --- | --- | --- |
+| Builder | Dockerfile | Dockerfile |
+| Dockerfile path | `Dockerfile` | `worker/Dockerfile` |
+| Start command | `node api/dist/index.js` | from the Dockerfile |
+| Pre-deploy command | `npm run db:migrate -w api` | none |
+| Health check | `/health`, 120 s | none |
+| Restart | on failure, 10 times | on failure, 10 times |
+
+Do not run `railway config apply` for the whole project: it deletes what its file leaves out,
+databases included.

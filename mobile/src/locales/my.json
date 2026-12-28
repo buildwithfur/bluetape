@@ -1,8 +1,8 @@
 {
   "app.name": "Bluetape",
   "nav.today": "ယနေ့",
-  "nav.notes": "မှတ်စုများ",
-  "nav.shopping": "ဈေးဝယ်စာရင်း",
+  "nav.notes": "မှတ်စု",
+  "nav.shopping": "ဈေးဝယ်",
   "action.back": "နောက်သို့",
   "action.add": "ထည့်ရန်",
   "action.signOut": "ထွက်ရန်",
@@ -63,7 +63,6 @@
   "recipe.loadFailed": "ဟင်းချက်နည်းကို မဖွင့်နိုင်ပါ",
   "recipe.addToCartFailed": "ဈေးဝယ်စာရင်းသို့ မထည့်နိုင်ပါ",
   "page.photo.uploadFailed": "ဓာတ်ပုံ မတင်နိုင်ပါ",
-  "page.photo.libraryRequired": "ဓာတ်ပုံခွင့်ပြုချက် ပိတ်ထားသည်",
   "page.photo.cameraRequired": "ကင်မရာခွင့်ပြုချက် ပိတ်ထားသည်",
   "common.loadFailed": "မဖွင့်နိုင်ပါ",
   "common.empty": "ဘာမျှ မရှိပါ",
@@ -97,9 +96,10 @@
   "family.inviteMessage": "Bluetape ရှိ {{family}}: {{code}}",
   "settings.language": "ဘာသာစကား",
   "settings.languageFailed": "ဘာသာစကားကို မသိမ်းနိုင်ပါ",
-  "account.privacy": "ကိုယ်ရေးအချက်အလက်",
   "account.privacyPolicy": "ကိုယ်ရေးအချက်အလက် မူဝါဒ",
+  "account.terms": "အသုံးပြုမှု စည်းမျဉ်းများ",
   "account.delete": "အကောင့် ဖျက်ရန်",
+  "account.appleConnection": "Apple ဖြင့် ဝင်ခြင်း",
   "account.signOutConfirm": "ထွက်မလား။",
   "action.cancel": "ပယ်ဖျက်ရန်",
   "action.save": "သိမ်းရန်",
@@ -370,5 +370,11 @@
   "shopping.addThing": "ဈေးဝယ်စာရင်းသို့ ထည့်ရန်",
   "common.deleted": "{{name}} ကို ဖျက်ပြီးပါပြီ",
   "reading.offer": "မြန်မာဘာသာသို့ ပြန်ရန်",
-  "reading.translate": "ဘာသာပြန်ရန်"
+  "reading.translate": "ဘာသာပြန်ရန်",
+  "shopping.deleted_one": "ပစ္စည်း {{count}} ခု ဖျက်ပြီး",
+  "shopping.deleted_other": "ပစ္စည်း {{count}} ခု ဖျက်ပြီး",
+  "shopping.deleteBought": "ဝယ်ပြီး {{count}} ခုကို ဖျက်ရန်",
+  "page.updatedBy": "ပြင်ဆင်သူ",
+  "family.version": "ဗားရှင်း",
+  "family.userId": "အသုံးပြုသူ ID"
 }

@@ -1,16 +1,20 @@
-import { commonItemNamed, itemKey } from '@bluetape/core/items';
+import { commonItem, commonItemNamed, itemKey } from '@bluetape/core/items';
 import { COMMON_ITEM } from '@bluetape/core/wiki';
-import { commonPictureUrl, useItemPhotos, useLinkTargets, type FamilyTarget } from './api';
+import { useItemPhotos, useLinkTargets, type FamilyTarget } from './api';
+import { itemIcon } from './itemIcon';
+import type { ItemIconName } from './itemIconDrawings';
 import { linkedThing, linksOf } from './links';
 
 export interface Picture {
   fileId: string | null;
   url: string | null;
+  /** The drawing for something to buy, for when there is no photo. */
+  icon: ItemIconName;
 }
 
-const NONE: Picture = { fileId: null, url: null };
+const NONE: Picture = { fileId: null, url: null, icon: 'other' };
 
-/** Finds the picture of a thing: the family's own photo first, then the shared one. */
+/** Finds the family's own picture of a thing. */
 export function usePictures(size: 'small' | 'large' = 'small') {
   const photos = useItemPhotos().data;
   const targets = useLinkTargets().data;
@@ -22,8 +26,8 @@ export function usePictures(size: 'small' | 'large' = 'small') {
   };
   const ofThing = ({ id, type, photo }: FamilyTarget): Picture =>
     type === COMMON_ITEM
-      ? { fileId: own(`item:${id}`), url: commonPictureUrl(id, size) }
-      : (photo ?? NONE);
+      ? { fileId: own(`item:${id}`), url: null, icon: itemIcon(commonItem(id)) }
+      : { ...NONE, ...photo };
 
   return {
     ofThing,
@@ -31,8 +35,7 @@ export function usePictures(size: 'small' | 'large' = 'small') {
     ofName: (name: string): Picture => {
       const fileId = own(itemKey(name));
       const common = commonItemNamed(name);
-      if (common) return { fileId, url: commonPictureUrl(common.id, size) };
-      if (fileId) return { fileId, url: null };
+      if (fileId || common) return { fileId, url: null, icon: itemIcon(common) };
       const [thing] = linksOf(name).map(({ target }) => linkedThing(target, targets));
       return thing ? ofThing(thing) : NONE;
     },

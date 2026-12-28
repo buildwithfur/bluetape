@@ -3,10 +3,11 @@ import type { SyncResponse } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiPermission } from '../../../src/aiPermission';
 import {
+  apiBaseUrl,
   apiClient,
   useAllWork,
   useFamilies,
@@ -25,6 +26,7 @@ import { LanguageSheet } from '../../../src/components/LanguageSheet';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RollAvatar, toPeople } from '../../../src/components/people';
 import { AskRow, SwitchRow } from '../../../src/components/rows';
+import { AppDetails } from '../../../src/components/AppDetails';
 import { LinkRow, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { isSupportedLocale, languageOptions, type SupportedLocale } from '../../../src/i18n';
 import { useNotesView } from '../../../src/notesView';
@@ -209,7 +211,14 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             />
             <FormError message={setAiConsent.isError ? t('common.saveFailed') : null} />
           </View>
-          <LinkRow label={t('account.privacy')} onPress={() => router.push('/privacy')} />
+          <LinkRow
+            label={t('account.terms')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/terms`)}
+          />
+          <LinkRow
+            label={t('account.privacyPolicy')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+          />
           <LinkRow label={t('action.signOut')} plain onPress={confirmSignOut} />
           {isOwner ? (
             <LinkRow
@@ -239,6 +248,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             label={t('account.delete')}
             onPress={() => router.push('/account/delete')}
           />
+          <AppDetails userId={data.profile.userId} />
         </View>
       </ScrollView>
       <LanguageSheet

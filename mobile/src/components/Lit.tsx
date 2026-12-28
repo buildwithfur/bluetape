@@ -76,8 +76,8 @@ export function LitView({
   );
 }
 
-/** Lets a scrolling page bring a lit row on screen. `list` goes on the ScrollView, `content` on the view in it. */
-export function useBringIntoView() {
+/** Lets a scrolling page bring a lit row on screen. `list` goes on the ScrollView, `content` on the view in it. `covered` is how much of its foot lies behind the tab bar. */
+export function useBringIntoView(covered = 0) {
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const seen = useRef({ top: 0, height: 0 });
@@ -96,7 +96,8 @@ export function useBringIntoView() {
     bringIntoView: (row: ComponentRef<typeof View>) => {
       if (!content.current) return;
       row.measureLayout(content.current, (_x, top, _width, height) => {
-        const { top: from, height: tall } = seen.current;
+        const from = seen.current.top;
+        const tall = seen.current.height - covered;
         if (top >= from && top + height <= from + tall) return;
         list.current?.scrollTo({ y: Math.max(0, top - tall / 3), animated: true });
       });
