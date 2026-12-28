@@ -5,7 +5,7 @@ import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
 import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
 import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
 import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -20,6 +20,10 @@ import i18n, { restoreLocale } from '../src/i18n';
 import { colors, spacing, type } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+// Results reach the screen at once. By default they wait for a timer, and on iOS
+// even a timer of 0 ms waits for the next screen frame.
+notifyManager.setScheduler(queueMicrotask);
 
 const queryClient = new QueryClient({
   defaultOptions: {
