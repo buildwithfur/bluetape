@@ -553,7 +553,7 @@ describe('processPendingTranslations', () => {
 
 describe('translating when the main model is down', () => {
   it('asks the fallback model without letting it think, and names it in the result', async () => {
-    const sent: Array<{ model: string; reasoning: unknown; provider: { only: string[] } }> = [];
+    const sent: Array<{ model: string; reasoning: unknown; provider: unknown }> = [];
     const fetchImpl: typeof fetch = async (_url, init) => {
       const body = JSON.parse(String(init?.body));
       sent.push(body);
@@ -579,7 +579,7 @@ describe('translating when the main model is down', () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]).toMatchObject({
       reasoning: { effort: 'none' },
-      provider: { only: ['deepinfra/fp8'], allow_fallbacks: false, data_collection: 'deny' },
+      provider: { data_collection: 'deny' },
     });
   });
 });

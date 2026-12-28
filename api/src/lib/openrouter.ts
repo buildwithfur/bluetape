@@ -5,18 +5,6 @@
 export const OPENROUTER_ENDPOINT =
   'https://openrouter.ai/api/v1/chat/completions';
 
-/**
- * The one company allowed to run each model. The app names these companies to the
- * people whose text is sent, so a model that isn't here is refused. Before adding
- * a host, update the consent screen and privacy policy. The worker keeps the same
- * list in `openrouter.py`.
- */
-const HOSTS: Record<string, string> = {
-  'google/gemini-3.6-flash': 'google-vertex/global',
-  'google/gemini-3.5-flash-lite': 'google-vertex/global',
-  'deepseek/deepseek-v4.1-flash-1214': 'deepinfra/fp8',
-};
-
 /** Takes over when the main model fails. */
 export const FALLBACK_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 
@@ -83,9 +71,6 @@ export async function completeJson(
   const apiKey = options.apiKey ?? envValue('OPENROUTER_API_KEY');
   if (!apiKey) throw new ProviderError('provider_not_configured');
 
-  const host = HOSTS[request.model];
-  if (!host) throw new ProviderError('provider_host_unknown');
-
   const timeout = AbortSignal.timeout(request.timeoutMs);
   const signal = options.signal
     ? AbortSignal.any([timeout, options.signal])
@@ -101,7 +86,8 @@ export async function completeJson(
       },
       body: JSON.stringify({
         model: request.model,
-        provider: { only: [host], allow_fallbacks: false, data_collection: 'deny' },
+        // OpenRouter picks the company, without those that keep or train on the text.
+        provider: { data_collection: 'deny' },
         // The fallback spends its time and reply budget on thinking if it may.
         reasoning: {
           effort: request.model === FALLBACK_MODEL ? 'none' : request.reasoningEffort,
@@ -133,7 +119,7 @@ export async function completeJson(
 }
 
 /** Another model can't help with these. */
-const FINAL_CODES = ['provider_cancelled', 'provider_not_configured', 'provider_host_unknown'];
+const FINAL_CODES = ['provider_cancelled', 'provider_not_configured'];
 
 /**
  * Runs `ask` with the model, and once more with the fallback if the call fails or

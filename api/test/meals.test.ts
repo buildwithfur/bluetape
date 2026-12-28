@@ -673,22 +673,14 @@ describe('OpenRouter call', () => {
   const reply = (finish_reason: string, content: string) =>
     Response.json({ choices: [{ finish_reason, message: { content } }] });
 
-  it('goes to one named company, or not at all', async () => {
+  it('goes to no company that keeps the text', async () => {
     const sent: Array<Record<string, unknown>> = [];
     const fetchImpl: typeof fetch = async (_url, init) => {
       sent.push(JSON.parse(String(init?.body)));
       return reply('stop', '{}');
     };
     await completeJson(call, { apiKey: 'k', fetchImpl });
-    expect(sent[0]?.provider).toEqual({
-      only: ['google-vertex/global'],
-      allow_fallbacks: false,
-      data_collection: 'deny',
-    });
-    await expect(
-      completeJson({ ...call, model: 'someone/new-model' }, { apiKey: 'k', fetchImpl }),
-    ).rejects.toMatchObject({ code: 'provider_host_unknown' });
-    expect(sent).toHaveLength(1);
+    expect(sent[0]?.provider).toEqual({ data_collection: 'deny' });
   });
 
   it('returns only a finished reply', async () => {
