@@ -1,6 +1,15 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { useKeyboardUp } from '../keyboard';
 import { tallText } from '../text';
@@ -9,6 +18,7 @@ import type { useSetUp } from '../useSetUp';
 import { AgeSwitch } from './AgeSwitch';
 import { Group } from './Choices';
 import { FormError } from './form';
+import { FormScroll } from './FormScroll';
 import { Tape } from './Tape';
 
 const STEPS = 3;
@@ -45,7 +55,10 @@ export function StepBar({ step, children }: { step: number; children?: ReactNode
 export function TitleTape({ title }: { title: string }) {
   return (
     <Tape color={colors.tapeBlue} size="label">
-      <Text accessibilityRole="header" style={[styles.title, tallText(title, 34), styles.titleRoom]}>
+      <Text
+        accessibilityRole="header"
+        style={[styles.title, tallText(title, 34), styles.titleRoom]}
+      >
         {title}
       </Text>
     </Tape>
@@ -86,29 +99,48 @@ export function NameField({ setUp }: { setUp: ReturnType<typeof useSetUp> }) {
   );
 }
 
-/** The foot of a set-up screen. The age rule stands above the button, so its error is in sight. */
-export function SetUpFooter({
+/** Shorter than this, the foot leaves too little of the fields in sight. */
+const ROOM = 700;
+
+/** A set-up screen. The age rule stands above the button, so its error is in sight. */
+export function SetUpPage({
   setUp,
+  contentStyle,
+  children,
   error,
   button,
-  children,
+  others,
 }: {
   setUp: ReturnType<typeof useSetUp>;
+  contentStyle: StyleProp<ViewStyle>;
+  /** The title and the fields. */
+  children: ReactNode;
   error: string | null;
   button: ReactNode;
   /** Other ways on, left out while typing. */
-  children: ReactNode;
+  others: ReactNode;
 }) {
   const typing = useKeyboardUp();
-  return (
+  const { height, fontScale } = useWindowDimensions();
+  const scrolls = height / fontScale < ROOM && !typing;
+  const foot = (
     <View style={styles.footer}>
       {setUp.asks?.age && !typing ? (
         <AgeSwitch value={setUp.agreed} onChange={setUp.setAgreed} missing={setUp.ageMissing} />
       ) : null}
       <FormError message={error} />
       {button}
-      {typing ? null : children}
+      {typing ? null : others}
     </View>
+  );
+  return (
+    <>
+      <FormScroll style={styles.scroll} contentStyle={styles.fill}>
+        <View style={[styles.fill, contentStyle]}>{children}</View>
+        {scrolls ? foot : null}
+      </FormScroll>
+      {scrolls ? null : foot}
+    </>
   );
 }
 
@@ -122,7 +154,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   pieces: { flexDirection: 'row', gap: 5 },
-  ahead: { width: 34, height: 12, borderRadius: 2, backgroundColor: colors.border },
+  ahead: {
+    width: 34,
+    height: 12,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+  },
   titleRoom: { flex: 1, paddingTop: spacing.lg, paddingBottom: spacing.lg },
   title: {
     ...type.largeTitle,
@@ -141,5 +178,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: colors.ink,
   },
-  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+  scroll: { flex: 1 },
+  fill: { flexGrow: 1 },
+  footer: {
+    gap: 10,
+    paddingHorizontal: spacing.page,
+    paddingVertical: spacing.sm,
+  },
 });

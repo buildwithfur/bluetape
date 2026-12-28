@@ -10,7 +10,12 @@ export function Drawing({ drawing, size }: { drawing: string; size: number }) {
   return (
     <View
       aria-hidden
-      style={{ width: size, height: size, borderRadius: Math.round(size / 4), overflow: 'hidden' }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: Math.round(size / 4),
+        overflow: 'hidden',
+      }}
     >
       <SvgXml xml={`<svg viewBox="0 0 60 60">${drawing}</svg>`} width={size} height={size} />
     </View>
@@ -85,8 +90,19 @@ const styles = StyleSheet.create({
   words: { alignItems: 'center', gap: spacing.sm },
   title: { ...type.title, textAlign: 'center' },
   detail: { ...type.body, color: colors.textSecondary, textAlign: 'center' },
-  buttons: { flexDirection: 'row', justifyContent: 'center', gap: 14 },
-  button: { width: 72, alignItems: 'center', gap: 6 },
+  buttons: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+  // Four fit on the narrowest phone.
+  button: {
+    flex: 1,
+    maxWidth: 86,
+    paddingHorizontal: 1,
+    alignItems: 'center',
+    gap: 6,
+  },
   label: {
     fontFamily: fonts.sansSemiBold,
     fontSize: 15,

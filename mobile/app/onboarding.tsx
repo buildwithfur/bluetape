@@ -9,7 +9,7 @@ import { useSignOut } from '../src/auth';
 import { FormScreen, LinkButton, PillButton } from '../src/components/form';
 import { FormScroll } from '../src/components/FormScroll';
 import { KeyboardScreen } from '../src/components/KeyboardScreen';
-import { NameField, SetUpFooter, StepBar, TextField, TitleTape } from '../src/components/setUp';
+import { NameField, SetUpPage, StepBar, TextField, TitleTape } from '../src/components/setUp';
 import { StateView, ui } from '../src/components/ui';
 import { heldInvite, inviteProblem, inviteToken } from '../src/invite';
 import { spacing } from '../src/theme';
@@ -141,7 +141,39 @@ export default function OnboardingScreen() {
   return (
     <KeyboardScreen>
       <StepBar step={1} />
-      <FormScroll style={styles.fill} contentStyle={styles.page}>
+      <SetUpPage
+        setUp={setUp}
+        contentStyle={styles.page}
+        error={error}
+        button={
+          <PillButton
+            tone="accent"
+            label={t('family.create')}
+            busy={busy}
+            onPress={() => void start()}
+          />
+        }
+        others={
+          <>
+            <PillButton
+              tone="outline"
+              label={t('family.joinWithLink')}
+              disabled={busy}
+              onPress={() => {
+                setLink('');
+                setError(null);
+              }}
+            />
+            <View style={styles.links}>
+              <LinkButton label={t('action.signOut')} onPress={() => void signOut()} />
+              <LinkButton
+                label={t('account.delete')}
+                onPress={() => router.push('/account/delete')}
+              />
+            </View>
+          </>
+        }
+      >
         <TitleTape title={family.trim() || t('family.title')} />
         <View style={styles.fields}>
           <NameField setUp={setUp} />
@@ -153,36 +185,7 @@ export default function OnboardingScreen() {
             error={checked && !family.trim() ? t('family.nameRequired') : null}
           />
         </View>
-      </FormScroll>
-      <SetUpFooter
-        setUp={setUp}
-        error={error}
-        button={
-          <PillButton
-            tone="accent"
-            label={t('family.create')}
-            busy={busy}
-            onPress={() => void start()}
-          />
-        }
-      >
-        <PillButton
-          tone="outline"
-          label={t('family.joinWithLink')}
-          disabled={busy}
-          onPress={() => {
-            setLink('');
-            setError(null);
-          }}
-        />
-        <View style={styles.links}>
-          <LinkButton label={t('action.signOut')} onPress={() => void signOut()} />
-          <LinkButton
-            label={t('account.delete')}
-            onPress={() => router.push('/account/delete')}
-          />
-        </View>
-      </SetUpFooter>
+      </SetUpPage>
     </KeyboardScreen>
   );
 }
@@ -191,8 +194,21 @@ const styles = StyleSheet.create({
   centered: { justifyContent: 'center' },
   fill: { flex: 1 },
   page: { gap: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  linkPage: { gap: spacing.lg, paddingTop: spacing.xxl, paddingBottom: spacing.md },
+  linkPage: {
+    gap: spacing.lg,
+    paddingTop: spacing.xxl,
+    paddingBottom: spacing.md,
+  },
   fields: { gap: 18, paddingHorizontal: spacing.page },
-  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', columnGap: 16 },
-  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-evenly',
+    columnGap: 16,
+  },
+  footer: {
+    gap: 10,
+    paddingHorizontal: spacing.page,
+    paddingVertical: spacing.sm,
+  },
 });

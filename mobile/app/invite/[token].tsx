@@ -6,9 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { useInvite, useJoinFamily } from '../../src/api';
 import { PillButton } from '../../src/components/form';
-import { FormScroll } from '../../src/components/FormScroll';
 import { KeyboardScreen } from '../../src/components/KeyboardScreen';
-import { NameField, SetUpFooter, TitleTape } from '../../src/components/setUp';
+import { NameField, SetUpPage, TitleTape } from '../../src/components/setUp';
 import { StateView } from '../../src/components/ui';
 import { holdInvite, inviteProblem } from '../../src/invite';
 import { spacing } from '../../src/theme';
@@ -55,34 +54,9 @@ export default function InviteScreen() {
 
   return (
     <KeyboardScreen>
-      {ready ? (
-        <FormScroll style={styles.fill} contentStyle={styles.page}>
-          <TitleTape
-            title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
-              family: shown.name,
-            })}
-          />
-          <View style={styles.fields}>
-            <NameField setUp={setUp} />
-          </View>
-        </FormScroll>
-      ) : (
-        <View style={styles.middle}>
-          <StateView
-            kind={loadFailed ? 'error' : 'loading'}
-            message={
-              invite.isError
-                ? t(
-                    `invite.failed.${inviteProblem(invite.error instanceof AppError ? invite.error : null)}`,
-                  )
-                : undefined
-            }
-            onRetry={() => void Promise.all([invite.refetch(), setUp.profile.refetch()])}
-          />
-        </View>
-      )}
-      <SetUpFooter
+      <SetUpPage
         setUp={setUp}
+        contentStyle={ready ? styles.page : styles.middle}
         error={failed ? t('invite.joinFailed') : null}
         button={
           ready ? (
@@ -94,22 +68,47 @@ export default function InviteScreen() {
             />
           ) : null
         }
+        others={
+          <PillButton
+            tone="outline"
+            label={t('action.notNow')}
+            disabled={busy}
+            // Someone without a family is sent on from there to starting one.
+            onPress={() => router.replace('/')}
+          />
+        }
       >
-        <PillButton
-          tone="outline"
-          label={t('action.notNow')}
-          disabled={busy}
-          // Someone without a family is sent on from there to starting one.
-          onPress={() => router.replace('/')}
-        />
-      </SetUpFooter>
+        {ready ? (
+          <>
+            <TitleTape
+              title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
+                family: shown.name,
+              })}
+            />
+            <View style={styles.fields}>
+              <NameField setUp={setUp} />
+            </View>
+          </>
+        ) : (
+          <StateView
+            kind={loadFailed ? 'error' : 'loading'}
+            message={
+              invite.isError
+                ? t(
+                    `invite.failed.${inviteProblem(invite.error instanceof AppError ? invite.error : null)}`,
+                  )
+                : undefined
+            }
+            onRetry={() => void Promise.all([invite.refetch(), setUp.profile.refetch()])}
+          />
+        )}
+      </SetUpPage>
     </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  middle: { flex: 1, justifyContent: 'center' },
+  middle: { justifyContent: 'center' },
   page: { gap: spacing.lg, paddingTop: 88, paddingBottom: spacing.md },
   fields: { paddingHorizontal: spacing.page },
 });
