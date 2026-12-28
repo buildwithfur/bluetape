@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, lt, or, sql } from 'drizzle-orm';
 import type {
   AcceptInviteInput,
   AcceptInviteResult,
@@ -21,14 +21,18 @@ import {
   routines,
   tasks,
   userProfiles,
+  users,
 } from '../db/schema.js';
 import type { FamilyRole } from '../auth/context.js';
 import { AppError } from '../lib/errors.js';
 import { deletePhotos, type PhotoStorage } from './files.js';
+import { deleteWaitingPeople, findByLink, invitedMembers, joinAsPerson } from './people.js';
 import {
   assertFamily,
   getMembership,
   getProfile,
+  requireAdmin,
+  requireFamily,
   requireMember,
   requireOwner,
   requireProfile,
@@ -165,7 +169,10 @@ export async function getByInviteToken(
   token: string,
   userId?: string,
 ): Promise<InviteLookup> {
-  const family = await loadFamilyByToken(db, token);
+  const person = await findByLink(db, token);
+  const family = person?.waiting
+    ? await requireFamily(db, person.familyId)
+    : await loadFamilyByToken(db, token);
   const membership = userId
     ? await getMembership(db, family.id, userId)
     : null;
@@ -173,6 +180,19 @@ export async function getByInviteToken(
     familyId: family.id,
     name: family.name,
     isMember: membership !== null,
+    displayName: person?.displayName ?? null,
+    place: person
+      ? await db.$count(
+          familyMembers,
+          and(
+            eq(familyMembers.familyId, family.id),
+            or(
+              lt(familyMembers.joinedAt, person.joinedAt),
+              and(eq(familyMembers.joinedAt, person.joinedAt), lt(familyMembers.id, person.id)),
+            ),
+          ),
+        )
+      : null,
   };
 }
 
@@ -273,6 +293,7 @@ export async function deleteFamilyRows(
     .from(files)
     .where(eq(files.familyId, familyId));
   await showAnotherFamily(tx, familyId);
+  await deleteWaitingPeople(tx, familyId);
   await tx.delete(families).where(eq(families.id, familyId));
   return photos.map((photo) => photo.key);
 }
@@ -317,7 +338,8 @@ export async function regenerateInviteToken(
 }
 
 /**
- * Joins by invite token. Idempotent: an existing member only gets their
+ * Joins by the family's invite token, or by a waiting person's own, which also
+ * gives their place. Idempotent: an existing member only gets their
  * `currentFamilyId` pointed at the family; no role is ever self-assigned.
  */
 export async function acceptInvite(
@@ -326,9 +348,13 @@ export async function acceptInvite(
   token: string,
   input: AcceptInviteInput = {},
 ): Promise<AcceptInviteResult> {
-  const family = await loadFamilyByToken(db, token);
+  const person = await findByLink(db, token);
+  const family = person
+    ? await requireFamily(db, person.familyId)
+    : await loadFamilyByToken(db, token);
   const profile = await requireProfile(db, userId);
-  const existing = await getMembership(db, family.id, userId);
+  const joined = person && (await joinAsPerson(db, person, userId, input.displayName));
+  const existing = joined ?? (await getMembership(db, family.id, userId));
 
   if (existing) {
     await db
@@ -337,7 +363,7 @@ export async function acceptInvite(
       .where(eq(userProfiles.userId, userId));
     return {
       familyId: family.id,
-      alreadyMember: true,
+      alreadyMember: !joined,
       role: roleFor(family, existing, userId),
     };
   }
@@ -463,9 +489,12 @@ export async function listMembers(
     .from(familyMembers)
     .leftJoin(userProfiles, eq(userProfiles.userId, familyMembers.userId))
     .where(eq(familyMembers.familyId, familyId));
+  const invited = await invitedMembers(db, familyId);
 
   return rows
-    .map(({ membership, profile }) => toMember(caller, membership, profile))
+    .map(({ membership, profile }) =>
+      toMember(caller, membership, profile, invited.has(membership.id)),
+    )
     .sort((a, b) =>
       a.isOwner === b.isOwner ? a.joinedAt - b.joinedAt : a.isOwner ? -1 : 1,
     );
@@ -475,6 +504,7 @@ export function toMember(
   { family, userId, role: callerRole }: MemberContext,
   membership: MembershipRow,
   profile: ProfileRow | null,
+  hasLink = false,
 ): FamilyMember {
   const role = roleFor(family, membership, membership.userId);
   const isOwner = role === 'owner';
@@ -491,6 +521,9 @@ export function toMember(
       profile?.loginFamilyId === family.id && canResetPassword(callerRole, role),
     isOwner,
     you: membership.userId === userId,
+    waiting: membership.waiting,
+    invited: membership.waiting && hasLink,
+    settled: membership.settled,
   };
 }
 
@@ -507,6 +540,9 @@ export async function setMemberRole(
   }
 
   const membership = await loadMembership(db, familyId, targetUserId);
+  if (membership.waiting) {
+    throw new AppError(409, 'conflict', "That person hasn't joined");
+  }
   const [updated] = await db
     .update(familyMembers)
     .set({ role })
@@ -521,12 +557,17 @@ export async function removeMember(
   callerUserId: string,
   targetUserId: string,
 ): Promise<void> {
-  const { family } = await requireOwner(db, familyId, callerUserId);
+  const { family } = await requireAdmin(db, familyId, callerUserId);
+  const membership = await loadMembership(db, familyId, targetUserId);
+  if (membership.waiting) {
+    // Whoever may add people may take them off again. Their work goes to nobody.
+    await db.delete(users).where(eq(users.id, targetUserId));
+    return;
+  }
+  await requireOwner(db, familyId, callerUserId);
   if (family.ownerUserId === targetUserId) {
     throw new AppError(409, 'conflict', 'Cannot remove the family owner');
   }
-
-  const membership = await loadMembership(db, familyId, targetUserId);
 
   await db.transaction(async (tx) => {
     await tx.delete(familyMembers).where(eq(familyMembers.id, membership.id));

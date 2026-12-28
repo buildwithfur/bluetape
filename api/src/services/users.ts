@@ -59,7 +59,8 @@ interface OwnedFamily {
 
 /**
  * The families a person owns and who would take each one over: the
- * longest-standing admin, or else the longest-standing member.
+ * longest-standing admin, or else the longest-standing member. Someone who
+ * hasn't joined can't take over.
  */
 async function ownedFamilies(
   db: Pick<Database, 'select'>,
@@ -83,6 +84,7 @@ async function ownedFamilies(
         and(
           eq(familyMembers.familyId, family.id),
           ne(familyMembers.userId, userId),
+          eq(familyMembers.waiting, false),
         ),
       )
       .orderBy(

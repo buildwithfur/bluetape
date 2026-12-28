@@ -324,6 +324,8 @@ describe('families', () => {
       familyId: family.id,
       name: 'Household',
       isMember: false,
+      displayName: null,
+      place: null,
     });
 
     const accepted = await request(
