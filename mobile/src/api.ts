@@ -792,10 +792,6 @@ export function useSaveItemPhoto() {
   });
 }
 
-/** The shared picture of a common item. Not every item has one yet. */
-export const commonPictureUrl = (id: string, size: 'small' | 'large'): string =>
-  `${apiBaseUrl}/item-pictures/${id}${size === 'small' ? '-small' : ''}.jpg`;
-
 // ─── Links ─────────────────────────────────────────────────────────────
 
 /** Something of the family's that text can link to, with its small picture. */

@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -195,16 +194,6 @@ export function createApp({
   // Public invite lookup: mounted before the auth middleware because it is a
   // bearer-capability lookup, not a family-scoped read.
   app.route('/api/v1/invites', createInviteLookupRoutes(db));
-
-  // The shared pictures of common items: the same for every family, so no sign-in.
-  app.get(
-    '/item-pictures/*',
-    serveStatic({
-      root: fileURLToPath(new URL('../pictures/items', import.meta.url)),
-      rewriteRequestPath: (path) => path.replace(/^\/item-pictures/, ''),
-      onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=2592000'),
-    }),
-  );
 
   // API-key surface: must bypass Clerk auth and resolve its own family.
   app.route('/api/v1/public', createPublicApiRoutes(db));

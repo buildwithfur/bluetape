@@ -9,7 +9,7 @@ import { colors, fonts, spacing, type } from '../theme';
 import { PictureFrame } from './ThingPicture';
 import { RoundButton } from './ui';
 
-/** Something to hold up in the shop: its picture and its names, as large as they fit. */
+/** Something to hold up in the shop: its names and its photo, as large as they fit. */
 export function BigThing({
   picture,
   uploading = null,
@@ -32,20 +32,29 @@ export function BigThing({
   const { t } = useTranslation();
   const router = useRouter();
   const { top } = useSafeAreaInsets();
+  const back = (
+    <RoundButton icon="back" label={t('action.back')} plain onPress={() => router.back()} />
+  );
+  const large = uploading || picture.fileId || picture.url;
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <View>
-        <PictureFrame picture={picture} iconSize={120} style={[styles.picture, { height }]} />
-        {uploading ? (
-          <View style={[StyleSheet.absoluteFill, styles.uploading]}>
-            <Image source={{ uri: uploading }} style={[StyleSheet.absoluteFill, styles.faded]} />
-            <ActivityIndicator color={colors.ink} />
-          </View>
-        ) : null}
-        <View style={[styles.back, { top: top + 12 }]}>
-          <RoundButton icon="back" label={t('action.back')} plain onPress={() => router.back()} />
+      {large ? (
+        <View>
+          <PictureFrame picture={picture} iconSize={120} style={[styles.picture, { height }]} />
+          {uploading ? (
+            <View style={[StyleSheet.absoluteFill, styles.uploading]}>
+              <Image source={{ uri: uploading }} style={[StyleSheet.absoluteFill, styles.faded]} />
+              <ActivityIndicator color={colors.ink} />
+            </View>
+          ) : null}
+          <View style={[styles.back, { top: top + 12 }]}>{back}</View>
         </View>
-      </View>
+      ) : (
+        <View style={[styles.small, { paddingTop: top + 12 }]}>
+          {back}
+          <PictureFrame picture={picture} iconSize={36} style={styles.tile} />
+        </View>
+      )}
       <View style={styles.content}>
         <View style={styles.names}>
           <Text accessibilityRole="header" style={[styles.name, tallText(name, 38)]}>
@@ -65,6 +74,8 @@ export function BigThing({
 const styles = StyleSheet.create({
   page: { paddingBottom: spacing.xxl },
   picture: { width: '100%', borderRadius: 0 },
+  small: { alignItems: 'flex-start', gap: spacing.md, paddingHorizontal: spacing.page },
+  tile: { width: 88, height: 88, borderRadius: 20 },
   uploading: {
     alignItems: 'center',
     justifyContent: 'center',
