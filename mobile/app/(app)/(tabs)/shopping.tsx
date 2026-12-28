@@ -30,7 +30,7 @@ import { LineIcon } from '../../../src/components/LineIcon';
 import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
 import { ActionRow } from '../../../src/components/rows';
-import { SwipeAway } from '../../../src/components/SwipeAway';
+import { SwipeToDelete } from '../../../src/components/SwipeToDelete';
 import { PictureFrame } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
@@ -55,6 +55,8 @@ function ItemRow({
   canDelete,
   notDeleted,
   onDelete,
+  aside,
+  onAside,
   onSwiping,
   lit,
 }: {
@@ -68,6 +70,9 @@ function ItemRow({
   /** Deleting it was tried, and failed. */
   notDeleted: boolean;
   onDelete: (item: { id: string; name: string; bought: boolean }) => void;
+  /** Slid to the left, with its Delete button showing. */
+  aside: boolean;
+  onAside: (aside: boolean) => void;
   onSwiping: (swiping: boolean) => void;
   lit?: Lit;
 }) {
@@ -86,7 +91,14 @@ function ItemRow({
 
   return (
     <LitView lit={lit} style={styles.item}>
-      <SwipeAway enabled={canDelete} onSwiping={onSwiping} onAway={drop}>
+      <SwipeToDelete
+        name={name}
+        enabled={canDelete}
+        open={aside}
+        onOpen={onAside}
+        onSwiping={onSwiping}
+        onDelete={drop}
+      >
         <View style={styles.line}>
           <CheckCircle
             checked={bought}
@@ -142,7 +154,7 @@ function ItemRow({
             {failure}
           </Text>
         ) : null}
-      </SwipeAway>
+      </SwipeToDelete>
     </LitView>
   );
 }
@@ -156,6 +168,7 @@ export default function ShoppingScreen() {
   const drop = useDropGroceryItem();
   const notDeleted = useGroceryNotDeleted();
   const [swiping, setSwiping] = useState(false);
+  const [asideId, setAsideId] = useState<string | null>(null);
   const router = useRouter();
   const room = useBarRoom();
   const undoable = useUndoable().length > 0;
@@ -248,6 +261,7 @@ export default function ShoppingScreen() {
         <ScrollView
           ref={list}
           scrollEnabled={!swiping}
+          onScrollBeginDrag={() => setAsideId(null)}
           contentContainerStyle={[
             styles.list,
             { paddingBottom: room + (undoable ? UNDO_ROOM : 0) },
@@ -279,6 +293,7 @@ export default function ShoppingScreen() {
                   onCount={() => setCountingId(item.id)}
                   onOpen={() => {
                     setCountingId(null);
+                    setAsideId(null);
                     router.push({ pathname: '/shopping/[id]', params: { id: item.id } });
                   }}
                   canDelete={canDelete(item)}
@@ -286,8 +301,14 @@ export default function ShoppingScreen() {
                   onDelete={(gone) => {
                     // Undo shows at the foot of the screen, where the keyboard would cover it.
                     Keyboard.dismiss();
+                    setAsideId(null);
                     drop.mutate(gone);
                   }}
+                  aside={item.id === asideId}
+                  // A row that closes must not close the one opened after it.
+                  onAside={(aside) =>
+                    setAsideId((now) => (aside ? item.id : now === item.id ? null : now))
+                  }
                   onSwiping={setSwiping}
                   lit={
                     item.id === litId
