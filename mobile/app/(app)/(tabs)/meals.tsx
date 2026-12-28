@@ -6,7 +6,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FamilyRoleWithOwner, Recipe } from '@bluetape/core/contracts';
 import { MEALS, type PlannedDish } from '@bluetape/core/contracts/meals';
 import {
-  useAddLinesToShopping,
   useMembers,
   usePlannedDishes,
   useRecipes,
@@ -28,6 +27,7 @@ import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/
 import { addDays, shortDate, shortWeekday, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
 import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
 import { useRecipeLanding } from '../../../src/recipeLanding';
+import { useRecipeShopping } from '../../../src/recipeShopping';
 import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
 
 const VIEWS = ['day', 'week', 'recipes'] as const;
@@ -110,7 +110,6 @@ function DayView({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('meals.removeDish', { name: dish.name })}
-            disabled={remove.isPending}
             onPress={() => remove.mutate(dish.id)}
             style={styles.icon}
           >
@@ -148,7 +147,8 @@ function DayView({
 
 function IngredientsCard({ lines }: { lines: string[] }) {
   const { t } = useTranslation();
-  const add = useAddLinesToShopping();
+  const router = useRouter();
+  const shopping = useRecipeShopping(lines);
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={type.section}>
@@ -156,19 +156,13 @@ function IngredientsCard({ lines }: { lines: string[] }) {
       </Text>
       <Text style={type.body}>{lines.join(', ')}</Text>
       <PillButton
-        label={t('recipe.addToCart')}
-        busy={add.isPending}
-        onPress={() => add.mutate(lines)}
+        label={t(shopping.allOn ? 'recipe.seeShopping' : 'recipe.addToCart')}
+        busy={shopping.addingAll}
+        onPress={shopping.allOn ? () => router.navigate('/shopping') : shopping.addAll}
       />
-      {add.data || add.isError ? (
-        <Text accessibilityLiveRegion="polite" style={styles.cardNote}>
-          {!add.data
-            ? t('recipe.addToCartFailed')
-            : add.data.length > 0
-              ? t('recipe.added', { count: add.data.length })
-              : t('meals.alreadyListed')}
-        </Text>
-      ) : null}
+      <FormError
+        message={shopping.failed && !shopping.allOn ? t('recipe.addToCartFailed') : null}
+      />
     </View>
   );
 }
@@ -475,5 +469,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.tapeYellow,
   },
-  cardNote: { fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 20, color: colors.ink, textAlign: 'center' },
 });

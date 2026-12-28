@@ -22,6 +22,9 @@ const STATUS_CODES: Record<number, ApiErrorCode> = {
   501: 'not_implemented',
 };
 
+/** A request with no answer by then fails, so no screen waits forever. */
+const TIME_LIMIT_MS = 20_000;
+
 export interface AppErrorOptions {
   requestId?: string;
   details?: unknown;
@@ -71,6 +74,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   query?: QueryParams;
+  /** For calls that are slow by nature, such as AI. */
+  timeLimitMs?: number;
 }
 
 export interface ApiClient {
@@ -118,18 +123,61 @@ function codeForStatus(status: number): ApiErrorCode {
   return STATUS_CODES[status] ?? (status >= 500 ? 'internal_error' : 'request_failed');
 }
 
+/**
+ * Runs `work` until it ends, the time is up, or `signal` cancels it. It does not
+ * wait for `work` to notice: on a dead connection some platforms never do.
+ */
+async function withTimeLimit<T>(
+  limitMs: number,
+  signal: AbortSignal | undefined,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  let stop: (reason: unknown) => void = () => undefined;
+  const stopped = new Promise<never>((_resolve, reject) => {
+    stop = (reason) => {
+      reject(new AppError(0, 'network_error', 'Network request failed', { cause: reason }));
+      controller.abort(reason);
+    };
+  });
+  const timer = setTimeout(() => stop(new Error(`No answer in ${limitMs} ms`)), limitMs);
+  const cancel = () => stop(signal?.reason);
+  signal?.addEventListener('abort', cancel);
+
+  try {
+    if (signal?.aborted) cancel();
+    return await Promise.race([stopped, work(controller.signal)]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
 export function createApiClient(options: ApiClientOptions): ApiClient {
   const fetchImpl = options.fetch ?? globalThis.fetch.bind(globalThis);
   const useCookies = options.mode === 'cookie';
 
-  async function request<T>(
+  function request<T>(
     method: HttpMethod,
     path: string,
     body?: unknown,
     requestOptions?: RequestOptions,
   ): Promise<T> {
-    const url = buildUrl(options.baseUrl, path, requestOptions?.query);
-    const headers = new Headers(requestOptions?.headers);
+    return withTimeLimit(
+      requestOptions?.timeLimitMs ?? TIME_LIMIT_MS,
+      requestOptions?.signal,
+      (signal) => send<T>(method, path, body, { ...requestOptions, signal }),
+    );
+  }
+
+  async function send<T>(
+    method: HttpMethod,
+    path: string,
+    body: unknown,
+    requestOptions: RequestOptions,
+  ): Promise<T> {
+    const url = buildUrl(options.baseUrl, path, requestOptions.query);
+    const headers = new Headers(requestOptions.headers);
 
     headers.set('Accept', 'application/json');
     if (body !== undefined) {
@@ -148,7 +196,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       method,
       headers,
       credentials: useCookies ? 'include' : 'omit',
-      signal: requestOptions?.signal,
+      signal: requestOptions.signal,
     };
 
     if (body !== undefined) {

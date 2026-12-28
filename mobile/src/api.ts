@@ -1,6 +1,6 @@
 import { useAuth } from '@clerk/expo';
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createApiClient, type ApiClient } from '@bluetape/core/api';
+import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { AppError, createApiClient, type ApiClient } from '@bluetape/core/api';
 import type {
   DateRange,
   PlannedDish,
@@ -64,6 +64,9 @@ const configuredBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim().re
 export const apiBaseUrl = configuredBaseUrl;
 export const isApiConfigured = apiBaseUrl.length > 0;
 
+/** For AI, which the server gives up to a minute, and for deleting an account's photos. */
+export const SLOW_TIME_LIMIT_MS = 70_000;
+
 type TokenGetter = () => Promise<string | null>;
 
 let tokenGetter: TokenGetter | null = null;
@@ -81,6 +84,45 @@ export const apiClient: ApiClient = createApiClient({
   mode: 'bearer',
   getToken: () => getToken(),
 });
+
+/** Deletes one thing. If it is already gone, such as after a lost reply, that is done too. */
+async function remove(path: string): Promise<void> {
+  try {
+    await apiClient.delete(path);
+  } catch (error) {
+    if (!(error instanceof AppError && error.status === 404)) throw error;
+  }
+}
+
+/**
+ * Takes a row off its list at the tap. It stays hidden while it is being deleted,
+ * also from a refresh that started earlier, and comes back only if that fails.
+ */
+function useRemoveRow(listKey: string, rowPath: (id: string) => string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ['remove', listKey],
+    mutationFn: (id: string) => remove(rowPath(id)),
+    onSuccess: async (_done, id) => {
+      // A list read before the deletion would bring the row back.
+      await queryClient.cancelQueries({ queryKey: [listKey] });
+      queryClient.setQueriesData<Array<{ id: string }>>({ queryKey: [listKey] }, (rows) =>
+        rows?.filter((row) => row.id !== id),
+      );
+      void queryClient.invalidateQueries({ queryKey: [listKey] });
+      void queryClient.invalidateQueries({ queryKey: ['sync'] });
+    },
+  });
+}
+
+/** The rows of a list without those being deleted. */
+function useKeptRows<T extends { id: string }>(listKey: string) {
+  const leaving = useMutationState({
+    filters: { mutationKey: ['remove', listKey], status: 'pending' },
+    select: ({ state }) => state.variables,
+  });
+  return (rows: T[]) => rows.filter(({ id }) => !leaving.includes(id));
+}
 
 /** Authenticated file URL; the binary is family-scoped by the API. */
 export function fileUrl(fileId: string): string {
@@ -234,7 +276,9 @@ export const useLeaveFamily = () =>
   useOpenFamily((familyId: string) => apiClient.post<void>(familyPath(familyId, '/leave')));
 
 export const useDeleteFamily = () =>
-  useOpenFamily((familyId: string) => apiClient.delete<void>(familyPath(familyId)));
+  useOpenFamily((familyId: string) =>
+    apiClient.delete<void>(familyPath(familyId), { timeLimitMs: SLOW_TIME_LIMIT_MS }),
+  );
 
 export function useFamilyContents(familyId: string | undefined) {
   return useQuery({
@@ -268,6 +312,7 @@ export function useShopping(currentDate = todayInSingapore()) {
         signal,
         query: { currentDate },
       }),
+    select: useKeptRows<GroceryItem>('shopping'),
     refetchInterval: 8_000,
   });
 }
@@ -363,7 +408,7 @@ export const useSetMemberRole = (familyId: string) =>
 
 export const useRemoveMember = (familyId: string) =>
   useChangeFamily((userId: string) =>
-    apiClient.delete<void>(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
+    remove(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
   );
 
 export const useCreateLogin = (familyId: string) =>
@@ -575,7 +620,7 @@ export function usePauseRoutine() {
 }
 
 function removeWork({ kind, id }: { kind: WorkKind; id: string }) {
-  return apiClient.delete(`/api/v1/${kind}s/${encodeURIComponent(id)}`);
+  return remove(`/api/v1/${kind}s/${encodeURIComponent(id)}`);
 }
 
 export function useRemoveWork() {
@@ -677,21 +722,8 @@ export function useAdjustGroceryCount() {
   });
 }
 
-export function useRemoveGroceryItem() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (itemId: string) =>
-      apiClient.delete<void>(`/api/v1/grocery-items/${encodeURIComponent(itemId)}`),
-    onSuccess: (_done, itemId) => {
-      queryClient.setQueriesData<GroceryItem[]>(
-        { queryKey: ['shopping'] },
-        (items) => items?.filter(({ id }) => id !== itemId),
-      );
-      void queryClient.invalidateQueries({ queryKey: ['shopping'] });
-      void queryClient.invalidateQueries({ queryKey: ['sync'] });
-    },
-  });
-}
+export const useRemoveGroceryItem = () =>
+  useRemoveRow('shopping', (itemId) => `/api/v1/grocery-items/${encodeURIComponent(itemId)}`);
 
 // ─── Notes ─────────────────────────────────────────────────────────────
 
@@ -713,7 +745,7 @@ export function useRemovePage() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (pageId: string) =>
-      apiClient.delete<void>(`/api/v1/pages/${encodeURIComponent(pageId)}`),
+      remove(`/api/v1/pages/${encodeURIComponent(pageId)}`),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['sync'] });
       return queryClient.invalidateQueries({ queryKey: ['pages'] });
@@ -736,8 +768,11 @@ export function useAddLinesToShopping() {
         { queryKey: ['shopping'] },
         (items) => items && [...items, ...added],
       );
-      void queryClient.invalidateQueries({ queryKey: ['shopping'] });
+    },
+    // Also after a lost reply: the list then shows what did get on it.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['sync'] });
+      return queryClient.invalidateQueries({ queryKey: ['shopping'] });
     },
   });
 }
@@ -792,13 +827,20 @@ export function useRetryImport() {
 }
 
 export const useDiscardImport = () =>
-  useChangeRecipes((jobId: string) => apiClient.delete<void>(importPath(jobId)));
+  useChangeRecipes((jobId: string) => remove(importPath(jobId)));
 
 /** Saves a checked import as one of the family's recipes. */
-export const usePublishImport = () =>
-  useChangeRecipes(({ jobId, input }: { jobId: string; input: PublishRecipeImportInput }) =>
-    apiClient.post<RecipeDetail>(`${importPath(jobId)}/publish`, input),
+export function usePublishImport() {
+  const queryClient = useQueryClient();
+  return useChangeRecipes(
+    async ({ jobId, input }: { jobId: string; input: PublishRecipeImportInput }) => {
+      const detail = await apiClient.post<RecipeDetail>(`${importPath(jobId)}/publish`, input);
+      // Its page opens with what was just saved.
+      queryClient.setQueryData(qk.recipe(detail.recipe.id), detail);
+      return detail;
+    },
   );
+}
 
 const recipePath = (recipeId: string) => `/api/v1/recipes/${encodeURIComponent(recipeId)}`;
 
@@ -815,7 +857,7 @@ export function useUpdateRecipe() {
 }
 
 export const useDeleteRecipe = () =>
-  useChangeRecipes((recipeId: string) => apiClient.delete<void>(recipePath(recipeId)));
+  useChangeRecipes((recipeId: string) => remove(recipePath(recipeId)));
 
 // ─── Translations ──────────────────────────────────────────────────────
 
@@ -878,11 +920,11 @@ export function useTranslate() {
       const { missing } = await readTranslations(fields, locale);
       await Promise.all(
         inGroups(missing, TRANSLATION_BATCH).map((group) =>
-          apiClient.post<TranslationRequestResponse>('/api/v1/translations/request', {
-            fields: group,
-            targetLocale: locale,
-            asked: true,
-          }),
+          apiClient.post<TranslationRequestResponse>(
+            '/api/v1/translations/request',
+            { fields: group, targetLocale: locale, asked: true },
+            { timeLimitMs: SLOW_TIME_LIMIT_MS },
+          ),
         ),
       );
       const after = await readTranslations(fields, locale);
@@ -901,6 +943,7 @@ export function usePlannedDishes(range: DateRange) {
     queryKey: qk.plannedDishes(range),
     queryFn: ({ signal }) =>
       apiClient.get<PlannedDish[]>(PLANNED_DISHES, { signal, query: { ...range } }),
+    select: useKeptRows<PlannedDish>('planned-dishes'),
     refetchInterval: 15_000,
   });
 }
@@ -923,9 +966,7 @@ export const useLinkRecipe = () =>
   );
 
 export const useRemoveDish = () =>
-  useChangePlan((dishId: string) =>
-    apiClient.delete<void>(`${PLANNED_DISHES}/${encodeURIComponent(dishId)}`),
-  );
+  useRemoveRow('planned-dishes', (dishId) => `${PLANNED_DISHES}/${encodeURIComponent(dishId)}`);
 
 export const useResetPlan = () =>
   useChangePlan((range: DateRange) =>
@@ -934,7 +975,10 @@ export const useResetPlan = () =>
 
 /** Dish ideas. The server saves nothing. */
 export const suggestMeals = (input: SuggestMealsInput, signal: AbortSignal) =>
-  apiClient.post<SuggestedDish[]>('/api/v1/meal-suggestions', input, { signal });
+  apiClient.post<SuggestedDish[]>('/api/v1/meal-suggestions', input, {
+    signal,
+    timeLimitMs: SLOW_TIME_LIMIT_MS,
+  });
 
 /** Things bought in the last two weeks. */
 export function useRecentlyBought() {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { apiClient, useAccountDeletion } from '../../../src/api';
+import { SLOW_TIME_LIMIT_MS, apiClient, useAccountDeletion } from '../../../src/api';
 import { useSignOut } from '../../../src/auth';
 import { DeletePage, LossList, useContentRows } from '../../../src/components/DeletePage';
 import { DetailBar } from '../../../src/components/DetailBar';
@@ -24,7 +24,7 @@ export default function DeleteAccountScreen() {
     setBusy(true);
     setFailed(false);
     try {
-      await apiClient.delete('/api/v1/account');
+      await apiClient.delete('/api/v1/account', { timeLimitMs: SLOW_TIME_LIMIT_MS });
       // The Clerk identity is gone already, so signing out may fail.
       await signOut().catch(() => undefined);
       router.replace('/sign-in');
