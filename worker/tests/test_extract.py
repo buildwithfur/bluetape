@@ -910,3 +910,86 @@ def test_safe_fetch_requests_identity_encoding(monkeypatch: pytest.MonkeyPatch) 
     extract._safe_fetch("https://example.com/recipe")
 
     assert client_options["headers"]["Accept-Encoding"] == "identity"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://youtu.be/F2v90FWKQvA?si=abc", "https://www.youtube.com/watch?v=F2v90FWKQvA"),
+        ("https://m.youtube.com/watch?v=F2v90FWKQvA&t=3", "https://www.youtube.com/watch?v=F2v90FWKQvA"),
+        ("https://www.youtube.com/shorts/F2v90FWKQvA", "https://www.youtube.com/watch?v=F2v90FWKQvA"),
+        ("https://www.youtube.com/@cook", None),
+    ],
+)
+def test_youtube_watch_url(url: str, expected: str | None) -> None:
+    assert extract._youtube_watch_url(url) == expected
+
+
+def test_a_blocked_youtube_video_is_watched_by_gemini(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sent: list[dict] = []
+
+    def blocked(*_args, **_kwargs):
+        raise ExtractionError("source_unavailable", "Sign in to confirm you\u2019re not a bot")
+
+    def fake_post(*_args, **kwargs):
+        sent.append(kwargs["json"])
+        content = json.dumps({
+            "title": "Soup",
+            "ingredients": ["1 cup water"],
+            "steps": ["Boil it."],
+            "sufficient": True,
+            "sourceLanguage": "en",
+        })
+        return SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {"choices": [{"message": {"content": content}}]},
+        )
+
+    monkeypatch.setattr(extract, "_run", blocked)
+    monkeypatch.setattr(
+        extract,
+        "_safe_fetch",
+        lambda _url: SimpleNamespace(
+            json=lambda: {"title": "Secret soup", "author_name": "Cook", "thumbnail_url": "https://i.example/a.jpg"}
+        ),
+    )
+    monkeypatch.setattr(extract.httpx, "post", fake_post)
+    settings = social_settings()
+    settings.openrouter_api_key = "key"
+    settings.openrouter_model = "deepseek/deepseek-v4-flash"
+    settings.openrouter_vision_model = "google/gemini-3.6-flash"
+
+    result = extract.extract_job(settings, FakeClient(), social_job(), tmp_path)
+
+    assert (result.title, result.sourceName, result.sourceImageUrl) == (
+        "Soup", "Cook", "https://i.example/a.jpg"
+    )
+    assert len(sent) == 1
+    assert sent[0]["provider"]["only"] == ["google-ai-studio"]
+    assert sent[0]["messages"][1]["content"][1] == {
+        "type": "video_url",
+        "video_url": {"url": "https://www.youtube.com/watch?v=abc"},
+    }
+    assert "Secret soup" not in json.dumps(sent[0])
+
+
+def test_a_video_that_is_too_long_is_not_sent_to_gemini(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def too_long(*_args, **_kwargs):
+        raise ExtractionError("video_too_long", "Video exceeds the duration limit")
+
+    monkeypatch.setattr(extract, "extract_social", too_long)
+    monkeypatch.setattr(extract, "extract_watched_youtube", lambda *_args: pytest.fail("watched"))
+
+    with pytest.raises(ExtractionError, match="duration"):
+        extract.extract_job(social_settings(), FakeClient(), social_job(), tmp_path)
+
+
+def test_each_attempt_gets_its_own_proxy_session() -> None:
+    template = "http://user__sessid.{session}:secret@gw.dataimpulse.com:823"
+
+    assert extract._new_proxy_session(template) != extract._new_proxy_session(template)
+    assert extract._new_proxy_session(None) is None

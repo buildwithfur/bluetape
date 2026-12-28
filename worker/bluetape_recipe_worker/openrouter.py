@@ -15,6 +15,9 @@ HOSTS = {
     "openai/whisper-large-v3-turbo": "deepinfra/us",
 }
 
+# Google opens a YouTube link itself only at this address; Vertex refuses one.
+YOUTUBE_HOST = "google-ai-studio"
+
 
 # Gemini refuses "none"; the others spend their reply budget on thinking.
 REASONING = {"google/gemini-3.6-flash": "minimal"}
@@ -29,4 +32,8 @@ def provider_for(model: str) -> dict[str, Any] | None:
     host = HOSTS.get(model)
     if host is None:
         return None
+    return only_host(host)
+
+
+def only_host(host: str) -> dict[str, Any]:
     return {"only": [host], "allow_fallbacks": False, "data_collection": "deny"}
