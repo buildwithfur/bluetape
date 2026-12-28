@@ -5,6 +5,7 @@ import type { Database } from '../db/client.js';
 import { userProfiles } from '../db/schema.js';
 import { AppError } from '../lib/errors.js';
 import {
+  allowsAi,
   ensureUserRow,
   getProfile,
   requireProfile,
@@ -24,7 +25,7 @@ export function toProfile(row: ProfileRow): Profile {
     timezone: row.timezone,
     currentFamilyId: row.currentFamilyId,
     autoTranslateEnabled: row.autoTranslateEnabled,
-    aiConsent: row.aiConsentAt !== null,
+    aiConsent: allowsAi(row),
     ageConfirmed: row.ageConfirmedAt !== null,
     username: row.username,
   };
@@ -149,7 +150,11 @@ export async function updateProfile(
   }
 
   if (input.aiConsent !== undefined) {
-    patch.aiConsentAt = input.aiConsent ? (profile.aiConsentAt ?? Date.now()) : null;
+    const version = input.aiConsent ? (input.aiConsentVersion ?? 1) : null;
+    patch.aiConsentVersion = version;
+    if (version !== profile.aiConsentVersion || profile.aiConsentAt === null) {
+      patch.aiConsentAt = version === null ? null : Date.now();
+    }
   }
 
   if (Object.keys(patch).length === 0) {

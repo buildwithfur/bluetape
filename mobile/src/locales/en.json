@@ -290,7 +290,7 @@
   "ai.translation": "Translation",
   "ai.consentTranslation": "Tasks, notes, house rules, shopping items and recipes",
   "ai.receivers": "Who receives it",
-  "ai.consentReceivers": "It passes this on to Google or DeepInfra, who run the AI",
+  "ai.consentReceivers": "It passes this on to the AI companies that run the models",
   "meals.tonight": "Tonight",
   "recipe.link": "Recipe link",
   "recipe.import": "Import",

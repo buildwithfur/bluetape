@@ -1,6 +1,7 @@
 import { useAuth } from '@clerk/expo';
 import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AppError, createApiClient, type ApiClient } from '@bluetape/core/api';
+import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import type {
   DateRange,
   PlannedDish,
@@ -487,7 +488,10 @@ export function useSetAiConsent() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (aiConsent: boolean) =>
-      apiClient.patch<Profile>('/api/v1/profile', { aiConsent }),
+      apiClient.patch<Profile>('/api/v1/profile', {
+        aiConsent,
+        ...(aiConsent ? { aiConsentVersion: AI_CONSENT_VERSION } : {}),
+      }),
     onSuccess: ({ aiConsent }) => {
       patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent } }));
     },

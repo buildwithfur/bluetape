@@ -290,7 +290,7 @@
   "ai.translation": "Terjemahan",
   "ai.consentTranslation": "Tugas, catatan, aturan rumah, barang belanja, dan resep",
   "ai.receivers": "Penerima",
-  "ai.consentReceivers": "Diteruskan ke Google atau DeepInfra, yang menjalankan AI",
+  "ai.consentReceivers": "Diteruskan ke perusahaan AI yang menjalankan modelnya",
   "meals.tonight": "Malam ini",
   "recipe.link": "Tautan resep",
   "recipe.import": "Impor",

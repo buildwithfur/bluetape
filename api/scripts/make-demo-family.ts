@@ -188,7 +188,7 @@ async function makePerson(id: string, displayName: string) {
   if (!existing) await createProfile(db, id, { displayName, locale: 'en' });
   await db
     .update(userProfiles)
-    .set({ displayName, aiConsentAt: null, ageConfirmedAt: now })
+    .set({ displayName, aiConsentAt: null, aiConsentVersion: null, ageConfirmedAt: now })
     .where(eq(userProfiles.userId, id));
 }
 
