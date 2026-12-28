@@ -170,7 +170,7 @@
   "meals.reset": "Reset week",
   "meals.resetConfirm": "Remove all dishes ({{count}})?",
   "meals.resetFailed": "Week not reset",
-  "meals.planWithAi": "Plan meals with AI",
+  "meals.planWithAi": "Plan with AI",
   "meals.planMeals": "Plan meals",
   "meals.planFor": "Plan for",
   "meals.diet": "Diet",

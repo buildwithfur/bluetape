@@ -14,7 +14,13 @@ import { LineIcon, type LineIconName } from './LineIcon';
 export function PageHeader({ title, right }: { title: string; right?: ReactNode }) {
   return (
     <View style={styles.pageHeader}>
-      <Text accessibilityRole="header" numberOfLines={1} style={[type.largeTitle, styles.pageTitle]}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={[type.largeTitle, styles.pageTitle]}
+      >
         {title}
       </Text>
       {right}

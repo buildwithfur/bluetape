@@ -1,8 +1,8 @@
 {
   "app.name": "Bluetape",
   "nav.today": "ယနေ့",
-  "nav.notes": "မှတ်စုများ",
-  "nav.shopping": "ဈေးဝယ်စာရင်း",
+  "nav.notes": "မှတ်စု",
+  "nav.shopping": "ဈေးဝယ်",
   "action.back": "နောက်သို့",
   "action.add": "ထည့်ရန်",
   "action.signOut": "ထွက်ရန်",

@@ -9,6 +9,7 @@ import { useMembers, useSync, useToggleWork } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { MonthCalendar, WeekStrip } from '../../../src/components/Calendar';
 import { DayRow, PersonSection, TapeStrip } from '../../../src/components/day';
+import { useBarRoom } from '../../../src/bar';
 import { useBringIntoView, type Lit } from '../../../src/components/Lit';
 import {
   othersFirst,
@@ -142,6 +143,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const sync = useSync(day);
   const members = useMembers(base.family.id);
   const toggleWork = useToggleWork();
+  const room = useBarRoom();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -177,7 +179,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
     if (litHidden) showWho(EVERYONE);
   }, [litHidden, showWho]);
 
-  const { list, content, bringIntoView } = useBringIntoView();
+  const { list, content, bringIntoView } = useBringIntoView(room);
   const litFor = (item: WorkItem): Lit | undefined => {
     if (item.key !== view.lit) return undefined;
     const person = people.find((row) => row.userId === item.assigneeId);
@@ -275,7 +277,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
           />
         }
       >
-        <View ref={content} collapsable={false} style={styles.content}>
+        <View ref={content} collapsable={false} style={{ paddingBottom: room }}>
           {!sync.data ? (
             <StateView
               kind={sync.isPending ? 'loading' : 'error'}
@@ -380,7 +382,6 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
   calendar: { paddingHorizontal: spacing.page, paddingBottom: 14 },
   list: { flex: 1 },
-  content: { paddingBottom: spacing.page },
   groups: { gap: 12 },
   offer: {
     minHeight: 52,

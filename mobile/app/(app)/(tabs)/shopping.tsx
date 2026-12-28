@@ -25,6 +25,7 @@ import {
   useSync,
   useToggleGroceryBought,
 } from '../../../src/api';
+import { useBarRoom } from '../../../src/bar';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
@@ -38,8 +39,12 @@ import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
 import { inListOrder, mayDelete } from '../../../src/shopping';
 import { tallText } from '../../../src/text';
+import { useUndoable } from '../../../src/undo';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
+
+/** The Undo bar and the space above it. */
+const UNDO_ROOM = 68;
 
 function ItemRow({
   read: { item, name, original },
@@ -152,6 +157,8 @@ export default function ShoppingScreen() {
   const notDeleted = useGroceryNotDeleted();
   const [swiping, setSwiping] = useState(false);
   const router = useRouter();
+  const room = useBarRoom();
+  const undoable = useUndoable().length > 0;
   const pictures = usePictures();
   const [countingId, setCountingId] = useState<string | null>(null);
   const [litId, setLitId] = useState<string | null>(null);
@@ -206,15 +213,23 @@ export default function ShoppingScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('action.add')}
           onPress={() => void add()}
+          accessibilityState={{ disabled: !draft.text.trim() }}
           style={({ pressed }) => [
             styles.addButton,
-            pressed && { backgroundColor: colors.accentHover },
+            // One blue + at a time: the bar has its own.
+            !draft.text.trim() && !addItem.isPending && { backgroundColor: colors.backgroundAlt },
+            pressed && draft.text.trim() && { backgroundColor: colors.accentHover },
           ]}
         >
           {addItem.isPending ? (
             <ActivityIndicator color={colors.textOnAccent} />
           ) : (
-            <LineIcon name="add" size={24} color={colors.textOnAccent} weight={2.5} />
+            <LineIcon
+              name="add"
+              size={24}
+              color={draft.text.trim() ? colors.textOnAccent : colors.ink}
+              weight={2.5}
+            />
           )}
         </Pressable>
       </View>
@@ -233,7 +248,10 @@ export default function ShoppingScreen() {
         <ScrollView
           ref={list}
           scrollEnabled={!swiping}
-          contentContainerStyle={styles.list}
+          contentContainerStyle={[
+            styles.list,
+            { paddingBottom: room + (undoable ? UNDO_ROOM : 0) },
+          ]}
           {...closesKeyboard}
           refreshControl={
             <RefreshControl
@@ -318,7 +336,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.accent,
   },
-  list: { paddingTop: 10, paddingBottom: 88 },
+  list: { paddingTop: 10 },
   clear: { paddingHorizontal: spacing.page },
   item: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   line: {
