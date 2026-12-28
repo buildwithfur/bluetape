@@ -62,6 +62,7 @@ COPY --from=build --chown=node:node /app/packages/core/dist ./packages/core/dist
 COPY --from=build --chown=node:node /app/api/dist ./api/dist
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node api/src/db/migrations ./api/src/db/migrations
+COPY --chown=node:node api/pictures ./api/pictures
 COPY --chown=node:node api/scripts/migrate.mjs ./api/scripts/migrate.mjs
 
 USER node

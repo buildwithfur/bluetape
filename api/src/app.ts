@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
@@ -26,6 +27,7 @@ import { createGroceryRoutes } from './routes/grocery.js';
 import { createMealSuggestionRoutes } from './routes/mealSuggestions.js';
 import { createPlannedDishRoutes } from './routes/plannedDishes.js';
 import { createProfileRoutes } from './routes/profile.js';
+import { createItemPhotoRoutes } from './routes/itemPhotos.js';
 import { createPublicApiRoutes } from './routes/publicApi.js';
 import {
   createRecipeWorkerRoutes,
@@ -194,6 +196,16 @@ export function createApp({
   // bearer-capability lookup, not a family-scoped read.
   app.route('/api/v1/invites', createInviteLookupRoutes(db));
 
+  // The shared pictures of common items: the same for every family, so no sign-in.
+  app.get(
+    '/item-pictures/*',
+    serveStatic({
+      root: fileURLToPath(new URL('../pictures/items', import.meta.url)),
+      rewriteRequestPath: (path) => path.replace(/^\/item-pictures/, ''),
+      onFound: (_path, c) => c.header('Cache-Control', 'public, max-age=2592000'),
+    }),
+  );
+
   // API-key surface: must bypass Clerk auth and resolve its own family.
   app.route('/api/v1/public', createPublicApiRoutes(db));
 
@@ -229,6 +241,7 @@ export function createApp({
   app.route('/api/v1/routine-completions', createCompletionRoutes(db));
   app.route('/api/v1/tasks', createTaskRoutes(db));
   app.route('/api/v1/grocery-items', createGroceryRoutes(db));
+  app.route('/api/v1/item-photos', createItemPhotoRoutes(db));
   app.route('/api/v1/planned-dishes', createPlannedDishRoutes(db));
   app.use('/api/v1/meal-suggestions', limitPerUser(MEAL_PLAN_LIMIT));
   app.route('/api/v1/meal-suggestions', createMealSuggestionRoutes(db));

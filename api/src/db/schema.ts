@@ -8,6 +8,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
@@ -533,6 +534,27 @@ export const groceryItems = pgTable(
       sql`${table.status} in ('pending', 'bought')`,
     ),
   ],
+);
+
+/** The family's own photo of something to buy, by the thing itself, not by list row. */
+export const itemPhotos = pgTable(
+  'item_photos',
+  {
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    /** `itemKey` of the name. */
+    item: text('item').notNull(),
+    photoId: text('photo_id')
+      .notNull()
+      .references(() => files.id, { onDelete: 'cascade' }),
+    thumbnailPhotoId: text('thumbnail_photo_id').references(() => files.id, {
+      onDelete: 'set null',
+    }),
+    updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.familyId, table.item] })],
 );
 
 // ─── Meal plan ──────────────────────────────────────────────────────

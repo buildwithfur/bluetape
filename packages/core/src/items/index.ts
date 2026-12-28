@@ -64,5 +64,14 @@ const byName = new Map<string, CommonItem>();
 export const commonItemNamed = (name: string): CommonItem | null =>
   byName.get(matchKey(name)) ?? null;
 
+/**
+ * One key for every way to write the same thing, so a photo the family took of its coconut milk
+ * shows for "Santan" too.
+ */
+export const itemKey = (name: string): string => {
+  const common = commonItemNamed(name);
+  return common ? `item:${common.id}` : matchKey(name).slice(0, 200);
+};
+
 const byId = new Map(commonItems.map((item) => [item.id, item]));
 export const commonItem = (id: string): CommonItem | null => byId.get(id) ?? null;

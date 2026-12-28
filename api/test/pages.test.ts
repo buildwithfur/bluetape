@@ -494,6 +494,7 @@ describe('slugs and collection routes', () => {
       title: 'House Rules',
       slug: 'house-rules',
       type: 'rule',
+      photo: null,
     });
     expect(targets).toContainEqual({
       key: `page:${rule.id}`,
@@ -501,6 +502,7 @@ describe('slugs and collection routes', () => {
       title: 'House Rules',
       slug: 'house-rules',
       type: 'rule',
+      photo: null,
     });
 
     const invalidQuery = await request(

@@ -230,12 +230,24 @@ export async function wikiTargetMap(
   const { familyId } = await requireActiveFamily(db, userId);
   const [pageRows, recipeRows] = await Promise.all([
     db
-      .select({ id: pages.id, title: pages.title, slug: pages.slug, type: pages.type })
+      .select({
+        id: pages.id,
+        title: pages.title,
+        slug: pages.slug,
+        type: pages.type,
+        photoId: pages.photoId,
+        thumbnailPhotoId: pages.thumbnailPhotoId,
+      })
       .from(pages)
       .where(eq(pages.familyId, familyId))
       .orderBy(asc(pages.title)),
     db
-      .select({ id: recipes.id, title: recipes.title })
+      .select({
+        id: recipes.id,
+        title: recipes.title,
+        fileId: recipes.sourceImageStorageId,
+        url: recipes.sourceImageUrl,
+      })
       .from(recipes)
       .where(and(eq(recipes.familyId, familyId), eq(recipes.status, 'published')))
       .orderBy(asc(recipes.title)),
@@ -244,8 +256,16 @@ export async function wikiTargetMap(
   const targets = new Map<string, WikiTarget>();
   // Recipes first, so a note or rule keeps a title it shares with one.
   for (const row of [
-    ...recipeRows.map((recipe) => ({ ...recipe, slug: null, type: 'recipe' })),
-    ...pageRows,
+    ...recipeRows.map(({ fileId, url, ...recipe }) => ({
+      ...recipe,
+      slug: null,
+      type: 'recipe',
+      photo: fileId || url ? { fileId, url } : null,
+    })),
+    ...pageRows.map(({ photoId, thumbnailPhotoId, ...page }) => {
+      const fileId = thumbnailPhotoId ?? photoId;
+      return { ...page, photo: fileId ? { fileId, url: null } : null };
+    }),
   ]) {
     const target = { ...row, type: row.type as WikiTarget['type'] };
     for (const key of [row.title.toLowerCase(), wikiTargetKey(target)]) {
