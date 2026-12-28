@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.bluetape.app",
+      "bundleIdentifier": "com.indiego.bluetape",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Bluetape uses the camera to add photos to household notes.",
