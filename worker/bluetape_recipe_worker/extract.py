@@ -375,6 +375,8 @@ def extract_recipe_schema(html: str) -> RecipeResult | None:
             if isinstance(image, dict):
                 image = image.get("url")
             author = node.get("author")
+            if isinstance(author, list):
+                author = author[0] if author else None
             if isinstance(author, dict):
                 author = author.get("name")
             try:
@@ -514,6 +516,10 @@ def _parse_llm(
         raise ExtractionError("recipe_not_found", "The source did not contain a usable recipe") from exc
 
 
+# A bare code is not enough: models read "id" as Dutch and "my" as Malay.
+_LANGUAGE_NAMES = {"en": "English", "id": "Indonesian", "my": "Burmese"}
+
+
 def _translate_assessment(
     settings: Settings,
     assessment: RecipeAssessment,
@@ -522,6 +528,9 @@ def _translate_assessment(
     source_language = (assessment.sourceLanguage or "").strip()
     if source_language and source_language.lower().split("-")[0] == target_locale.lower().split("-")[0]:
         return assessment
+    language = _LANGUAGE_NAMES.get(target_locale)
+    if not language:
+        raise ExtractionError("translation_failed", "Recipe language is not supported")
     if not settings.openrouter_api_key:
         raise ExtractionError("recipe_parser_not_configured", "Recipe parser API key is missing")
     fields = {
@@ -544,7 +553,7 @@ def _translate_assessment(
                 {
                     "role": "system",
                     "content": (
-                        f"Translate every value in this JSON object into locale {target_locale}. Return "
+                        f"Translate every value in this JSON object into {language} ({target_locale}). Return "
                         "one flat JSON object with exactly the same keys. Keys are immutable field IDs: "
                         "never rename, add, remove, merge, split, or reorder them. Translate each value "
                         "independently. Never infer or substitute ingredients or actions. Preserve every "

@@ -689,6 +689,44 @@ def test_translation_rejects_changed_structure(monkeypatch: pytest.MonkeyPatch) 
         )
 
 
+@pytest.mark.parametrize(("locale", "language"), [("id", "Indonesian"), ("my", "Burmese")])
+def test_translation_names_the_language(
+    monkeypatch: pytest.MonkeyPatch, locale: str, language: str
+) -> None:
+    sent: dict = {}
+
+    def fake_post(*_args, **kwargs):
+        sent.update(kwargs["json"])
+        return SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {"choices": [{"message": {"content": sent["messages"][1]["content"]}}]},
+        )
+
+    monkeypatch.setattr(extract.httpx, "post", fake_post)
+    extract._translate_assessment(
+        SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4-flash"),
+        RecipeAssessment(
+            title="Soup", ingredients=["water"], steps=["Boil."], sufficient=True, sourceLanguage="en"
+        ),
+        locale,
+    )
+
+    assert f"into {language} ({locale})" in sent["messages"][0]["content"]
+
+
+def test_schema_takes_the_first_of_several_authors() -> None:
+    payload = {
+        "@type": "Recipe",
+        "name": "Soup",
+        "recipeIngredient": ["water"],
+        "recipeInstructions": ["Boil."],
+        "author": [{"@type": "Person", "name": "Ana"}, {"@type": "Person", "name": "Ben"}],
+    }
+    html = f'<script type="application/ld+json">{json.dumps(payload)}</script>'
+
+    assert extract_recipe_schema(html).sourceName == "Ana"
+
+
 def test_subtitle_choice_prefers_declared_language() -> None:
     metadata = {
         "language": "ms",

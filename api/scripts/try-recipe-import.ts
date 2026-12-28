@@ -16,6 +16,7 @@ import { createFamily, removeFamily } from '../src/services/families.js';
 import { createProfile, updateProfile } from '../src/services/profile.js';
 import {
   createRecipeImport,
+  getRecipe,
   getRecipeImport,
   recipeWorkerFromEnv,
 } from '../src/services/recipes.js';
@@ -47,7 +48,8 @@ async function importOne(url: string) {
     found = await getRecipeImport(db, userId, result.jobId);
   }
 
-  const { job, recipe, sections } = found;
+  const { job } = found;
+  const recipe = await getRecipe(db, userId, job.recipeId);
   console.log(
     JSON.stringify(
       {
@@ -57,7 +59,6 @@ async function importOne(url: string) {
         error: job.lastErrorCode,
         attempts: job.attemptCount,
         recipe,
-        sections,
       },
       null,
       2,
