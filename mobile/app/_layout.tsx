@@ -105,8 +105,8 @@ export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <QueryClientProvider client={queryClient}>
-        <View style={styles.app}>
-          <SafeAreaProvider>
+        <SafeAreaProvider>
+          <View style={styles.app}>
             <ApiTokenBridge />
             <StatusBar style="dark" />
             <Stack
@@ -120,8 +120,8 @@ export default function RootLayout() {
               <Stack.Screen name="onboarding" />
               <Stack.Screen name="invite/[token]" />
             </Stack>
-          </SafeAreaProvider>
-        </View>
+          </View>
+        </SafeAreaProvider>
       </QueryClientProvider>
     </ClerkProvider>
   );
