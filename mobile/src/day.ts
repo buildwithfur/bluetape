@@ -1,7 +1,7 @@
 import type { FamilyMember, Routine, SyncResponse, Task } from '@bluetape/core/contracts';
 import { nextDueDate, type Schedule } from '@bluetape/core/schedule';
 import type { Person } from './components/people';
-import { WEEKDAYS } from './dates';
+import { addDays, WEEKDAYS } from './dates';
 import { plainText } from './text';
 
 export type WorkKind = 'task' | 'routine';
@@ -89,6 +89,22 @@ export function nextDay(item: Pick<WorkItem, 'schedule' | 'dueDate'>, today: str
 export function byNextDay(items: WorkItem[], today: string): WorkItem[] {
   return [...items].sort(
     (a, b) => nextDay(a, today).localeCompare(nextDay(b, today)) || byTime(a, b),
+  );
+}
+
+/** What comes up first after `day`, and when. */
+export function nextAfter(items: WorkItem[], day: string): { item: WorkItem; date: string } | null {
+  const upcoming = items.flatMap((item) => {
+    if (item.paused) return [];
+    const date = item.schedule
+      ? nextDueDate(item.schedule, addDays(day, 1))
+      : item.dueDate && item.dueDate > day
+        ? item.dueDate
+        : null;
+    return date ? [{ item, date }] : [];
+  });
+  return (
+    upcoming.sort((a, b) => a.date.localeCompare(b.date) || byTime(a.item, b.item))[0] ?? null
   );
 }
 

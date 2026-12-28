@@ -12,10 +12,10 @@ interface DayView {
   /** Whose work is on show; null until someone chooses. */
   who: string | null;
   showWho: (who: string) => void;
-  /** The key of work that was just saved, while its row is lit. */
-  lit: string | null;
+  /** The keys of work that was just saved, while its rows are lit. */
+  lit: string[];
   /** Shows saved work on its own day. */
-  land: (key: string, day: string | null) => void;
+  land: (keys: string[], day: string | null) => void;
   dim: () => void;
 }
 
@@ -25,23 +25,23 @@ const DayViewContext = createContext<DayView | null>(null);
 export function DayViewProvider({ children }: { children: ReactNode }) {
   const [day, setDay] = useState<string | null>(null);
   const [who, setWho] = useState<string | null>(null);
-  const [lit, setLit] = useState<string | null>(null);
+  const [lit, setLit] = useState<string[]>([]);
 
   const value = useMemo<DayView>(
     () => ({
       day,
       showDay: (next) => {
         setDay(next);
-        setLit(null);
+        setLit([]);
       },
       who,
       showWho: setWho,
       lit,
-      land: (key, next) => {
+      land: (keys, next) => {
         setDay(next);
-        setLit(key);
+        setLit(keys);
       },
-      dim: () => setLit(null),
+      dim: () => setLit([]),
     }),
     [day, who, lit],
   );

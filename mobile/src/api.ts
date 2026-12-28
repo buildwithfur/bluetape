@@ -601,39 +601,58 @@ export interface WorkInput {
  * different tables, so switching between them adds the new one before the old
  * one goes: a failure part-way leaves a double, never a loss.
  */
+async function saveWork({
+  existing,
+  input,
+}: {
+  existing?: { kind: WorkKind; id: string };
+  input: WorkInput;
+}): Promise<WorkItem> {
+  const { title, note, assigneeId, timeOfDay, dueDate, schedule } = input;
+  const kind: WorkKind = schedule ? 'routine' : 'task';
+  const body = schedule
+    ? {
+        title,
+        description: note,
+        assigneeId,
+        timeOfDay,
+        frequency: schedule.frequency,
+        daysOfWeek: schedule.daysOfWeek,
+        dayOfMonth: schedule.dayOfMonth,
+      }
+    : { title, note, assigneeId, timeOfDay, dueDate };
+  const path = `/api/v1/${kind}s`;
+  const saved =
+    existing?.kind === kind
+      ? await apiClient.patch<Task | Routine>(`${path}/${encodeURIComponent(existing.id)}`, body)
+      : await apiClient.post<Task | Routine>(path, body);
+  if (existing && existing.kind !== kind) await removeWork(existing);
+  return schedule ? routineItem(saved as Routine) : taskItem(saved as Task);
+}
+
 export function useSaveWork() {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationFn: saveWork,
+    onSettled: () => refreshWork(queryClient),
+  });
+}
+
+/**
+ * Adds several pieces of work, one after another. `onSaved` hears of each, so
+ * that trying again after a failure part-way adds only the rest.
+ */
+export function useAddWork() {
+  const queryClient = useQueryClient();
+  return useMutation({
     mutationFn: async ({
-      existing,
-      input,
+      inputs,
+      onSaved,
     }: {
-      existing?: { kind: WorkKind; id: string };
-      input: WorkInput;
-    }): Promise<WorkItem> => {
-      const { title, note, assigneeId, timeOfDay, dueDate, schedule } = input;
-      const kind: WorkKind = schedule ? 'routine' : 'task';
-      const body = schedule
-        ? {
-            title,
-            description: note,
-            assigneeId,
-            timeOfDay,
-            frequency: schedule.frequency,
-            daysOfWeek: schedule.daysOfWeek,
-            dayOfMonth: schedule.dayOfMonth,
-          }
-        : { title, note, assigneeId, timeOfDay, dueDate };
-      const path = `/api/v1/${kind}s`;
-      const saved =
-        existing?.kind === kind
-          ? await apiClient.patch<Task | Routine>(
-              `${path}/${encodeURIComponent(existing.id)}`,
-              body,
-            )
-          : await apiClient.post<Task | Routine>(path, body);
-      if (existing && existing.kind !== kind) await removeWork(existing);
-      return schedule ? routineItem(saved as Routine) : taskItem(saved as Task);
+      inputs: WorkInput[];
+      onSaved: (saved: WorkItem, index: number) => void;
+    }) => {
+      for (const [index, input] of inputs.entries()) onSaved(await saveWork({ input }), index);
     },
     onSettled: () => refreshWork(queryClient),
   });

@@ -16,6 +16,7 @@ import {
 import { useBarRoom } from '../../../src/bar';
 import { WeekStrip } from '../../../src/components/Calendar';
 import { Segments } from '../../../src/components/Choices';
+import { Empty } from '../../../src/components/Empty';
 import { FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { useBringIntoView, type Lit } from '../../../src/components/Lit';
@@ -234,7 +235,7 @@ function WeekView({
           })}
         </View>
       ))}
-      {dishes.length === 0 ? <Text style={styles.nothing}>{t('today.nothingPlanned')}</Text> : null}
+      {dishes.length === 0 ? <Text style={styles.nothing}>{t('meals.none')}</Text> : null}
       {lines.length > 0 ? <IngredientsCard key={week[0]} lines={lines} /> : null}
     </>
   );
@@ -330,6 +331,19 @@ export default function MealsScreen() {
       ) : null;
     }
     if (!dishes.data || !me) return null;
+    if (view === 'day' && dishes.data.length === 0) {
+      return (
+        <Empty drawing="meals" title={t('meals.none')}>
+          <SmallButton
+            tone="accent"
+            label={t('meals.add')}
+            onPress={() =>
+              router.push({ pathname: '/meals/dish', params: { date, meal: 'dinner' } })
+            }
+          />
+        </Empty>
+      );
+    }
     return view === 'day' ? (
       <DayView
         date={date}
