@@ -369,5 +369,6 @@
   "link.suggestions": "Links",
   "link.note": "Note",
   "link.rule": "House rule",
-  "link.recipe": "Recipe"
+  "link.recipe": "Recipe",
+  "common.deleted": "{{name}} deleted"
 }

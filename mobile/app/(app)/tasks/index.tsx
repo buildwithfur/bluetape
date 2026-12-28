@@ -15,6 +15,7 @@ import { byNextDay, groupByPerson, scheduleDays, type WorkItem } from '../../../
 import { EVERYONE, NOBODY } from '../../../src/dayView';
 import { useScheduleText } from '../../../src/schedule';
 import { noteSummary } from '../../../src/text';
+import { RowWords } from '../../../src/components/LinkedWords';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 
 function WorkRow({ item, tape, today }: { item: WorkItem; tape?: Tape; today: string }) {
@@ -45,7 +46,9 @@ function WorkRow({ item, tape, today }: { item: WorkItem; tape?: Tape; today: st
       style={styles.row}
     >
       <View style={[ui.rowText, item.paused && styles.dim]}>
-        <Text style={styles.title}>{item.title}</Text>
+        <Text style={styles.title}>
+          <RowWords source={item.storedTitle} color={colors.ink} />
+        </Text>
         {note ? (
           <Text numberOfLines={1} style={type.meta}>
             {note}

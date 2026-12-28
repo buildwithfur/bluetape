@@ -369,5 +369,6 @@
   "link.suggestions": "Tautan",
   "link.note": "Catatan",
   "link.rule": "Aturan rumah",
-  "link.recipe": "Resep"
+  "link.recipe": "Resep",
+  "common.deleted": "{{name}} dihapus"
 }

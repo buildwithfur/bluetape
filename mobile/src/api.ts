@@ -47,11 +47,12 @@ import {
 } from '@bluetape/core/contracts/translations';
 import type { Schedule } from '@bluetape/core/schedule';
 import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
+import { groceryCount, grocerySize } from '@bluetape/core/contracts/grocery';
 import { todayInSingapore } from './dates';
-import { countOf } from './shopping';
 import { fieldKey } from './recipeLanguage';
 import { shoppingName } from './shopping';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
+import { runUnlessUndone, settleUndo } from './undo';
 
 /**
  * Mobile API client.
@@ -97,14 +98,19 @@ async function remove(path: string): Promise<void> {
 
 /**
  * Takes a row off its list at the tap. It stays hidden while it is being deleted,
- * also from a refresh that started earlier, and comes back only if that fails.
+ * also from a refresh that started earlier, and comes back only if that fails or
+ * is undone. `removeRow` gives false then.
  */
-function useRemoveRow(listKey: string, rowPath: (id: string) => string) {
+function useRemoveRow<T extends { id: string }>(
+  listKey: string,
+  removeRow: (row: T) => Promise<boolean | void>,
+) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['remove', listKey],
-    mutationFn: (id: string) => remove(rowPath(id)),
-    onSuccess: async (_done, id) => {
+    mutationFn: removeRow,
+    onSuccess: async (removed, { id }) => {
+      if (removed === false) return;
       // A list read before the deletion would bring the row back.
       await queryClient.cancelQueries({ queryKey: [listKey] });
       queryClient.setQueriesData<Array<{ id: string }>>({ queryKey: [listKey] }, (rows) =>
@@ -120,9 +126,19 @@ function useRemoveRow(listKey: string, rowPath: (id: string) => string) {
 function useKeptRows<T extends { id: string }>(listKey: string) {
   const leaving = useMutationState({
     filters: { mutationKey: ['remove', listKey], status: 'pending' },
-    select: ({ state }) => state.variables,
+    select: ({ state }) => (state.variables as T).id,
   });
   return (rows: T[]) => rows.filter(({ id }) => !leaving.includes(id));
+}
+
+/** The rows of a list that could not be deleted the last time that was tried. */
+function useNotRemoved(listKey: string): string[] {
+  const tries = useMutationState({
+    filters: { mutationKey: ['remove', listKey] },
+    select: ({ state }) => ({ id: (state.variables as { id: string }).id, status: state.status }),
+  });
+  const last = new Map(tries.map(({ id, status }) => [id, status]));
+  return [...last].filter(([, status]) => status === 'error').map(([id]) => id);
 }
 
 /** Authenticated file URL; the binary is family-scoped by the API. */
@@ -698,6 +714,14 @@ export function useToggleGroceryBought() {
 /** One more or one less. The number moves at once and the server has the last word. */
 export function useAdjustGroceryCount() {
   const queryClient = useQueryClient();
+  const show = (id: string, delta: number) =>
+    queryClient.setQueriesData<GroceryItem[]>({ queryKey: ['shopping'] }, (rows) =>
+      rows?.map((row) =>
+        row.id === id
+          ? { ...row, count: Math.max(1, groceryCount(row) + delta), quantity: grocerySize(row) }
+          : row,
+      ),
+    );
   return useMutation({
     // In order, so quick taps all count.
     scope: { id: 'grocery-count' },
@@ -707,13 +731,10 @@ export function useAdjustGroceryCount() {
       }),
     onMutate: async ({ id, delta }) => {
       await queryClient.cancelQueries({ queryKey: ['shopping'] });
-      queryClient.setQueriesData<GroceryItem[]>({ queryKey: ['shopping'] }, (rows) =>
-        rows?.map((row) =>
-          row.id === id
-            ? { ...row, count: Math.max(1, countOf(row) + delta), quantity: null }
-            : row,
-        ),
-      );
+      show(id, delta);
+    },
+    onError: (_error, { id, delta }) => {
+      show(id, -delta);
     },
     onSettled: () => {
       // Another tap is still on its way: its answer would be stale here.
@@ -724,8 +745,19 @@ export function useAdjustGroceryCount() {
   });
 }
 
+const removeGroceryItem = (id: string) =>
+  remove(`/api/v1/grocery-items/${encodeURIComponent(id)}`);
+
 export const useRemoveGroceryItem = () =>
-  useRemoveRow('shopping', (itemId) => `/api/v1/grocery-items/${encodeURIComponent(itemId)}`);
+  useRemoveRow('shopping', ({ id }: { id: string }) => removeGroceryItem(id));
+
+/** Deletes once the time to undo it is over. It is off the list from the start. */
+export const useDropGroceryItem = () =>
+  useRemoveRow('shopping', ({ id, name }: { id: string; name: string }) =>
+    runUnlessUndone(name, () => removeGroceryItem(id)),
+  );
+
+export const useGroceryNotDeleted = () => useNotRemoved('shopping');
 
 // ─── Links ─────────────────────────────────────────────────────────────
 
@@ -776,10 +808,13 @@ export function useRemovePage() {
 export function useAddLinesToShopping() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (lines: string[]) =>
-      apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', {
+    mutationFn: async (lines: string[]) => {
+      // The server skips what is on the list, so a deleted item has to be gone first.
+      await settleUndo();
+      return apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', {
         names: lines.map(shoppingName).filter(Boolean).slice(0, 300),
-      }),
+      });
+    },
     onSuccess: (added) => {
       queryClient.setQueriesData<GroceryItem[]>(
         { queryKey: ['shopping'] },
@@ -983,7 +1018,9 @@ export const useLinkRecipe = () =>
   );
 
 export const useRemoveDish = () =>
-  useRemoveRow('planned-dishes', (dishId) => `${PLANNED_DISHES}/${encodeURIComponent(dishId)}`);
+  useRemoveRow('planned-dishes', ({ id }: { id: string }) =>
+    remove(`${PLANNED_DISHES}/${encodeURIComponent(id)}`),
+  );
 
 export const useResetPlan = () =>
   useChangePlan((range: DateRange) =>

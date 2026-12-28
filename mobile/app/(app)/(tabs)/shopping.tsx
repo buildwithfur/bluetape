@@ -13,23 +13,27 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
+import { groceryCount, grocerySize, MAX_GROCERY_COUNT } from '@bluetape/core/contracts/grocery';
 import {
   useAddGroceryItem,
   useAdjustGroceryCount,
+  useDropGroceryItem,
+  useGroceryNotDeleted,
   useMembers,
-  useRemoveGroceryItem,
   useShopping,
   useSync,
   useToggleGroceryBought,
 } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
-import { Ask } from '../../../src/components/form';
+import { LinkedWords } from '../../../src/components/LinkedWords';
 import { LinkSuggestions } from '../../../src/components/LinkSuggestions';
 import { LitView, type Lit } from '../../../src/components/Lit';
+import { SwipeAway } from '../../../src/components/SwipeAway';
+import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { useLinkedText } from '../../../src/linkedText';
-import { countOf, inListOrder, quantityOf } from '../../../src/shopping';
-import { plainText, tallText } from '../../../src/text';
+import { inListOrder } from '../../../src/shopping';
+import { plainText, tallText, textParts } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
 
@@ -37,104 +41,79 @@ function ItemRow({
   item,
   addedBy,
   canDelete,
-  open,
-  onOpen,
+  notDeleted,
+  onDelete,
+  onSwiping,
   lit,
 }: {
   item: GroceryItem;
   addedBy?: string;
   canDelete: boolean;
-  open: boolean;
-  onOpen: (open: boolean) => void;
+  /** Deleting it was tried, and failed. */
+  notDeleted: boolean;
+  onDelete: (item: { id: string; name: string }) => void;
+  onSwiping: (swiping: boolean) => void;
   lit?: Lit;
 }) {
   const { t } = useTranslation();
   const toggleBought = useToggleGroceryBought();
   const adjust = useAdjustGroceryCount();
-  const remove = useRemoveGroceryItem();
-  const [asking, setAsking] = useState(false);
   const bought = item.status === 'bought';
   const name = plainText(item.name);
-  const canOpen = canDelete || !bought;
-  const isOpen = open && canOpen;
-  const failed = toggleBought.isError || adjust.isError;
-  const failure = remove.isError
+  const drop = () => onDelete({ id: item.id, name });
+  const about = [grocerySize(item), addedBy && t('shopping.addedBy', { name: addedBy })]
+    .filter(Boolean)
+    .join(' · ');
+  const failure = notDeleted
     ? t('shopping.deleteFailed')
-    : failed
+    : toggleBought.isError || adjust.isError
       ? t('shopping.updateFailed')
       : null;
 
   return (
     <LitView lit={lit} style={styles.item}>
-      <View style={styles.line}>
-        <CheckCircle
-          checked={bought}
-          label={t(bought ? 'today.markNotDone' : 'today.markDone', { title: name })}
-          onPress={() => {
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-            toggleBought.mutate(item);
-          }}
-        />
-        <Pressable
-          accessibilityRole={canOpen ? 'button' : undefined}
-          accessibilityState={canOpen ? { expanded: isOpen } : undefined}
-          disabled={!canOpen}
-          onPress={() => {
-            setAsking(false);
-            onOpen(!isOpen);
-          }}
-          style={styles.open}
-        >
-          <View style={ui.rowText}>
-            <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>{name}</Text>
-            {addedBy ? (
-              <Text style={type.meta}>{t('shopping.addedBy', { name: addedBy })}</Text>
-            ) : null}
-          </View>
-          {isOpen && !bought ? null : (
-            <Text style={[styles.quantity, bought && ui.done]}>{quantityOf(item)}</Text>
-          )}
-        </Pressable>
-      </View>
-      {isOpen && asking ? (
-        <View style={styles.more}>
-          <Ask
-            question={t('task.deleteConfirm', { title: name })}
-            confirm={t('action.delete')}
-            busy={remove.isPending}
-            onKeep={() => setAsking(false)}
-            onConfirm={() => remove.mutate(item.id)}
+      <SwipeAway enabled={canDelete} onSwiping={onSwiping} onAway={drop}>
+        <View style={styles.line}>
+          <CheckCircle
+            checked={bought}
+            label={t(bought ? 'today.markNotDone' : 'today.markDone', { title: name })}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+              toggleBought.mutate(item);
+            }}
           />
-        </View>
-      ) : isOpen ? (
-        <View style={[styles.more, styles.tools]}>
+          <View
+            accessible
+            // A swipe can't be made with a screen reader, so the row says it can be deleted.
+            accessibilityActions={
+              canDelete ? [{ name: 'delete', label: t('action.delete') }] : undefined
+            }
+            onAccessibilityAction={drop}
+            style={[ui.rowText, styles.words]}
+          >
+            <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>
+              {bought ? name : <LinkedWords parts={textParts(item.name)} />}
+            </Text>
+            {about ? <Text style={type.meta}>{about}</Text> : null}
+          </View>
           {bought ? (
-            <View />
+            <Text style={styles.count}>{groceryCount(item)}</Text>
           ) : (
             <Stepper
-              value={quantityOf(item)}
-              atLeast={countOf(item) <= 1}
-              onDecrease={() => adjust.mutate({ id: item.id, delta: -1 })}
-              onIncrease={() => adjust.mutate({ id: item.id, delta: 1 })}
+              value={groceryCount(item)}
+              name={name}
+              min={1}
+              max={MAX_GROCERY_COUNT}
+              onChange={(delta) => adjust.mutate({ id: item.id, delta })}
             />
           )}
-          {canDelete ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${t('action.delete')}: ${name}`}
-              onPress={() => setAsking(true)}
-              style={styles.delete}
-            >
-              <Text style={styles.deleteText}>{t('action.delete')}</Text>
-            </Pressable>
-          ) : null}
         </View>
-      ) : null}
-      {failure ? (
-        <Text accessibilityRole="alert" style={styles.failure}>
-          {failure}
-        </Text>
-      ) : null}
+        {failure ? (
+          <Text accessibilityRole="alert" style={styles.failure}>
+            {failure}
+          </Text>
+        ) : null}
+      </SwipeAway>
     </LitView>
   );
 }
@@ -146,7 +125,9 @@ export default function ShoppingScreen() {
   const members = useMembers(sync.data?.family.id);
   const addItem = useAddGroceryItem();
   const draft = useLinkedText('', 200);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const drop = useDropGroceryItem();
+  const notDeleted = useGroceryNotDeleted();
+  const [swiping, setSwiping] = useState(false);
   const [litId, setLitId] = useState<string | null>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -164,7 +145,6 @@ export default function ShoppingScreen() {
     try {
       const added = await addItem.mutateAsync({ name, count: 1 });
       draft.clear();
-      setOpenId(null);
       setLitId(added.id);
     } catch {
       // The failure shows under the field, with the text still there.
@@ -182,7 +162,7 @@ export default function ShoppingScreen() {
       <PageHeader
         title={t('nav.shopping')}
         right={
-          shopping.data ? <Text style={styles.count}>{t('shopping.toBuy', { count: toBuy })}</Text> : null
+          shopping.data ? <Text style={styles.toBuy}>{t('shopping.toBuy', { count: toBuy })}</Text> : null
         }
       />
       <View style={styles.add}>
@@ -222,6 +202,7 @@ export default function ShoppingScreen() {
 
       <ScrollView
         ref={list}
+        scrollEnabled={!swiping}
         contentContainerStyle={styles.list}
         {...closesKeyboard}
         refreshControl={
@@ -246,8 +227,9 @@ export default function ShoppingScreen() {
               item={item}
               addedBy={others.find((member) => member.userId === item.addedBy)?.displayName}
               canDelete={canDelete(item)}
-              open={item.id === openId}
-              onOpen={(open) => setOpenId(open ? item.id : null)}
+              notDeleted={notDeleted.includes(item.id)}
+              onDelete={drop.mutate}
+              onSwiping={setSwiping}
               lit={
                 item.id === litId
                   ? {
@@ -261,14 +243,15 @@ export default function ShoppingScreen() {
           ))
         )}
       </ScrollView>
+      <UndoBar />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  count: { ...type.body, color: colors.textSecondary },
+  toBuy: { ...type.body, color: colors.textSecondary },
   add: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.page },
-  suggestions: { paddingHorizontal: spacing.page, paddingTop: spacing.sm },
+  suggestions: { paddingTop: spacing.sm },
   input: { flex: 1, minWidth: 0 },
   addButton: {
     width: 52,
@@ -279,18 +262,30 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   list: { paddingTop: 10, paddingBottom: spacing.xl },
-  item: {
+  item: { borderBottomWidth: hairline, borderBottomColor: colors.border },
+  line: {
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     paddingHorizontal: spacing.page,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
   },
-  line: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  open: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  words: { paddingVertical: 8 },
   // In line with the name, past the circle.
-  more: { paddingLeft: 44, paddingBottom: 14 },
-  tools: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  delete: { minHeight: 48, paddingLeft: spacing.md, paddingRight: 4, justifyContent: 'center' },
-  deleteText: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.errorText },
-  failure: { ...type.body, color: colors.errorText, paddingLeft: 44, paddingBottom: 12 },
-  quantity: { fontFamily: fonts.display, fontSize: 20, lineHeight: 25, color: colors.ink },
+  failure: {
+    ...type.button,
+    fontSize: 15,
+    color: colors.errorText,
+    paddingLeft: spacing.page + 44,
+    paddingBottom: 12,
+  },
+  count: {
+    minWidth: 28,
+    marginRight: 40,
+    textAlign: 'center',
+    fontFamily: fonts.display,
+    fontSize: 20,
+    lineHeight: 25,
+    color: colors.textSecondary,
+  },
 });

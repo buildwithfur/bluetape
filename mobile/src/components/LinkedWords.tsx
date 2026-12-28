@@ -1,33 +1,32 @@
 import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLinkTargets } from '../api';
 import { linkPlace } from '../links';
-import type { TextPart } from '../text';
+import { textParts, type TextPart } from '../text';
 import { colors, fonts } from '../theme';
+import { LineIcon } from './LineIcon';
 
 /** Words whose family links and web links open. Goes inside a Text, and takes its style. */
 export function LinkedWords({ parts }: { parts: TextPart[] }) {
   const router = useRouter();
   const targets = useLinkTargets().data;
   return parts.map(({ text, bold, target, url }, index) => {
-    const place = target === undefined ? null : linkPlace(target, text, targets);
-    const linked = url !== undefined || place;
+    const place = target === undefined ? null : linkPlace(target, targets);
+    const open = place
+      ? () => router.push(place.href)
+      : url === undefined
+        ? undefined
+        : () => void Linking.openURL(url).catch(() => undefined);
     return (
       <Text
         key={index}
-        accessibilityRole={linked ? 'link' : undefined}
-        onPress={
-          url !== undefined
-            ? () => void Linking.openURL(url).catch(() => undefined)
-            : place
-              ? () => router.push(place)
-              : undefined
-        }
+        accessibilityRole={open ? 'link' : undefined}
+        onPress={open}
         style={[
           bold && styles.bold,
-          linked && styles.link,
-          place?.pathname === '/notes/new' && styles.missing,
+          target !== undefined && styles.gone,
+          open && styles.link,
         ]}
       >
         {text}
@@ -36,8 +35,28 @@ export function LinkedWords({ parts }: { parts: TextPart[] }) {
   });
 }
 
+/** A title in a row that opens the task itself: links only show what they are. */
+export function RowWords({ source, color }: { source: string; color: string }) {
+  const targets = useLinkTargets().data;
+  return textParts(source).map(({ text, target }, index) => {
+    const place = target === undefined ? null : linkPlace(target, targets);
+    return (
+      <Text key={index}>
+        {place ? (
+          <View style={styles.icon}>
+            <LineIcon name={place.icon} size={17} color={color} />
+          </View>
+        ) : null}
+        {text}
+      </Text>
+    );
+  });
+}
+
 const styles = StyleSheet.create({
   bold: { fontFamily: fonts.sansBold },
-  link: { color: colors.accentText, textDecorationLine: 'underline' },
-  missing: { textDecorationStyle: 'dashed' },
+  gone: { color: colors.textSecondary },
+  link: { color: colors.accent, textDecorationLine: 'underline' },
+  // Drops it onto the line the letters stand on.
+  icon: { paddingRight: 3, transform: [{ translateY: 3 }] },
 });

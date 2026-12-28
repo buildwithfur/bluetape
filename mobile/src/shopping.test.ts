@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroceryItem } from '@bluetape/core/contracts';
-import { countOf, inListOrder, quantityOf, waitingItem } from './shopping';
+import { inListOrder, waitingItem } from './shopping';
 
 const item = (values: Partial<GroceryItem>) =>
   ({ id: 'i', status: 'pending', count: 1, quantity: null, createdAt: 0, ...values }) as GroceryItem;
@@ -20,16 +20,7 @@ describe('shopping list', () => {
     const milk = item({ id: 'milk', name: 'Milk', status: 'bought' });
     expect(waitingItem([eggs, milk], ' eggs, 6 ')?.id).toBe('eggs');
     expect(waitingItem([eggs, milk], 'Milk')).toBeUndefined();
-  });
-
-  it('shows the count, or the older text quantity', () => {
-    expect(quantityOf(item({ count: 6 }))).toBe('6');
-    expect(quantityOf(item({ count: null }))).toBe('1');
-    expect(quantityOf(item({ count: null, quantity: '2 kg' }))).toBe('2 kg');
-  });
-
-  it('counts from the older text quantity', () => {
-    expect(countOf(item({ count: null, quantity: '2 kg' }))).toBe(2);
-    expect(countOf(item({ count: null, quantity: 'some' }))).toBe(1);
+    const linked = item({ id: 'stock', name: 'Stock for [[recipe:r1|Stew]]' });
+    expect(waitingItem([linked], 'stock for stew')?.id).toBe('stock');
   });
 });

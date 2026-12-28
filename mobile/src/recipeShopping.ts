@@ -44,7 +44,7 @@ export function useRecipeShopping(lines: string[]) {
       if (moving.some((other) => other.index === index)) return;
       const item = itemOf(index);
       setMoving((moves) => [...moves, { index, on: !item }]);
-      await run(() => (item ? remove.mutateAsync(item.id) : add.mutateAsync([lines[index]!])));
+      await run(() => (item ? remove.mutateAsync(item) : add.mutateAsync([lines[index]!])));
       setMoving((moves) => moves.filter((other) => other.index !== index));
     },
     addAll: async () => {

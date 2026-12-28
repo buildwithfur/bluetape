@@ -369,5 +369,6 @@
   "link.suggestions": "လင့်ခ်များ",
   "link.note": "မှတ်စု",
   "link.rule": "အိမ်စည်းမျဉ်း",
-  "link.recipe": "ဟင်းချက်နည်း"
+  "link.recipe": "ဟင်းချက်နည်း",
+  "common.deleted": "{{name}} ကို ဖျက်ပြီးပါပြီ"
 }

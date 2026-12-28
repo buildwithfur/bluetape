@@ -134,7 +134,6 @@ export function TaskForm({
             returnKeyType="done"
             style={[ui.input, styles.name]}
           />
-          <LinkSuggestions field={title} />
         </Group>
 
         <Group label={t('task.who')}>
@@ -247,10 +246,11 @@ export function TaskForm({
             textAlignVertical="top"
             style={[ui.input, styles.note]}
           />
-          <LinkSuggestions field={note} />
         </Group>
       </ScrollView>
 
+      <LinkSuggestions field={title} />
+      <LinkSuggestions field={note} />
       <View style={styles.footer}>
         <FormError message={error} />
         <PillButton

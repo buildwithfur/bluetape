@@ -111,7 +111,7 @@ function DayView({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('meals.removeDish', { name: dish.name })}
-            onPress={() => remove.mutate(dish.id)}
+            onPress={() => remove.mutate(dish)}
             style={styles.icon}
           >
             <LineIcon name="close" size={20} color={colors.textSecondary} />

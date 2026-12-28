@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
+import { RowWords } from './LinkedWords';
 import { useScheduleText } from '../schedule';
 import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
@@ -67,7 +68,12 @@ export function DayRow({
       <CheckCircle {...toggle} />
       <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.open}>
         <View style={ui.rowText}>
-          <Text style={[ui.rowTitle, item.done && ui.done]}>{item.title}</Text>
+          <Text style={[ui.rowTitle, item.done && ui.done]}>
+            <RowWords
+              source={item.storedTitle}
+              color={item.done ? colors.textSecondary : colors.ink}
+            />
+          </Text>
           {timing ? <Text style={type.meta}>{timing}</Text> : null}
         </View>
         {item.time ? <ClockTime time={item.time} done={item.done} /> : null}
@@ -146,7 +152,9 @@ export function TapeStrip({
             <Text style={styles.stripHalf}> {time.half}</Text>
           </Text>
           <View style={ui.rowText}>
-            <Text style={[styles.stripTitle, text, item.done && styles.struck]}>{item.title}</Text>
+            <Text style={[styles.stripTitle, text, item.done && styles.struck]}>
+              <RowWords source={item.storedTitle} color={tape.on} />
+            </Text>
             {detail ? (
               <Text numberOfLines={2} style={[styles.stripDetail, text]}>
                 {detail}

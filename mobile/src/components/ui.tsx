@@ -6,8 +6,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type StyleProp,
-  type ViewStyle,
 } from 'react-native';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { LineIcon, type LineIconName } from './LineIcon';
@@ -125,40 +123,51 @@ export function CheckCircle({
   );
 }
 
+/** A number with − and + beside it, small enough for a row. */
 export function Stepper({
   value,
-  atLeast,
-  onDecrease,
-  onIncrease,
+  name,
+  min,
+  max,
+  onChange,
 }: {
-  value: string;
-  atLeast: boolean;
-  onDecrease: () => void;
-  onIncrease: () => void;
+  value: number;
+  /** What is counted, for screen readers. */
+  name: string;
+  min: number;
+  max: number;
+  onChange: (delta: 1 | -1) => void;
 }) {
   const { t } = useTranslation();
+  const button = (icon: 'remove' | 'add', label: string, delta: 1 | -1, atEnd: boolean) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: atEnd }}
+      disabled={atEnd}
+      onPress={() => onChange(delta)}
+      style={styles.stepperTouch}
+    >
+      {({ pressed }) => (
+        <View
+          style={[
+            styles.stepperButton,
+            pressed && { backgroundColor: colors.border },
+            atEnd && styles.faded,
+          ]}
+        >
+          <LineIcon name={icon} size={18} weight={2.4} />
+        </View>
+      )}
+    </Pressable>
+  );
   return (
     <View style={styles.stepper}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('shopping.decreaseQuantity')}
-        disabled={atLeast}
-        onPress={onDecrease}
-        style={[styles.stepperButton, atLeast && styles.faded]}
-      >
-        <LineIcon name="remove" size={24} />
-      </Pressable>
+      {button('remove', `${t('shopping.decreaseQuantity')}: ${name}`, -1, value <= min)}
       <Text accessibilityLiveRegion="polite" style={styles.stepperCount}>
         {value}
       </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('shopping.increaseQuantity')}
-        onPress={onIncrease}
-        style={styles.stepperButton}
-      >
-        <LineIcon name="add" size={24} />
-      </Pressable>
+      {button('add', `${t('shopping.increaseQuantity')}: ${name}`, 1, value >= max)}
     </View>
   );
 }
@@ -288,22 +297,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  stepper: { flexDirection: 'row', alignItems: 'center', marginRight: -4 },
+  stepperTouch: { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' },
   stepperButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.backgroundAlt,
   },
   faded: { opacity: 0.4 },
   stepperCount: {
-    minWidth: 44,
+    minWidth: 28,
     textAlign: 'center',
     fontFamily: fonts.display,
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 20,
+    lineHeight: 25,
+    fontVariant: ['tabular-nums'],
     color: colors.ink,
   },
   state: {

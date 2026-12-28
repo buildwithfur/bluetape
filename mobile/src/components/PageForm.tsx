@@ -149,7 +149,6 @@ export function PageForm({
             textAlignVertical="top"
             style={[ui.input, styles.text]}
           />
-          <LinkSuggestions field={content} />
           <View style={styles.marks}>
             <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
             <SmallButton label={t('page.list')} onPress={() => mark('list')} />
@@ -165,6 +164,7 @@ export function PageForm({
         )}
       </ScrollView>
 
+      <LinkSuggestions field={content} />
       {leaving ? (
         <View style={[styles.footer, styles.leaving]}>
           <Ask
