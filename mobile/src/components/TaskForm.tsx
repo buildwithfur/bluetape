@@ -19,7 +19,7 @@ import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
 import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
-import { LinkSuggestions } from './LinkSuggestions';
+import { LinkPicker } from './LinkPicker';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
@@ -112,6 +112,8 @@ export function TaskForm({
     }
   };
 
+  // While something is being looked up, only its field and the matches show.
+  const asking = title.asking || note.asking;
   const who = [
     ...people.map((person) => ({
       ...person,
@@ -126,141 +128,151 @@ export function TaskForm({
       <ModalHeader title={t(item ? 'task.edit' : 'task.add')} onClose={() => router.back()} />
 
       <FormScroll contentStyle={styles.form}>
-        <Group label={t('task.title')}>
-          <TextInput
-            {...title.input}
-            accessibilityLabel={t('task.title')}
-            autoFocus={!item}
-            returnKeyType="done"
-            style={[ui.input, styles.name]}
-          />
-        </Group>
-
-        <Group label={t('task.who')}>
-          <View style={styles.people}>
-            {who.map((person) => {
-              const selected = person.userId === assigneeId;
-              return (
-                <Pressable
-                  key={person.userId ?? 'nobody'}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={person.name}
-                  onPress={() => setAssigneeId(person.userId)}
-                  style={[
-                    styles.person,
-                    { flexBasis: who.length === 5 ? '17%' : '22%' },
-                    selected && styles.personSelected,
-                  ]}
-                >
-                  <RollAvatar label={person.label} tape={person.tape} size={42} />
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    style={styles.personName}
-                  >
-                    {person.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Group>
-
-        <Group
-          label={t('task.day')}
-          value={
-            schedule
-              ? repeat === 'weekly'
-                ? scheduleText(schedule)
-                : undefined
-              : date
-                ? dayAndDate(date, i18n.language)
-                : undefined
-          }
-        >
-          {canRepeat ? (
-            <Choices
-              value={repeat}
-              onChange={setRepeat}
-              options={[
-                { value: 'once', label: t('repeat.once') },
-                { value: 'daily', label: t('repeat.daily') },
-                { value: 'weekly', label: t('repeat.weekly') },
-                { value: 'monthly', label: t('repeat.monthly') },
-              ]}
+        {note.asking ? null : (
+          <Group label={t('task.title')}>
+            <TextInput
+              {...title.input}
+              accessibilityLabel={t('task.title')}
+              autoFocus={!item}
+              returnKeyType="done"
+              style={[ui.input, styles.name]}
             />
-          ) : null}
-          {repeat === 'once' ? (
-            <MonthCalendar selected={date} today={today} from={today} onPick={setDate} />
-          ) : null}
-          {repeat === 'weekly' ? (
-            <View style={styles.weekdays}>
-              <WeekdayCircles days={weekdays} tape={tape} size={44} onToggle={toggleWeekday} />
-            </View>
-          ) : null}
-          {repeat === 'monthly' ? (
-            <StepRow
-              less={t('repeat.earlierDay')}
-              more={t('repeat.laterDay')}
-              onLess={() => setMonthDay(Math.max(1, monthDay - 1))}
-              onMore={() => setMonthDay(Math.min(31, monthDay + 1))}
-            >
-              <Text accessibilityLiveRegion="polite" style={styles.monthDay}>
-                {t('repeat.dayNumber', { day: monthDay })}
-              </Text>
-            </StepRow>
-          ) : null}
-        </Group>
+            <LinkPicker field={title} />
+          </Group>
+        )}
 
-        <Group label={t('task.time')}>
-          <Choices
-            value={timed ? 'timed' : 'any'}
-            onChange={(value) => setTimed(value === 'timed')}
-            options={[
-              { value: 'any', label: t('today.anyTime') },
-              { value: 'timed', label: t('task.atTime') },
-            ]}
-          />
-          {timed ? (
-            <StepRow
-              less={t('task.earlier')}
-              more={t('task.later')}
-              onLess={() => setTime((value) => shiftTime(value, -15))}
-              onMore={() => setTime((value) => shiftTime(value, 15))}
-            >
-              <Text accessibilityLiveRegion="polite" style={styles.time}>
-                {clock.clock}
-                <Text style={styles.half}>{clock.half}</Text>
-              </Text>
-            </StepRow>
-          ) : null}
-        </Group>
+        {asking ? null : (
+          <>
+            <Group label={t('task.who')}>
+              <View style={styles.people}>
+                {who.map((person) => {
+                  const selected = person.userId === assigneeId;
+                  return (
+                    <Pressable
+                      key={person.userId ?? 'nobody'}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={person.name}
+                      onPress={() => setAssigneeId(person.userId)}
+                      style={[
+                        styles.person,
+                        { flexBasis: who.length === 5 ? '17%' : '22%' },
+                        selected && styles.personSelected,
+                      ]}
+                    >
+                      <RollAvatar label={person.label} tape={person.tape} size={42} />
+                      <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.8}
+                        style={styles.personName}
+                      >
+                        {person.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Group>
 
-        <Group label={t('task.note')}>
-          <TextInput
-            {...note.input}
-            accessibilityLabel={t('task.note')}
-            multiline
-            textAlignVertical="top"
-            style={[ui.input, styles.note]}
-          />
-        </Group>
+            <Group
+              label={t('task.day')}
+              value={
+                schedule
+                  ? repeat === 'weekly'
+                    ? scheduleText(schedule)
+                    : undefined
+                  : date
+                    ? dayAndDate(date, i18n.language)
+                    : undefined
+              }
+            >
+              {canRepeat ? (
+                <Choices
+                  value={repeat}
+                  onChange={setRepeat}
+                  options={[
+                    { value: 'once', label: t('repeat.once') },
+                    { value: 'daily', label: t('repeat.daily') },
+                    { value: 'weekly', label: t('repeat.weekly') },
+                    { value: 'monthly', label: t('repeat.monthly') },
+                  ]}
+                />
+              ) : null}
+              {repeat === 'once' ? (
+                <MonthCalendar selected={date} today={today} from={today} onPick={setDate} />
+              ) : null}
+              {repeat === 'weekly' ? (
+                <View style={styles.weekdays}>
+                  <WeekdayCircles days={weekdays} tape={tape} size={44} onToggle={toggleWeekday} />
+                </View>
+              ) : null}
+              {repeat === 'monthly' ? (
+                <StepRow
+                  less={t('repeat.earlierDay')}
+                  more={t('repeat.laterDay')}
+                  onLess={() => setMonthDay(Math.max(1, monthDay - 1))}
+                  onMore={() => setMonthDay(Math.min(31, monthDay + 1))}
+                >
+                  <Text accessibilityLiveRegion="polite" style={styles.monthDay}>
+                    {t('repeat.dayNumber', { day: monthDay })}
+                  </Text>
+                </StepRow>
+              ) : null}
+            </Group>
+
+            <Group label={t('task.time')}>
+              <Choices
+                value={timed ? 'timed' : 'any'}
+                onChange={(value) => setTimed(value === 'timed')}
+                options={[
+                  { value: 'any', label: t('today.anyTime') },
+                  { value: 'timed', label: t('task.atTime') },
+                ]}
+              />
+              {timed ? (
+                <StepRow
+                  less={t('task.earlier')}
+                  more={t('task.later')}
+                  onLess={() => setTime((value) => shiftTime(value, -15))}
+                  onMore={() => setTime((value) => shiftTime(value, 15))}
+                >
+                  <Text accessibilityLiveRegion="polite" style={styles.time}>
+                    {clock.clock}
+                    <Text style={styles.half}>{clock.half}</Text>
+                  </Text>
+                </StepRow>
+              ) : null}
+            </Group>
+          </>
+        )}
+
+        {title.asking ? null : (
+          <Group label={t('task.note')}>
+            <TextInput
+              {...note.input}
+              accessibilityLabel={t('task.note')}
+              multiline
+              textAlignVertical="top"
+              style={[ui.input, styles.note]}
+            />
+            <LinkPicker field={note} />
+          </Group>
+        )}
       </FormScroll>
 
-      <LinkSuggestions field={title} />
-      <LinkSuggestions field={note} />
-      <View style={styles.footer}>
-        <FormError message={error} />
-        <PillButton
-          tone="accent"
-          label={t(item ? 'action.save' : 'action.add')}
-          busy={saveWork.isPending}
-          disabled={!title.text.trim()}
-          onPress={() => void save()}
-        />
-      </View>
+      {asking ? null : (
+        <View style={styles.footer}>
+          <FormError message={error} />
+          <PillButton
+            tone="accent"
+            label={t(item ? 'action.save' : 'action.add')}
+            busy={saveWork.isPending}
+            disabled={!title.text.trim()}
+            onPress={() => void save()}
+          />
+        </View>
+      )}
     </KeyboardScreen>
   );
 }

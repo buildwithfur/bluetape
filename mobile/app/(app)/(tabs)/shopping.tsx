@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,36 +21,43 @@ import {
   useAdjustGroceryCount,
   useDropGroceryItem,
   useGroceryNotDeleted,
-  useMembers,
   useShopping,
   useSync,
   useToggleGroceryBought,
 } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
-import { LinkedWords } from '../../../src/components/LinkedWords';
-import { LinkSuggestions } from '../../../src/components/LinkSuggestions';
+import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
 import { SwipeAway } from '../../../src/components/SwipeAway';
+import { PictureFrame } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { useLinkedText } from '../../../src/linkedText';
-import { useReadGroceries } from '../../../src/reading';
+import { usePictures, type Picture } from '../../../src/pictures';
+import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
 import { inListOrder } from '../../../src/shopping';
-import { plainText, tallText, textParts } from '../../../src/text';
+import { tallText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard, submitForMore } from '../../../src/keyboard';
 
 function ItemRow({
-  item,
-  addedBy,
+  read: { item, name, original },
+  picture,
+  counting,
+  onCount,
+  onOpen,
   canDelete,
   notDeleted,
   onDelete,
   onSwiping,
   lit,
 }: {
-  item: GroceryItem;
-  addedBy?: string;
+  read: ReadGrocery;
+  picture: Picture;
+  /** Its number is being changed. */
+  counting: boolean;
+  onCount: () => void;
+  onOpen: () => void;
   canDelete: boolean;
   /** Deleting it was tried, and failed. */
   notDeleted: boolean;
@@ -61,11 +69,9 @@ function ItemRow({
   const toggleBought = useToggleGroceryBought();
   const adjust = useAdjustGroceryCount();
   const bought = item.status === 'bought';
-  const name = plainText(item.name);
   const drop = () => onDelete({ id: item.id, name });
-  const about = [grocerySize(item), addedBy && t('shopping.addedBy', { name: addedBy })]
-    .filter(Boolean)
-    .join(' · ');
+  const count = groceryCount(item);
+  const about = [original, grocerySize(item)].filter(Boolean).join(' · ');
   const failure = notDeleted
     ? t('shopping.deleteFailed')
     : toggleBought.isError || adjust.isError
@@ -84,25 +90,40 @@ function ItemRow({
               toggleBought.mutate(item);
             }}
           />
-          <View
-            accessible
+          <Pressable
+            accessibilityRole="button"
+            onPress={onOpen}
             // A swipe can't be made with a screen reader, so the row says it can be deleted.
             accessibilityActions={
               canDelete ? [{ name: 'delete', label: t('action.delete') }] : undefined
             }
             onAccessibilityAction={drop}
-            style={[ui.rowText, styles.words]}
+            style={styles.thing}
           >
-            <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>
-              {bought ? name : <LinkedWords parts={textParts(item.name)} />}
-            </Text>
-            {about ? <Text style={type.meta}>{about}</Text> : null}
-          </View>
+            <PictureFrame picture={picture} style={[styles.picture, bought && styles.faded]} />
+            <View style={ui.rowText}>
+              <Text style={[ui.rowTitle, tallText(name, 17), bought && ui.done]}>{name}</Text>
+              {about ? <Text style={[type.meta, tallText(about, 15)]}>{about}</Text> : null}
+            </View>
+          </Pressable>
           {bought ? (
-            <Text style={styles.count}>{groceryCount(item)}</Text>
+            <Text style={[styles.count, styles.countBought]}>{count}</Text>
+          ) : !counting ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t('shopping.quantity')}: ${name}, ${count}`}
+              hitSlop={4}
+              onPress={onCount}
+              style={({ pressed }) => [
+                styles.bubble,
+                pressed && { backgroundColor: colors.border },
+              ]}
+            >
+              <Text style={styles.count}>{count}</Text>
+            </Pressable>
           ) : (
             <Stepper
-              value={groceryCount(item)}
+              value={count}
               name={name}
               min={1}
               max={MAX_GROCERY_COUNT}
@@ -124,19 +145,20 @@ export default function ShoppingScreen() {
   const { t } = useTranslation();
   const shopping = useShopping();
   const sync = useSync();
-  const members = useMembers(sync.data?.family.id);
   const addItem = useAddGroceryItem();
-  const draft = useLinkedText('', 200);
+  const draft = useLinkedText('', 200, { common: false });
   const drop = useDropGroceryItem();
   const notDeleted = useGroceryNotDeleted();
   const [swiping, setSwiping] = useState(false);
+  const router = useRouter();
+  const pictures = usePictures();
+  const [countingId, setCountingId] = useState<string | null>(null);
   const [litId, setLitId] = useState<string | null>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const items = useReadGroceries(inListOrder(shopping.data ?? []));
-  const toBuy = items.filter((item) => item.status === 'pending').length;
-  const others = members.data?.filter((member) => !member.you) ?? [];
+  const toBuy = items.filter(({ item }) => item.status === 'pending').length;
   const canDelete = (item: GroceryItem) =>
     sync.data !== undefined &&
     (sync.data.role !== 'user' || item.addedBy === sync.data.profile.userId);
@@ -164,7 +186,9 @@ export default function ShoppingScreen() {
       <PageHeader
         title={t('nav.shopping')}
         right={
-          shopping.data ? <Text style={styles.toBuy}>{t('shopping.toBuy', { count: toBuy })}</Text> : null
+          shopping.data ? (
+            <Text style={styles.toBuy}>{t('shopping.toBuy', { count: toBuy })}</Text>
+          ) : null
         }
       />
       <View style={styles.add}>
@@ -182,7 +206,10 @@ export default function ShoppingScreen() {
           accessibilityRole="button"
           accessibilityLabel={t('action.add')}
           onPress={() => void add()}
-          style={({ pressed }) => [styles.addButton, pressed && { backgroundColor: colors.accentHover }]}
+          style={({ pressed }) => [
+            styles.addButton,
+            pressed && { backgroundColor: colors.accentHover },
+          ]}
         >
           {addItem.isPending ? (
             <ActivityIndicator color={colors.textOnAccent} />
@@ -191,9 +218,9 @@ export default function ShoppingScreen() {
           )}
         </Pressable>
       </View>
-      {draft.suggestions.length > 0 ? (
+      {draft.asking || draft.linked.length > 0 || draft.matches.length > 0 ? (
         <View style={styles.suggestions}>
-          <LinkSuggestions field={draft} />
+          <LinkPicker field={draft} />
         </View>
       ) : null}
       {addItem.isError ? (
@@ -202,53 +229,61 @@ export default function ShoppingScreen() {
         </Text>
       ) : null}
 
-      <ScrollView
-        ref={list}
-        scrollEnabled={!swiping}
-        contentContainerStyle={styles.list}
-        {...closesKeyboard}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void onRefresh()}
-            tintColor={colors.textTertiary}
-          />
-        }
-      >
-        {!shopping.data ? (
-          <StateView
-            kind={shopping.isPending ? 'loading' : 'error'}
-            onRetry={() => void shopping.refetch()}
-          />
-        ) : items.length === 0 ? (
-          <StateView kind="empty" message={t('shopping.empty')} />
-        ) : (
-          items.map((item) => (
-            <ItemRow
-              key={item.id}
-              item={item}
-              addedBy={others.find((member) => member.userId === item.addedBy)?.displayName}
-              canDelete={canDelete(item)}
-              notDeleted={notDeleted.includes(item.id)}
-              onDelete={(gone) => {
-                // Undo shows at the foot of the screen, where the keyboard would cover it.
-                Keyboard.dismiss();
-                drop.mutate(gone);
-              }}
-              onSwiping={setSwiping}
-              lit={
-                item.id === litId
-                  ? {
-                      color: colors.accentGlow,
-                      onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
-                      onEnd: () => setLitId(null),
-                    }
-                  : undefined
-              }
+      {draft.asking ? null : (
+        <ScrollView
+          ref={list}
+          scrollEnabled={!swiping}
+          contentContainerStyle={styles.list}
+          {...closesKeyboard}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void onRefresh()}
+              tintColor={colors.textTertiary}
             />
-          ))
-        )}
-      </ScrollView>
+          }
+        >
+          {!shopping.data ? (
+            <StateView
+              kind={shopping.isPending ? 'loading' : 'error'}
+              onRetry={() => void shopping.refetch()}
+            />
+          ) : items.length === 0 ? (
+            <StateView kind="empty" message={t('shopping.empty')} />
+          ) : (
+            items.map(({ item, ...names }) => (
+              <ItemRow
+                key={item.id}
+                read={{ item, ...names }}
+                picture={pictures.ofName(item.name)}
+                counting={item.id === countingId}
+                onCount={() => setCountingId(item.id)}
+                onOpen={() => {
+                  setCountingId(null);
+                  router.push({ pathname: '/shopping/[id]', params: { id: item.id } });
+                }}
+                canDelete={canDelete(item)}
+                notDeleted={notDeleted.includes(item.id)}
+                onDelete={(gone) => {
+                  // Undo shows at the foot of the screen, where the keyboard would cover it.
+                  Keyboard.dismiss();
+                  drop.mutate(gone);
+                }}
+                onSwiping={setSwiping}
+                lit={
+                  item.id === litId
+                    ? {
+                        color: colors.accentGlow,
+                        onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
+                        onEnd: () => setLitId(null),
+                      }
+                    : undefined
+                }
+              />
+            ))
+          )}
+        </ScrollView>
+      )}
       <UndoBar />
     </SafeAreaView>
   );
@@ -257,7 +292,7 @@ export default function ShoppingScreen() {
 const styles = StyleSheet.create({
   toBuy: { ...type.body, color: colors.textSecondary },
   add: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.page },
-  suggestions: { paddingTop: spacing.sm },
+  suggestions: { paddingTop: spacing.sm, paddingHorizontal: spacing.page },
   input: { flex: 1, minWidth: 0 },
   addButton: {
     width: 52,
@@ -270,13 +305,22 @@ const styles = StyleSheet.create({
   list: { paddingTop: 10, paddingBottom: spacing.xl },
   item: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   line: {
-    minHeight: 60,
+    minHeight: 76,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.page,
   },
-  words: { paddingVertical: 8 },
+  thing: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 8,
+  },
+  picture: { width: 60, height: 60, borderRadius: 14 },
+  faded: { opacity: 0.45 },
   // In line with the name, past the circle.
   failure: {
     ...type.button,
@@ -285,13 +329,22 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.page + 44,
     paddingBottom: 12,
   },
+  bubble: {
+    minWidth: 44,
+    height: 44,
+    marginRight: -4,
+    paddingHorizontal: 8,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.backgroundAlt,
+  },
+  countBought: { minWidth: 44, marginRight: -4, color: colors.textSecondary },
   count: {
-    minWidth: 28,
-    marginRight: 40,
     textAlign: 'center',
     fontFamily: fonts.display,
     fontSize: 20,
     lineHeight: 25,
-    color: colors.textSecondary,
+    color: colors.ink,
   },
 });

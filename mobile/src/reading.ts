@@ -1,4 +1,5 @@
 import type { GroceryItem, Page } from '@bluetape/core/contracts';
+import { commonItemNamed, commonNameFor } from '@bluetape/core/items';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiPermission } from './aiPermission';
@@ -6,6 +7,7 @@ import { useSync, useWords } from './api';
 import type { WorkItem } from './day';
 import { inOtherLanguage, inWords, textsOf, type FamilyRow } from './familyText';
 import type { LanguageChoice } from './recipeLanguage';
+import { plainText } from './text';
 
 /** The language a text was written in, when that isn't known. */
 const UNKNOWN = 'und';
@@ -48,10 +50,26 @@ export function useReadPages(pages: Page[]): Page[] {
   return rows.map(useReading(rows)).map(({ row }) => row);
 }
 
-/** Shopping in the reader's own language, as far as it has been translated. */
-export function useReadGroceries(items: GroceryItem[]): GroceryItem[] {
+/** What is on the shopping list, by its name for the reader. */
+export interface ReadGrocery {
+  item: GroceryItem;
+  name: string;
+  /** How it was written, when that is different. It is what stands on the shelf or the label. */
+  original: string | null;
+}
+
+/** Common items have their names in the app. Only the others are translated. */
+export function useReadGroceries(items: GroceryItem[]): ReadGrocery[] {
+  const reader = useTranslation().i18n.language;
   const rows = items.map((row) => ({ kind: 'grocery' as const, row }));
-  return rows.map(useReading(rows)).map(({ row }) => row);
+  const read = useReading(rows.filter(({ row }) => !commonItemNamed(row.name)));
+  return rows.map((entry) => {
+    const item = entry.row;
+    const written = plainText(item.name);
+    const name =
+      commonNameFor(item.name, item.nameLocale, reader) ?? plainText(read(entry).row.name);
+    return { item, name, original: name === written ? null : written };
+  });
 }
 
 /** The language a page is being read in, and what else there is. */

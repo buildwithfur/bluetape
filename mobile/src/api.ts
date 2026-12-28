@@ -48,6 +48,7 @@ import {
 import type { Schedule } from '@bluetape/core/schedule';
 import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
 import { groceryCount, grocerySize } from '@bluetape/core/contracts/grocery';
+import type { ItemPhoto, SaveItemPhotoInput } from '@bluetape/core/contracts/itemPhotos';
 import { todayInSingapore } from './dates';
 import { fieldKey } from './recipeLanguage';
 import { textKey, type FamilyText } from './familyText';
@@ -182,6 +183,7 @@ export async function uploadImage(uri: string, contentType = 'image/jpeg'): Prom
 
 export const qk = {
   sync: (date: string, currentDate: string) => ['sync', date, currentDate] as const,
+  itemPhotos: () => ['item-photos'] as const,
   shopping: (currentDate: string) => ['shopping', currentDate] as const,
   notes: () => ['pages', 'item'] as const,
   page: (id: string) => ['page', id] as const,
@@ -760,7 +762,37 @@ export const useDropGroceryItem = () =>
 
 export const useGroceryNotDeleted = () => useNotRemoved('shopping');
 
+/** The family's own photos of things to buy, by `itemKey`. */
+export function useItemPhotos() {
+  return useQuery({
+    queryKey: qk.itemPhotos(),
+    queryFn: ({ signal }) => apiClient.get<ItemPhoto[]>('/api/v1/item-photos', { signal }),
+    select: (photos) => new Map(photos.map((photo) => [photo.item, photo])),
+  });
+}
+
+export function useSaveItemPhoto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveItemPhotoInput) =>
+      apiClient.put<ItemPhoto>('/api/v1/item-photos', input),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<ItemPhoto[]>(qk.itemPhotos(), (photos = []) => [
+        ...photos.filter(({ item }) => item !== saved.item),
+        saved,
+      ]);
+    },
+  });
+}
+
+/** The shared picture of a common item. Not every item has one yet. */
+export const commonPictureUrl = (id: string, size: 'small' | 'large'): string =>
+  `${apiBaseUrl}/item-pictures/${id}${size === 'small' ? '-small' : ''}.jpg`;
+
 // ─── Links ─────────────────────────────────────────────────────────────
+
+/** Something of the family's that text can link to, with its small picture. */
+export type FamilyTarget = LinkTarget & Pick<WikiTarget, 'photo'>;
 
 /** What family text can link to: notes, house rules and saved recipes. */
 export function useLinkTargets() {
@@ -772,7 +804,7 @@ export function useLinkTargets() {
   });
 }
 
-const onlyById = (rows: WikiTarget[]): LinkTarget[] =>
+const onlyById = (rows: WikiTarget[]): FamilyTarget[] =>
   rows.filter((row) => row.key === wikiTargetKey(row));
 
 // ─── Notes ─────────────────────────────────────────────────────────────

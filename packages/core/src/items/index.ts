@@ -17,7 +17,7 @@ function matchKey(name: string): string {
   return visibleText(name)
     .toLowerCase()
     .replace(/[’`]/g, "'")
-    .replace(/\d+(?:[.,/]\d+)?\s*(?:kg|g|ml|l)?(?![\p{L}\p{M}])/gu, ' ')
+    .replace(/(?<![\p{L}\p{M}])\d+(?:[.,/]\d+)?\s*(?:kg|g|ml|l)?(?![\p{L}\p{M}])/gu, ' ')
     .replace(/[(),.]/g, ' ')
     .replace(PLAIN_WORDS, ' ')
     .trim()
@@ -63,6 +63,36 @@ const byName = new Map<string, CommonItem>();
 /** The common item with this name in any of the app's languages, but never a near guess. */
 export const commonItemNamed = (name: string): CommonItem | null =>
   byName.get(matchKey(name)) ?? null;
+
+const LANGUAGES = ['en', 'id', 'my'] as const;
+type Language = (typeof LANGUAGES)[number];
+
+const languageOf = (locale: string | null): Language | undefined =>
+  LANGUAGES.find((language) => locale?.toLowerCase().split(/[-_]/)[0] === language);
+
+/** The name with a capital, as a title. English when there is none in that language. */
+export function commonTitle({ names }: CommonItem, locale: string): string {
+  const name = names[languageOf(locale) ?? 'en'];
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * What a common item is called in the reader's language. Null when `name` is that already, or
+ * is no common item. `writtenIn` settles it for names that aren't the usual one.
+ */
+export function commonNameFor(
+  name: string,
+  writtenIn: string | null,
+  reader: string,
+): string | null {
+  const item = commonItemNamed(name);
+  const language = languageOf(reader);
+  if (!item || !language) return null;
+  const key = matchKey(name);
+  const usual = LANGUAGES.filter((other) => matchKey(item.names[other]) === key);
+  const readable = usual.length > 0 ? usual.includes(language) : languageOf(writtenIn) === language;
+  return readable ? null : commonTitle(item, reader);
+}
 
 /**
  * One key for every way to write the same thing, so a photo the family took of its coconut milk

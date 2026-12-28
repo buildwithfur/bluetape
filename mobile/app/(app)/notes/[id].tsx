@@ -7,6 +7,7 @@ import { useMembers, usePage, useRemovePage, useSavePage, useSync } from '../../
 import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, SmallButton } from '../../../src/components/form';
+import { LinkCards } from '../../../src/components/LinkCards';
 import { NoteText } from '../../../src/components/NoteText';
 import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
@@ -69,6 +70,7 @@ function PageDetail({ page: written }: { page: Page }) {
             </View>
           )}
           {page.content ? <NoteText source={page.content} /> : null}
+          <LinkCards written={[written.content]} read={[page.content]} />
           <Rows>
             {isRule && canEdit ? (
               <SwitchRow

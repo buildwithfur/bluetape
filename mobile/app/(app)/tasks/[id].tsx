@@ -16,7 +16,7 @@ import {
 import { WeekdayCircles } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, PillButton, SmallButton } from '../../../src/components/form';
-import { LinkedWords } from '../../../src/components/LinkedWords';
+import { LinkCards } from '../../../src/components/LinkCards';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
 import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
@@ -31,7 +31,6 @@ import {
 import { clockParts, dayItems, scheduleDays, workKey, type WorkKind } from '../../../src/day';
 import { useReadTask } from '../../../src/reading';
 import { useScheduleText } from '../../../src/schedule';
-import { textParts } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 type LoadedWork = NonNullable<ReturnType<typeof useWorkItem>['data']>;
@@ -131,7 +130,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
           <RollAvatar label={person?.name ?? '?'} tape={person?.tape ?? NOBODY_TAPE} size={52} />
           <View style={ui.rowText}>
             <Text accessibilityRole="header" style={styles.title}>
-              <LinkedWords parts={textParts(item.storedTitle)} />
+              {item.title}
             </Text>
             <Text style={styles.details}>{details}</Text>
           </View>
@@ -144,6 +143,10 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
         ) : null}
 
         {item.note ? <NoteText source={item.note} /> : null}
+        <LinkCards
+          written={[work.item.storedTitle, work.item.note]}
+          read={[item.storedTitle, item.note]}
+        />
 
         <Rows>
           {kind === 'routine' && runsHousehold ? (

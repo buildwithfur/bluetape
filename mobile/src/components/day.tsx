@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
-import { RowWords } from './LinkedWords';
 import { useScheduleText } from '../schedule';
 import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
@@ -70,10 +69,7 @@ export function DayRow({
       <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.open}>
         <View style={ui.rowText}>
           <Text style={[ui.rowTitle, item.done && ui.done]}>
-            <RowWords
-              source={item.storedTitle}
-              color={item.done ? colors.textSecondary : colors.ink}
-            />
+            {item.title}
           </Text>
           {timing ? <Text style={type.meta}>{timing}</Text> : null}
         </View>
@@ -155,7 +151,7 @@ export function TapeStrip({
           </Text>
           <View style={ui.rowText}>
             <Text style={[styles.stripTitle, text, item.done && styles.struck]}>
-              <RowWords source={item.storedTitle} color={tape.on} />
+              {item.title}
             </Text>
             {detail ? (
               <Text numberOfLines={2} style={[styles.stripDetail, text]}>
