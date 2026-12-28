@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native';
 import { EVERYONE, NOBODY } from '../dayView';
+import { tallText } from '../text';
 import { colors, fonts } from '../theme';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person, type Tape } from './people';
 
@@ -36,7 +37,7 @@ export function PersonTab({
       style={[styles.person, { width }, on && styles.on]}
     >
       <RollAvatar label={label} tape={tape} waiting={waiting} size={40} />
-      <Text numberOfLines={1} style={styles.name}>
+      <Text numberOfLines={1} style={[styles.name, tallText(name, 14)]}>
         {name}
       </Text>
     </Pressable>
@@ -96,9 +97,10 @@ const styles = StyleSheet.create({
   person: {
     minHeight: 74,
     paddingHorizontal: 4,
+    paddingVertical: 6,
     borderRadius: 16,
+    // From the top, so that the rolls line up when some names are taller.
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 4,
   },
   on: { backgroundColor: colors.border },

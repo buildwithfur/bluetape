@@ -196,7 +196,7 @@ export function TaskForm({
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.8}
-                        style={styles.personName}
+                        style={[styles.personName, tallText(person.name, 14)]}
                       >
                         {person.name}
                       </Text>
@@ -344,11 +344,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 2,
     borderColor: colors.border,
+    // From the top, so that the rolls line up when some names are taller.
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 2,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   plus: {
     width: 42,
