@@ -1,5 +1,5 @@
 import { useAuth } from '@clerk/expo';
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { AiPermissionProvider } from '../../src/aiPermission';
 import { useFamilies } from '../../src/api';
@@ -15,6 +15,7 @@ const FORM = { presentation: 'modal', gestureEnabled: false } as const;
 export default function AppLayout() {
   const { isLoaded, isSignedIn } = useAuth();
   const families = useFamilies();
+  const pathname = usePathname();
 
   if (!isLoaded) {
     return (
@@ -46,7 +47,10 @@ export default function AppLayout() {
       </View>
     );
   }
-  if (families.data && families.data.length === 0) return <Redirect href="/onboarding" />;
+  // Someone without a family can still delete their account.
+  if (families.data?.length === 0 && pathname !== '/account/delete') {
+    return <Redirect href="/onboarding" />;
+  }
 
   return (
     <AiPermissionProvider>
@@ -85,7 +89,6 @@ export default function AppLayout() {
                 <Stack.Screen name="recipes/edit" options={FORM} />
                 <Stack.Screen name="recipes/import/[id]" options={FORM} />
                 <Stack.Screen name="rules/[id]" />
-                <Stack.Screen name="privacy" />
                 <Stack.Screen name="account/delete" />
                 <Stack.Screen name="account/password" />
               </Stack>

@@ -4,8 +4,9 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Image, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Linking, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { apiBaseUrl } from '../../src/api';
 import { authErrorMessage } from '../../src/authErrors';
 import { FormError, LinkButton, PillButton, SmallButton, TapeRoll } from '../../src/components/form';
 import { LanguageSheet } from '../../src/components/LanguageSheet';
@@ -111,6 +112,10 @@ export default function WelcomeScreen() {
             <LinkButton label={t('auth.identifier')} onPress={() => router.push('/username')} />
             <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
           </View>
+          <LinkButton
+            label={t('account.privacyPolicy')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+          />
         </View>
       </View>
     </ScrollView>
