@@ -227,4 +227,31 @@ describe('file upload/read', () => {
       new Uint8Array([7]),
     );
   });
+
+  it('shows the family its own photo of a thing, by any of its names', async () => {
+    const upload = async () => {
+      const response = await app.request('/api/v1/files', {
+        method: 'POST',
+        headers: { ...AUTH, 'content-type': 'image/jpeg' },
+        body: new Uint8Array([1, 2, 3]),
+      });
+      return ((await response.json()) as { fileId: string }).fileId;
+    };
+    const save = (name: string, photoId: string) =>
+      app.request('/api/v1/item-photos', {
+        method: 'PUT',
+        headers: { ...AUTH, 'content-type': 'application/json' },
+        body: JSON.stringify({ name, photoId, thumbnailPhotoId: null }),
+      });
+
+    await save('Coconut milk 400 ml', await upload());
+    const later = await upload();
+    expect((await save('Santan', later)).status).toBe(200);
+    expect((await save('Santan', 'not-a-file')).status).toBe(404);
+
+    const list = await app.request('/api/v1/item-photos', { headers: AUTH });
+    expect(await list.json()).toEqual([
+      { item: 'item:coconut-milk', photoId: later, thumbnailPhotoId: null },
+    ]);
+  });
 });

@@ -64,6 +64,20 @@
       "when": 1798432881276,
       "tag": "0009_age_confirmed",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798437607567,
+      "tag": "0010_item_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798438859342,
+      "tag": "0011_page_created_at",
+      "breakpoints": true
     }
   ]
 }

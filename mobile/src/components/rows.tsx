@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { colors, fonts, hairline, spacing } from '../theme';
 import { Ask } from './form';
-import { LineIcon } from './LineIcon';
+import { LineIcon, type LineIconName } from './LineIcon';
 
 /** The facts and settings at the end of a detail page. */
 export function Rows({ children }: { children: ReactNode }) {
@@ -55,6 +55,30 @@ export function SwitchRow({
         thumbColor={colors.background}
       />
     </View>
+  );
+}
+
+/** Something to do with what the page shows, at once. */
+export function ActionRow({
+  label,
+  icon,
+  danger = false,
+  onPress,
+}: {
+  label: string;
+  icon?: LineIconName;
+  danger?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.row, danger && styles.last]}
+    >
+      <Text style={[styles.label, danger && { color: colors.errorText }]}>{label}</Text>
+      {icon ? <LineIcon name={icon} size={20} /> : null}
+    </Pressable>
   );
 }
 

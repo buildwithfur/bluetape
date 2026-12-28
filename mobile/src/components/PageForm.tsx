@@ -3,7 +3,7 @@ import type { Page, PageType } from '@bluetape/core/contracts/pages';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BackHandler, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSavePage } from '../api';
 import { tidyNote, toggleMark } from '../notes';
 import { useLinkedText } from '../linkedText';
@@ -11,12 +11,13 @@ import { useNotesView } from '../notesView';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
 import { Ask, FormError, ModalHeader, PillButton, SmallButton } from './form';
-import { LinkSuggestions } from './LinkSuggestions';
-import { PhotoField, type NotePhoto } from './PhotoField';
+import { LinkPicker } from './LinkPicker';
+import { PhotoField } from './PhotoField';
+import type { UploadedPhoto } from '../photoUpload';
 import { Rows, SwitchRow } from './rows';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 /** Which kind already has the title, when that is why saving failed. */
 function takenBy(error: unknown): PageType | null {
@@ -43,7 +44,7 @@ export function PageForm({
   const [title, setTitle] = useState(page?.title ?? firstTitle);
   const [location, setLocation] = useState(page?.location ?? '');
   const content = useLinkedText(page?.content ?? '', 100_000);
-  const [photo, setPhoto] = useState<NotePhoto | null>(
+  const [photo, setPhoto] = useState<UploadedPhoto | null>(
     page?.photoId ? { photoId: page.photoId, thumbnailPhotoId: page.thumbnailPhotoId } : null,
   );
   const [pinned, setPinned] = useState(page?.pinnedToToday ?? false);
@@ -107,28 +108,30 @@ export function PageForm({
   return (
     <KeyboardScreen>
       <ModalHeader title={t(heading)} leading onClose={close} />
-      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
-        <Group label={t('page.title')}>
-          <TextInput
-            value={title}
-            onChangeText={(text) => {
-              setTitle(text);
-              if (taken) save.reset();
-            }}
-            accessibilityLabel={t('page.title')}
-            autoFocus={!page}
-            maxLength={200}
-            returnKeyType="done"
-            style={[ui.input, styles.short]}
-          />
-          {taken ? (
-            <Text accessibilityRole="alert" style={styles.taken}>
-              {t(taken === 'rule' ? 'rule.nameTaken' : 'note.nameTaken')}
-            </Text>
-          ) : null}
-        </Group>
+      <FormScroll contentStyle={styles.form}>
+        {content.asking ? null : (
+          <Group label={t('page.title')}>
+            <TextInput
+              value={title}
+              onChangeText={(text) => {
+                setTitle(text);
+                if (taken) save.reset();
+              }}
+              accessibilityLabel={t('page.title')}
+              autoFocus={!page && !content.text}
+              maxLength={200}
+              returnKeyType="done"
+              style={[ui.input, styles.short]}
+            />
+            {taken ? (
+              <Text accessibilityRole="alert" style={styles.taken}>
+                {t(taken === 'rule' ? 'rule.nameTaken' : 'note.nameTaken')}
+              </Text>
+            ) : null}
+          </Group>
+        )}
 
-        {isNote ? (
+        {isNote && !content.asking ? (
           <Group label={t('note.where')}>
             <TextInput
               value={location}
@@ -149,23 +152,25 @@ export function PageForm({
             textAlignVertical="top"
             style={[ui.input, styles.text]}
           />
-          <View style={styles.marks}>
-            <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
-            <SmallButton label={t('page.list')} onPress={() => mark('list')} />
-          </View>
+          <LinkPicker field={content} />
+          {content.asking ? null : (
+            <View style={styles.marks}>
+              <SmallButton label={t('page.heading')} onPress={() => mark('heading')} />
+              <SmallButton label={t('page.list')} onPress={() => mark('list')} />
+            </View>
+          )}
         </Group>
 
-        {isNote ? (
+        {content.asking ? null : isNote ? (
           <PhotoField photo={photo} onChange={setPhoto} onBusy={setUploading} />
         ) : (
           <Rows>
             <SwitchRow label={t('rule.showOnToday')} value={pinned} onChange={setPinned} />
           </Rows>
         )}
-      </ScrollView>
+      </FormScroll>
 
-      <LinkSuggestions field={content} />
-      {leaving ? (
+      {content.asking ? null : leaving ? (
         <View style={[styles.footer, styles.leaving]}>
           <Ask
             question={t('page.discardConfirm')}

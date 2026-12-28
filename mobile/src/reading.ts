@@ -1,11 +1,16 @@
 import type { GroceryItem, Page } from '@bluetape/core/contracts';
+import { commonItemNamed, commonNameFor } from '@bluetape/core/items';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiPermission } from './aiPermission';
 import { useSync, useWords } from './api';
 import type { WorkItem } from './day';
 import { inOtherLanguage, inWords, textsOf, type FamilyRow } from './familyText';
+import type { LanguageChoice } from './recipeLanguage';
+import { plainText } from './text';
 
+/** The language a text was written in, when that isn't known. */
+const UNKNOWN = 'und';
 const NO_WORDS: ReadonlyMap<string, string> = new Map();
 
 function useReading<T extends FamilyRow>(rows: T[]) {
@@ -15,6 +20,22 @@ function useReading<T extends FamilyRow>(rows: T[]) {
     reader,
   );
   return (row: T) => inWords(row, words ?? NO_WORDS);
+}
+
+/**
+ * Work in the reader's own language, and whether to offer that: some of it isn't, and the person
+ * has not yet said yes or no to AI.
+ */
+export function useReadDay(items: WorkItem[]) {
+  const reader = useTranslation().i18n.language;
+  const { answered } = useAiPermission();
+  const read = useReadWork(items);
+  const offer =
+    answered === false &&
+    items.some((row, index) =>
+      isUntranslated({ kind: 'work', row }, { kind: 'work', row: read[index]! }, reader),
+    );
+  return { items: read, offer };
 }
 
 /** Work in the reader's own language, as far as it has been translated. */
@@ -29,48 +50,86 @@ export function useReadPages(pages: Page[]): Page[] {
   return rows.map(useReading(rows)).map(({ row }) => row);
 }
 
-/** Shopping in the reader's own language, as far as it has been translated. */
-export function useReadGroceries(items: GroceryItem[]): GroceryItem[] {
-  const rows = items.map((row) => ({ kind: 'grocery' as const, row }));
-  return rows.map(useReading(rows)).map(({ row }) => row);
+/** What is on the shopping list, by its name for the reader. */
+export interface ReadGrocery {
+  item: GroceryItem;
+  name: string;
+  /** How it was written, when that is different. It is what stands on the shelf or the label. */
+  original: string | null;
 }
 
-export interface ReadingChoice {
-  /** What the reader can switch to; null when there is only one version. */
-  offers: 'translation' | 'original' | null;
-  change: () => void;
+/** Common items have their names in the app. Only the others are translated. */
+export function useReadGroceries(items: GroceryItem[]): ReadGrocery[] {
+  const reader = useTranslation().i18n.language;
+  const rows = items.map((row) => ({ kind: 'grocery' as const, row }));
+  const read = useReading(rows.filter(({ row }) => !commonItemNamed(row.name)));
+  return rows.map((entry) => {
+    const item = entry.row;
+    const written = plainText(item.name);
+    const name =
+      commonNameFor(item.name, item.nameLocale, reader) ?? plainText(read(entry).row.name);
+    return { item, name, original: name === written ? null : written };
+  });
 }
+
+/** The language a page is being read in, and what else there is. */
+export interface ReadingLanguage {
+  locale: string;
+  /** Empty when there is nothing but the original. */
+  choices: LanguageChoice[];
+  pick: (locale: string) => void;
+  menuOpen: boolean;
+  setMenuOpen: (open: boolean) => void;
+  /** Asks for AI first. Null when there is nothing left to translate, or AI is allowed already. */
+  translate: (() => void) | null;
+}
+
+const isUntranslated = (written: FamilyRow, read: FamilyRow, reader: string) => {
+  const shown = textsOf(read);
+  return textsOf(written).some(
+    (text, index) => inOtherLanguage(text, reader) && shown[index]?.text === text.text,
+  );
+};
 
 /** One thing on a page of its own, where the reader can also see how it was written. */
-function useReadOne<T extends FamilyRow>(row: T): { read: T; choice: ReadingChoice } {
+function useReadOne<T extends FamilyRow>(row: T): { read: T; language: ReadingLanguage } {
   const reader = useTranslation().i18n.language;
   const { withAi } = useAiPermission();
   const allowed = useSync().data?.profile.aiConsent;
   const [original, setOriginal] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const read = useReading([row])(row);
-  const written = textsOf(row);
-  const shown = textsOf(read);
-  const isTranslated = read !== row;
+
+  const from = textsOf(row).find((text) => inOtherLanguage(text, reader))?.locale ?? UNKNOWN;
+  const choices: LanguageChoice[] =
+    read === row
+      ? []
+      : [
+          { locale: from, kind: 'original' },
+          { locale: reader, kind: 'translated' },
+        ];
   // Someone else may already have had some of it translated.
-  const canAsk =
-    allowed === false &&
-    written.some((text, index) => inOtherLanguage(text, reader) && shown[index]?.text === text.text);
+  const canAsk = allowed === false && isUntranslated(row, read, reader);
 
   return {
     read: original ? row : read,
-    choice: {
-      offers: canAsk || (isTranslated && original) ? 'translation' : isTranslated ? 'original' : null,
-      change: () => (canAsk ? withAi(() => setOriginal(false)) : setOriginal(!original)),
+    language: {
+      locale: original ? from : reader,
+      choices,
+      pick: (locale) => setOriginal(locale === from),
+      menuOpen,
+      setMenuOpen,
+      translate: canAsk ? () => withAi(() => setOriginal(false)) : null,
     },
   };
 }
 
 export function useReadPage(page: Page) {
-  const { read, choice } = useReadOne({ kind: 'page', row: page });
-  return { page: read.row, choice };
+  const { read, language } = useReadOne({ kind: 'page', row: page });
+  return { page: read.row, language };
 }
 
 export function useReadTask(item: WorkItem) {
-  const { read, choice } = useReadOne({ kind: 'work', row: item });
-  return { item: read.row, choice };
+  const { read, language } = useReadOne({ kind: 'work', row: item });
+  return { item: read.row, language };
 }

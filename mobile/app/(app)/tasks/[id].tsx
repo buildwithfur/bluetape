@@ -16,11 +16,11 @@ import {
 import { WeekdayCircles } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, PillButton, SmallButton } from '../../../src/components/form';
-import { LinkedWords } from '../../../src/components/LinkedWords';
+import { LinkCards } from '../../../src/components/LinkCards';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
-import { ReadingSwitch } from '../../../src/components/ReadingSwitch';
-import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
+import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
+import { ActionRow, DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import {
   dayAndDate,
@@ -30,14 +30,9 @@ import {
 } from '../../../src/dates';
 import { clockParts, dayItems, scheduleDays, workKey, type WorkKind } from '../../../src/day';
 import { useReadTask } from '../../../src/reading';
+import { noteMessage, shareText } from '../../../src/share';
 import { useScheduleText } from '../../../src/schedule';
-import { textParts } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
-
-const spoken = (time: string) => {
-  const { clock, half } = clockParts(time);
-  return `${clock} ${half}`;
-};
 
 type LoadedWork = NonNullable<ReturnType<typeof useWorkItem>['data']>;
 
@@ -68,7 +63,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { task, createdBy } = work;
-  const { item, choice } = useReadTask(work.item);
+  const { item, language } = useReadTask(work.item);
   const { id, kind } = item;
   const members = useMembers(sync.family.id);
   const toggleWork = useToggleWork();
@@ -76,6 +71,11 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
   const remove = useRemoveWork();
   const scheduleText = useScheduleText();
   const [error, setError] = useState<string | null>(null);
+
+  const spoken = (time: string) => {
+    const { clock, half } = clockParts(time, i18n.language);
+    return `${clock}${half}`;
+  };
 
   const people = toPeople(members.data ?? []);
   const nameOf = (userId: string | null) => {
@@ -115,7 +115,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
       <DetailBar
         right={
           <>
-            <ReadingSwitch choice={choice} />
+            <ReadingButton language={language} />
             {runsHousehold ? (
               <SmallButton
                 label={t('action.edit')}
@@ -131,7 +131,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
           <RollAvatar label={person?.name ?? '?'} tape={person?.tape ?? NOBODY_TAPE} size={52} />
           <View style={ui.rowText}>
             <Text accessibilityRole="header" style={styles.title}>
-              <LinkedWords parts={textParts(item.storedTitle)} />
+              {item.title}
             </Text>
             <Text style={styles.details}>{details}</Text>
           </View>
@@ -144,6 +144,11 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
         ) : null}
 
         {item.note ? <NoteText source={item.note} /> : null}
+        <LinkCards
+          written={[work.item.storedTitle, work.item.note]}
+          read={[item.storedTitle, item.note]}
+          also={work.pageId ? `page:${work.pageId}` : null}
+        />
 
         <Rows>
           {kind === 'routine' && runsHousehold ? (
@@ -157,6 +162,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
             />
           ) : null}
           {addedBy ? <ValueRow label={t('task.addedBy')} value={addedBy} /> : null}
+          <ActionRow label={t('action.share')} icon="share" onPress={() => shareText(item.title, noteMessage(item.note ?? ''))} />
           {canDelete ? (
             <DeleteRow
               question={t(kind === 'routine' ? 'task.deleteRepeatConfirm' : 'task.deleteConfirm', {
@@ -199,6 +205,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
           )}
         </View>
       ) : null}
+      <ReadingMenu language={language} />
     </SafeAreaView>
   );
 }

@@ -18,6 +18,9 @@
 
 const PAGE_ID_PREFIX = 'page:';
 const RECIPE_ID_PREFIX = 'recipe:';
+const COMMON_ITEM_PREFIX = 'item:';
+/** The type of a common item from `items`, which every family has. */
+export const COMMON_ITEM = 'common';
 
 export interface WikiReference {
   /** Trimmed target text exactly as authored (a title or `page:<id>`). */
@@ -243,7 +246,8 @@ export function canonicalizeWikiReferences(
   return output;
 }
 
-/** The stored target: `page:<id>`, or `recipe:<id>`. */
-export function wikiTargetKey(record: WikiTargetRecord): string {
-  return `${record.type === 'recipe' ? RECIPE_ID_PREFIX : PAGE_ID_PREFIX}${record.id}`;
+/** The stored target: `page:<id>`, `recipe:<id>` or `item:<id>`. */
+export function wikiTargetKey(record: Pick<WikiTargetRecord, 'id' | 'type'>): string {
+  const prefix = { recipe: RECIPE_ID_PREFIX, [COMMON_ITEM]: COMMON_ITEM_PREFIX }[record.type];
+  return `${prefix ?? PAGE_ID_PREFIX}${record.id}`;
 }

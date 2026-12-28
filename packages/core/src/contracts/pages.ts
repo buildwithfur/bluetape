@@ -41,6 +41,12 @@ export const wikiTargetSchema = z.object({
   title: z.string(),
   slug: z.string().nullable(),
   type: wikiTargetTypeSchema,
+  /** A small picture: a photo of the family's, or one linked from a recipe's source. */
+  photo: z
+    .object({ fileId: idSchema.nullable(), url: z.string().nullable() })
+    .nullable()
+    // Absent from a server that is older than the app.
+    .optional(),
 });
 
 export type WikiTarget = z.infer<typeof wikiTargetSchema>;

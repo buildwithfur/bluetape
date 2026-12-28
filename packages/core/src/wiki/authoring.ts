@@ -1,8 +1,10 @@
 /**
- * Writing links as `@Title`. Stored text keeps `[[page:<id>|Title]]`, so a link
- * survives a rename; people only ever see and type the title.
+ * Writing links. `@` finds something to link, and picking it writes its plain
+ * title. Stored text keeps `[[page:<id>|Title]]`, so a link survives a rename;
+ * people only ever see and type the title.
  */
 import {
+  COMMON_ITEM,
   tokenizeWikiLinks,
   wikiReferenceDisplay,
   wikiTargetKey,
@@ -11,7 +13,7 @@ import {
 
 export type LinkTarget = Pick<WikiTargetRecord, 'id' | 'title' | 'type'>;
 
-/** A link in text that is being written: `@label` stands for it. */
+/** A link in text that is being written: the words `label` stand for it. */
 export interface TextLink {
   target: string;
   label: string;
@@ -20,13 +22,14 @@ export interface TextLink {
 export interface LinkSuggestions {
   /** Where the words to replace begin. They end where the text does. */
   start: number;
+  /** The person typed `@`. Without it, a match is only a hint. */
+  asked: boolean;
   matches: LinkTarget[];
 }
 
 const WORD = /[\p{L}\p{N}\p{M}]+/gu;
 const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
-const ASKED_LIMIT = 50;
-const UNASKED_LIMIT = 3;
+const ASKED_LIMIT = 3;
 const LONGEST_QUERY = 60;
 /** Too common to say on their own what a title is about. */
 const SMALL_WORDS = new Set(['and', 'for', 'the', 'with', 'dan', 'untuk', 'yang']);
@@ -54,7 +57,7 @@ export function openLinks(stored: string): { text: string; links: TextLink[] } {
       if (token.kind === 'text') return token.text;
       const label = wikiReferenceDisplay(token);
       links.push({ target: token.target, label });
-      return `@${label}`;
+      return label;
     })
     .join('');
   return { text, links };
@@ -69,44 +72,74 @@ interface Mention {
 const startsWord = (text: string, index: number): boolean =>
   index === 0 || !WORD_CHARACTER.test(text[index - 1]!);
 
+const standsAlone = (text: string, start: number, end: number): boolean =>
+  startsWord(text, start) && !WORD_CHARACTER.test(text[end] ?? '');
+
+/**
+ * Where each link's words are, in the order of the text. A link whose words
+ * were deleted is left out. An `@` still in front of the words goes with them.
+ */
 function findMentions(text: string, links: TextLink[]): Mention[] {
-  const left = links.filter(({ label }) => label);
   const mentions: Mention[] = [];
-  let index = text.indexOf('@');
-  while (index !== -1) {
-    const from = index + 1;
-    const [link] = startsWord(text, index)
-      ? left
-          .filter(({ label }) => {
-            const end = from + label.length;
-            return (
-              text.slice(from, end).toLowerCase() === label.toLowerCase() &&
-              !WORD_CHARACTER.test(text[end] ?? '')
-            );
-          })
-          // Stable, so of two links with one title the earlier is used first.
-          .sort((a, b) => b.label.length - a.label.length)
-      : [];
-    if (!link) {
-      index = text.indexOf('@', from);
-      continue;
+  const isFree = (start: number, end: number) =>
+    mentions.every((mention) => end <= mention.start || start >= mention.end);
+  // Longest first, so that "Chicken" is not found inside "Chicken stew". Stable, so of two
+  // links with one title the earlier gets the earlier words.
+  for (const link of [...links].sort((a, b) => b.label.length - a.label.length)) {
+    if (!link.label) continue;
+    let start = text.indexOf(link.label);
+    while (start !== -1) {
+      const end = start + link.label.length;
+      if (standsAlone(text, start, end) && isFree(start, end)) {
+        const at = start - 1;
+        const from = text[at] === '@' && startsWord(text, at) ? at : start;
+        mentions.push({ start: from, end, link });
+        break;
+      }
+      start = text.indexOf(link.label, start + 1);
     }
-    const end = from + link.label.length;
-    mentions.push({ start: index, end, link });
-    const later = left.some((other) => other !== link && other.label === link.label);
-    if (later) left.splice(left.indexOf(link), 1);
-    index = text.indexOf('@', end);
   }
-  return mentions;
+  return mentions.sort((a, b) => a.start - b.start);
+}
+
+/** Titles typed in full after `@` without being picked. */
+function findTyped(text: string, targets: LinkTarget[]): Mention[] {
+  const links = targets
+    .map(linkTo)
+    .filter(({ label }) => label)
+    .sort((a, b) => b.label.length - a.label.length);
+  return [...text.matchAll(/@/g)].flatMap(({ index }) => {
+    if (!startsWord(text, index)) return [];
+    const link = links.find(({ label }) => {
+      const end = index + 1 + label.length;
+      return (
+        text.slice(index + 1, end).toLowerCase() === label.toLowerCase() &&
+        !WORD_CHARACTER.test(text[end] ?? '')
+      );
+    });
+    return link ? [{ start: index, end: index + 1 + link.label.length, link }] : [];
+  });
+}
+
+/** The links whose words are still in the text, each target once. */
+export function linksIn(text: string, links: TextLink[]): TextLink[] {
+  const seen = new Set<string>();
+  return findMentions(text, links).flatMap(({ link }) => {
+    if (seen.has(link.target)) return [];
+    seen.add(link.target);
+    return [link];
+  });
 }
 
 /** Edited text turned back into stored text. A title typed in full after `@` is a link too. */
 export function closeLinks(text: string, links: TextLink[], targets: LinkTarget[]): string {
-  const picked = new Set(links.map(({ label }) => label.toLowerCase()));
-  const typed = targets.map(linkTo).filter(({ label }) => !picked.has(label.toLowerCase()));
+  const picked = findMentions(text, links);
+  const typed = findTyped(text, targets).filter(({ start, end }) =>
+    picked.every((mention) => end <= mention.start || start >= mention.end),
+  );
   let stored = '';
   let done = 0;
-  for (const { start, end, link } of findMentions(text, [...links, ...typed])) {
+  for (const { start, end, link } of [...picked, ...typed].sort((a, b) => a.start - b.start)) {
     stored += text.slice(done, start);
     stored += link.target === link.label ? `[[${link.label}]]` : `[[${link.target}|${link.label}]]`;
     done = end;
@@ -143,7 +176,7 @@ function askedScore(query: string, title: string): number {
 }
 
 /** The last one to three words, when they look like the start of a title. */
-function unaskedMatch(text: string, from: number, title: string) {
+function unaskedMatch(text: string, from: number, { title, type }: LinkTarget) {
   const words = [...text.slice(from).matchAll(WORD)].map((match) => ({
     word: match[0].toLowerCase(),
     start: from + match.index,
@@ -158,22 +191,26 @@ function unaskedMatch(text: string, from: number, title: string) {
     if (phrase.length < length) continue;
     if (phrase.every(({ word }) => SMALL_WORDS.has(word))) continue;
     const said = phrase.map(({ word }) => word).join(' ');
+    // Nearly every note names something to buy, so only its whole name counts.
+    if (type === COMMON_ITEM && said !== titleWords.join(' ')) continue;
     if (!` ${titleWords.join(' ')}`.includes(` ${said}`)) continue;
     // One common word says little about a long title, unless it opens it.
     if (length === 1 && !isShort && !titleWords[0]!.startsWith(said)) continue;
-    return { start: phrase[0]!.start, score: 100 + length * 20 + said.length };
+    const own = type === COMMON_ITEM ? 0 : 100;
+    return { start: phrase[0]!.start, score: own + 100 + length * 20 + said.length };
   }
 
   const first = titleWords[0] ?? '';
   const slips = first.length <= 5 ? 1 : 2;
-  return isShort && !SMALL_WORDS.has(last.word) && editDistance(last.word, first) <= slips
+  return type !== COMMON_ITEM && isShort && !SMALL_WORDS.has(last.word) && editDistance(last.word, first) <= slips
     ? { start: last.start, score: 50 + last.word.length }
     : null;
 }
 
 /**
- * What the words just before the cursor could link to: anything after `@`,
- * otherwise only a few good matches. Null when there is nothing to offer.
+ * What the words just before the cursor could link to: a few matches for what
+ * follows `@`, which can be none at all, or one good hint without it. Null when
+ * there is nothing to offer.
  */
 export function suggestLinks(
   beforeCursor: string,
@@ -184,7 +221,10 @@ export function suggestLinks(
   const from = mentions.at(-1)?.end ?? 0;
   const linked = new Set(mentions.map(({ link }) => link.target));
   const open = targets.filter((target) => !linked.has(linkTo(target).target));
-  const byName = (a: LinkTarget, b: LinkTarget) => a.title.localeCompare(b.title);
+  const isCommon = ({ type }: LinkTarget) => Number(type === COMMON_ITEM);
+  // The family's own things come before common ones.
+  const inOrder = (a: LinkTarget, b: LinkTarget) =>
+    isCommon(a) - isCommon(b) || a.title.localeCompare(b.title);
 
   const at = beforeCursor.lastIndexOf('@');
   const query = beforeCursor.slice(at + 1);
@@ -198,25 +238,17 @@ export function suggestLinks(
     const matches = open
       .map((target) => ({ target, score: askedScore(query, target.title) }))
       .filter(({ score }) => score > 0)
-      .sort((a, b) => b.score - a.score || byName(a.target, b.target))
+      .sort((a, b) => b.score - a.score || inOrder(a.target, b.target))
       .slice(0, ASKED_LIMIT)
       .map(({ target }) => target);
-    if (matches.length > 0) return { start: at, matches };
+    if (matches.length > 0 || !/\s/.test(query)) return { start: at, asked: true, matches };
   }
 
-  const found = open
+  const [best] = open
     .flatMap((target) => {
-      const match = unaskedMatch(beforeCursor, from, target.title);
+      const match = unaskedMatch(beforeCursor, from, target);
       return match ? [{ target, ...match }] : [];
     })
-    .sort((a, b) => b.score - a.score || byName(a.target, b.target));
-  const best = found[0];
-  if (!best) return null;
-  return {
-    start: best.start,
-    matches: found
-      .filter(({ start }) => start === best.start)
-      .slice(0, UNASKED_LIMIT)
-      .map(({ target }) => target),
-  };
+    .sort((a, b) => b.score - a.score || inOrder(a.target, b.target));
+  return best ? { start: best.start, asked: false, matches: [best.target] } : null;
 }

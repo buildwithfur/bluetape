@@ -59,7 +59,7 @@ import {
 } from '../../../src/meals';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { KeyboardScreen } from '../../../src/components/KeyboardScreen';
-import { closesKeyboard } from '../../../src/keyboard';
+import { FormScroll } from '../../../src/components/FormScroll';
 
 const CHOICES_KEY = 'bluetape.mealChoices';
 const CUISINES = ['chinese', 'indonesian', 'malay', 'thai', 'indian', 'japanese', 'italian'] as const;
@@ -303,11 +303,7 @@ export default function PlanMealsScreen() {
 
   const form = () => (
     <>
-      <ScrollView
-        style={styles.fill}
-        contentContainerStyle={styles.form}
-        {...closesKeyboard}
-      >
+      <FormScroll style={styles.fill} contentStyle={styles.form}>
         <Group label={t('meals.planFor')}>
           <Choices
             value={span}
@@ -360,7 +356,7 @@ export default function PlanMealsScreen() {
           value={useUp}
           onChange={setUseUp}
         />
-      </ScrollView>
+      </FormScroll>
       <View style={styles.footer}>
         {meals.length > 0 && slots.length === 0 ? (
           <Text style={styles.note}>{t('meals.noneEmpty')}</Text>

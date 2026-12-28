@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   BackHandler,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -31,7 +30,7 @@ import { Ask, FormError, ModalHeader, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 function RemoveButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -230,7 +229,7 @@ export function RecipeForm({
   return (
     <KeyboardScreen>
       <ModalHeader title={title} leading onClose={leave} />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} {...closesKeyboard}>
+      <FormScroll style={styles.scroll} contentStyle={styles.form}>
         <View style={styles.source}>
           <Pressable
             accessibilityRole="link"
@@ -314,7 +313,7 @@ export function RecipeForm({
             <Text style={styles.removeImportText}>{t('recipe.removeImport')}</Text>
           </Pressable>
         ) : null}
-      </ScrollView>
+      </FormScroll>
 
       <View style={[styles.footer, asking && styles.asking]}>
         {asking === 'discard' ? (

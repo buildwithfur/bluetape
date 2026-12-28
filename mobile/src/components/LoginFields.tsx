@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -19,7 +18,7 @@ import { FormError, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
-import { closesKeyboard } from '../keyboard';
+import { FormScroll } from './FormScroll';
 
 /** What Clerk would not take, when that is why it failed. */
 export function refusedBecause(error: unknown): LoginRefusal | null {
@@ -47,9 +46,9 @@ export function LoginPage({
   return (
     <KeyboardScreen>
       <DetailBar title={title} />
-      <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
+      <FormScroll contentStyle={styles.content}>
         {children}
-      </ScrollView>
+      </FormScroll>
       <View style={styles.footer}>
         <FormError message={error} />
         <PillButton

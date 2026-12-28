@@ -68,6 +68,8 @@ export default function AppLayout() {
                 <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="search" />
+                <Stack.Screen name="shopping/[id]" />
+                <Stack.Screen name="things/[id]" />
                 <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="family/index" />
                 <Stack.Screen name="family/[userId]" />

@@ -4,9 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
+import { useAiPermission } from '../../../src/aiPermission';
 import { useMembers, useSync, useToggleWork } from '../../../src/api';
+import { LineIcon } from '../../../src/components/LineIcon';
 import { MonthCalendar, WeekStrip } from '../../../src/components/Calendar';
 import { DayRow, PersonSection, TapeStrip } from '../../../src/components/day';
+import { useBarRoom } from '../../../src/bar';
 import { useBringIntoView, type Lit } from '../../../src/components/Lit';
 import {
   othersFirst,
@@ -21,8 +24,8 @@ import { SectionLabel, StateView, ui } from '../../../src/components/ui';
 import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
-import { plainText } from '../../../src/text';
-import { useReadPages, useReadWork } from '../../../src/reading';
+import { noteLines, plainText } from '../../../src/text';
+import { useReadDay, useReadPages } from '../../../src/reading';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 interface ListProps {
@@ -140,6 +143,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const sync = useSync(day);
   const members = useMembers(base.family.id);
   const toggleWork = useToggleWork();
+  const room = useBarRoom();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -148,10 +152,9 @@ function DayScreen({ base }: { base: SyncResponse }) {
 
   // Owners and admins run the household; everyone else starts on their own day.
   const own = base.role === 'user';
-  const all = useReadWork(sync.data ? dayItems(sync.data) : []);
-  const rules = useReadPages(
-    (sync.data?.pinnedRules ?? []).map((rule) => ({ ...rule, content: '' })),
-  );
+  const { items: all, offer } = useReadDay(sync.data ? dayItems(sync.data) : []);
+  const { withAi } = useAiPermission();
+  const rules = useReadPages(sync.data?.pinnedRules ?? []);
   const nobodys = (item: WorkItem) =>
     !people.some((person) => person.userId === item.assigneeId);
   const nobody = members.data !== undefined && all.some(nobodys);
@@ -176,7 +179,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
     if (litHidden) showWho(EVERYONE);
   }, [litHidden, showWho]);
 
-  const { list, content, bringIntoView } = useBringIntoView();
+  const { list, content, bringIntoView } = useBringIntoView(room);
   const litFor = (item: WorkItem): Lit | undefined => {
     if (item.key !== view.lit) return undefined;
     const person = people.find((row) => row.userId === item.assigneeId);
@@ -274,7 +277,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
           />
         }
       >
-        <View ref={content} collapsable={false} style={styles.content}>
+        <View ref={content} collapsable={false} style={{ paddingBottom: room }}>
           {!sync.data ? (
             <StateView
               kind={sync.isPending ? 'loading' : 'error'}
@@ -282,6 +285,18 @@ function DayScreen({ base }: { base: SyncResponse }) {
             />
           ) : (
             <>
+              {offer ? (
+                <Pressable
+                  accessibilityRole="button"
+                  // Once allowed, the day translates by itself.
+                  onPress={() => withAi(() => undefined)}
+                  style={styles.offer}
+                >
+                  <LineIcon name="globe" />
+                  <Text style={styles.offerText}>{t('reading.offer')}</Text>
+                  <LineIcon name="next" />
+                </Pressable>
+              ) : null}
               {rules.map((rule) => (
                 <Pressable
                   key={rule.id}
@@ -289,7 +304,13 @@ function DayScreen({ base }: { base: SyncResponse }) {
                   onPress={() => router.push(`/rules/${rule.id}`)}
                   style={styles.rule}
                 >
-                  <RuleTape title={plainText(rule.title)} pin="before" />
+                  <RuleTape
+                    title={plainText(rule.title)}
+                    detail={noteLines(rule.content)
+                      .map(({ text }) => text)
+                      .join(' ')}
+                    pin="before"
+                  />
                 </Pressable>
               ))}
               {items.length === 0 ? (
@@ -361,8 +382,21 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.ink },
   calendar: { paddingHorizontal: spacing.page, paddingBottom: 14 },
   list: { flex: 1 },
-  content: { paddingBottom: spacing.page },
   groups: { gap: 12 },
+  offer: {
+    minHeight: 52,
+    marginHorizontal: spacing.page,
+    marginBottom: 12,
+    paddingLeft: 14,
+    paddingRight: 12,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.backgroundAlt,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  offerText: { ...type.button, flex: 1, color: colors.ink },
   rule: { marginBottom: 12 },
   empty: {
     ...type.body,

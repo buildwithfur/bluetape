@@ -13,9 +13,10 @@ import {
   useResetPlan,
   useSync,
 } from '../../../src/api';
+import { useBarRoom } from '../../../src/bar';
 import { WeekStrip } from '../../../src/components/Calendar';
 import { Segments } from '../../../src/components/Choices';
-import { FormError, PillButton } from '../../../src/components/form';
+import { FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { useBringIntoView, type Lit } from '../../../src/components/Lit';
 import { toPeople, type Person } from '../../../src/components/people';
@@ -285,6 +286,7 @@ export default function MealsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const today = todayInSingapore();
+  const room = useBarRoom();
   const [view, setView] = useState<View_>('day');
   const [date, setDate] = useState(today);
   const [refreshing, setRefreshing] = useState(false);
@@ -297,10 +299,12 @@ export default function MealsScreen() {
   const reset = useResetPlan();
   const members = useMembers(sync.data?.family.id);
   const people = toPeople(members.data ?? []);
-  const { list, content: page, bringIntoView } = useBringIntoView();
+  const { list, content: page, bringIntoView } = useBringIntoView(room);
 
   const me = sync.data ? { userId: sync.data.profile.userId, role: sync.data.role } : null;
   const canPlan = me !== null && me.role !== 'user';
+  const canPlanWithAi =
+    canPlan && sync.data?.features?.includes('mealPlans') && range.to >= today;
   const shown = view === 'recipes' ? recipes : dishes;
 
   const refresh = async () => {
@@ -351,15 +355,27 @@ export default function MealsScreen() {
       <PageHeader
         title={t('nav.meals')}
         right={
-          view === 'recipes' ? (
-            <RoundButton
-              icon="search"
-              label={t('search.title')}
-              onPress={() => router.push('/search')}
-            />
-          ) : view === 'week' && canPlan && dishes.data?.length ? (
-            <RoundButton icon="trash" label={t('meals.reset')} onPress={confirmReset} />
-          ) : null
+          <View style={styles.actions}>
+            {view === 'recipes' ? (
+              <RoundButton
+                icon="search"
+                label={t('search.title')}
+                onPress={() => router.push('/search')}
+              />
+            ) : null}
+            {view === 'week' && canPlan && dishes.data?.length ? (
+              <RoundButton icon="trash" label={t('meals.reset')} onPress={confirmReset} />
+            ) : null}
+            {view !== 'recipes' && canPlanWithAi ? (
+              <SmallButton
+                tone="accent"
+                label={t('meals.planWithAi')}
+                onPress={() =>
+                  router.push({ pathname: '/meals/plan', params: { date, span: view } })
+                }
+              />
+            ) : null}
+          </View>
         }
       />
       <Segments
@@ -383,7 +399,7 @@ export default function MealsScreen() {
           />
         }
       >
-        <View ref={page} collapsable={false} style={styles.content}>
+        <View ref={page} collapsable={false} style={[styles.content, { paddingBottom: room }]}>
           <FormError message={reset.isError ? t('meals.resetFailed') : null} />
           {content() ?? (
             <StateView
@@ -396,17 +412,6 @@ export default function MealsScreen() {
           )}
         </View>
       </ScrollView>
-      {canPlan && sync.data?.features?.includes('mealPlans') && view !== 'recipes' && range.to >= today ? (
-        <View style={styles.footer}>
-          <PillButton
-            tone="accent"
-            label={t('meals.planWithAi')}
-            onPress={() =>
-              router.push({ pathname: '/meals/plan', params: { date, span: view } })
-            }
-          />
-        </View>
-      ) : null}
     </SafeAreaView>
   );
 }
@@ -422,9 +427,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
   },
   weekLabel: { fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 22, color: colors.ink },
-  content: { paddingHorizontal: spacing.page, paddingBottom: spacing.lg },
+  content: { paddingHorizontal: spacing.page },
   recipes: { gap: 18, paddingTop: spacing.md },
-  footer: { paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+  actions: { flexDirection: 'row', gap: spacing.sm },
 
   meal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dish: { minHeight: 60, flexDirection: 'row', alignItems: 'center' },

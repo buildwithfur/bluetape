@@ -156,6 +156,24 @@ describe('translation protection', () => {
       ),
     ).toThrow();
   });
+
+  it('keeps every line, whatever the provider does with the breaks', () => {
+    const source =
+      '**Morning**\n• 60 degrees by 10:30\n1. 2 eggs\n\nHalf is 1/2\n  - deep';
+    const guarded = protectTranslatableText(source);
+
+    expect(guarded.text).not.toMatch(/[0-9]/);
+    expect(restoreTranslatedText(guarded.text.replace(/\n/g, ''), guarded)).toBe(source);
+    expect(restoreTranslatedText(guarded.text.replace(/\n/g, '\n\n'), guarded)).toBe(source);
+  });
+
+  it('refuses lines that come back in another order', () => {
+    const guarded = protectTranslatableText('Wash\n• whites\n• colours');
+    const [first, second, third] = guarded.text.split('\n');
+    expect(() => restoreTranslatedText([first, third, second].join('\n'), guarded)).toThrow(
+      'protected_token_moved',
+    );
+  });
 });
 
 describe('translation read-through cache', () => {

@@ -4,9 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
-import { RowWords } from './LinkedWords';
 import { useScheduleText } from '../schedule';
-import { noteSummary } from '../text';
+import { noteSummary, tallText } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { LitView, type Lit } from './Lit';
 import { NOBODY_TAPE, PLAIN_TAPE, type Person } from './people';
@@ -25,23 +24,25 @@ function useToggle(item: WorkItem, onToggle: (item: WorkItem) => void) {
   };
 }
 
-/** When the work is late, or how it repeats. */
-function useTiming(day: string) {
+/** What matters most about the work: that it is late, its note, or how it repeats. */
+function useDetail(day: string) {
   const { t, i18n } = useTranslation();
   const scheduleText = useScheduleText();
   return (item: WorkItem): string | null => {
-    if (item.schedule) return scheduleText(item.schedule);
-    if (!item.dueDate || item.dueDate >= day) return null;
-    return t('task.due', { date: dayAndDate(item.dueDate, i18n.language) });
+    if (item.dueDate && item.dueDate < day) {
+      return t('task.due', { date: dayAndDate(item.dueDate, i18n.language) });
+    }
+    return noteSummary(item.note ?? '') || (item.schedule ? scheduleText(item.schedule) : null);
   };
 }
 
 export function ClockTime({ time, done = false }: { time: string; done?: boolean }) {
-  const { clock, half } = clockParts(time);
+  const { i18n } = useTranslation();
+  const { clock, half } = clockParts(time, i18n.language);
   return (
     <Text style={[styles.time, done && { color: colors.textSecondary }]}>
       {clock}
-      <Text style={styles.half}> {half}</Text>
+      <Text style={styles.half}>{half}</Text>
     </Text>
   );
 }
@@ -60,7 +61,7 @@ export function DayRow({
   onToggle: (item: WorkItem) => void;
   onOpen: (item: WorkItem) => void;
 }) {
-  const timing = useTiming(day)(item);
+  const detail = useDetail(day)(item);
   const toggle = useToggle(item, onToggle);
 
   return (
@@ -69,12 +70,13 @@ export function DayRow({
       <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.open}>
         <View style={ui.rowText}>
           <Text style={[ui.rowTitle, item.done && ui.done]}>
-            <RowWords
-              source={item.storedTitle}
-              color={item.done ? colors.textSecondary : colors.ink}
-            />
+            {item.title}
           </Text>
-          {timing ? <Text style={type.meta}>{timing}</Text> : null}
+          {detail ? (
+            <Text numberOfLines={1} style={[type.meta, tallText(detail, 15)]}>
+              {detail}
+            </Text>
+          ) : null}
         </View>
         {item.time ? <ClockTime time={item.time} done={item.done} /> : null}
       </Pressable>
@@ -137,11 +139,11 @@ export function TapeStrip({
   onToggle: (item: WorkItem) => void;
   onOpen: (item: WorkItem) => void;
 }) {
-  const timing = useTiming(day)(item);
-  const detail = noteSummary(item.note ?? '') || timing;
+  const detail = useDetail(day)(item);
   const toggle = useToggle(item, onToggle);
   const tape = person?.tape ?? PLAIN_TAPE;
-  const time = clockParts(item.time ?? '00:00');
+  const { i18n } = useTranslation();
+  const time = clockParts(item.time ?? '00:00', i18n.language);
   const text = { color: tape.on };
   return (
     <LitView lit={lit} style={[styles.strip, item.done && styles.stripDone]}>
@@ -149,11 +151,11 @@ export function TapeStrip({
         <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.stripOpen}>
           <Text style={[styles.stripTime, text]}>
             {time.clock}
-            <Text style={styles.stripHalf}> {time.half}</Text>
+            <Text style={styles.stripHalf}>{time.half}</Text>
           </Text>
           <View style={ui.rowText}>
             <Text style={[styles.stripTitle, text, item.done && styles.struck]}>
-              <RowWords source={item.storedTitle} color={tape.on} />
+              {item.title}
             </Text>
             {detail ? (
               <Text numberOfLines={2} style={[styles.stripDetail, text]}>

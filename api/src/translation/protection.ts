@@ -10,6 +10,8 @@
 export type ProtectedToken = {
   placeholder: string;
   original: string;
+  /** Starts a new line, so it must come back in its place. */
+  startsLine?: boolean;
 };
 
 export type ProtectedText = {
@@ -32,9 +34,9 @@ function lettersFor(index: number): string {
 
 export function protectTranslatableText(source: string): ProtectedText {
   const tokens: ProtectedToken[] = [];
-  const protect = (original: string): string => {
+  const protect = (original: string, startsLine = false): string => {
     const placeholder = `__BT_${lettersFor(tokens.length)}__`;
-    tokens.push({ placeholder, original });
+    tokens.push({ placeholder, original, startsLine });
     return placeholder;
   };
 
@@ -44,11 +46,14 @@ export function protectTranslatableText(source: string): ProtectedText {
   text = text.replace(/```[\s\S]*?```/g, (match) => protect(match));
   text = text.replace(/`[^`\n]+`/g, (match) => protect(match));
 
-  // Preserve the document skeleton for page and recipe-note Markdown. Text
-  // inside the structure remains translatable; only the syntax is protected.
+  // Preserve the document skeleton: every line break, with the list mark or
+  // heading that follows it. The provider still sees separate lines, but some
+  // models join them, so the breaks come back from the tokens instead.
+  const marker = String.raw`(?:(?:#{1,6}|[-+*]|\d+[.)]|>)[ \t]+|•[ \t]*)`;
+  text = text.replace(new RegExp(`^\\s*${marker}`), (match) => protect(match));
   text = text.replace(
-    /^(\s*(?:(?:#{1,6}|[-+*]|\d+[.)]|>)\s+|•\s*))/gm,
-    (match) => protect(match),
+    new RegExp(`\\s*\\n[ \\t]*(?:${marker})?(?=\\S)`, 'g'),
+    (match) => `\n${protect(match, true)}`,
   );
 
   // Preserve destinations, while link labels remain translatable.
@@ -69,13 +74,16 @@ export function protectTranslatableText(source: string): ProtectedText {
 
   // Preserve numeric values exactly. Unit words remain translatable. Numbers
   // are protected before emphasis markers become placeholders, otherwise a
-  // value like `**2**` would no longer sit on a word boundary.
-  text = text.replace(/\b\d+(?:[.,]\d+)*\b/g, (match) => protect(match));
+  // value like `**2**` would no longer sit on a word boundary. Times, dates and
+  // fractions are one value. A number may directly follow a placeholder.
+  text = text.replace(
+    /(?<![A-Za-z0-9])\d+(?:[.,:/]\d+)*(?![A-Za-z0-9])/g,
+    (match) => protect(match),
+  );
 
-  // Do not mistake our own __BT_*__ placeholders (created above) for
-  // Markdown emphasis markers.
-  text = text.replace(/\*\*|~~|(?<![A-Z])__(?![A-Z])/g, (match) =>
-    protect(match),
+  // Our own __BT_*__ placeholders (created above) are not emphasis markers.
+  text = text.replace(/__BT_[A-Z]+__|\*\*|~~|__/g, (match) =>
+    match.startsWith('__BT_') ? match : protect(match),
   );
 
   return { text, tokens };
@@ -99,12 +107,24 @@ export function restoreTranslatedText(
     throw new Error('protected_token_missing');
   }
 
-  let restored = translated;
+  const lineStarts = protectedText.tokens
+    .filter((token) => token.startsLine)
+    .map((token) => token.placeholder);
+  const found = discovered.filter((placeholder) => lineStarts.includes(placeholder));
+  if (found.some((placeholder, index) => placeholder !== lineStarts[index])) {
+    throw new Error('protected_token_moved');
+  }
+
+  // Only the source's own line breaks count.
+  let restored = translated.trim().replace(/\s*\n\s*/g, ' ');
   for (const token of protectedText.tokens) {
     if (!seen.has(token.placeholder)) {
       throw new Error('protected_token_missing');
     }
-    restored = restored.replace(token.placeholder, token.original);
+    restored = restored.replace(
+      token.startsLine ? new RegExp(`\\s*${token.placeholder}\\s*`) : token.placeholder,
+      () => token.original,
+    );
   }
 
   if (PLACEHOLDER_PATTERN.test(restored)) {

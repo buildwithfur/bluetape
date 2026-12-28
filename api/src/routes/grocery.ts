@@ -102,7 +102,9 @@ export function createGroceryRoutes(db: Database): Hono<AppEnv> {
   routes.delete('/:id', async (c) => {
     const userId = requireUserId(c);
     const { familyId } = await requireActiveFamily(db, userId);
-    await removeGroceryItem(db, userId, familyId, c.req.param('id'));
+    await removeGroceryItem(db, userId, familyId, c.req.param('id'), {
+      onlyBought: c.req.query('onlyBought') === 'true',
+    });
     return c.body(null, 204);
   });
 

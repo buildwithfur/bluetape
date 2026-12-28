@@ -1228,6 +1228,7 @@ export function buildPlan(
             thumbnail_photo_id: asString(page.thumbnailPhotoId),
             pinned_to_today: asBoolean(page.pinnedToToday),
             created_by: mapUser(page.createdBy, `pages/${page._id}.createdBy`),
+            created_at: asNumber(page._creationTime),
             updated_by: mapUser(page.updatedBy, `pages/${page._id}.updatedBy`),
             updated_at: requiredNumber(page.updatedAt ?? page._creationTime, `pages/${page._id}.updatedAt`),
           },

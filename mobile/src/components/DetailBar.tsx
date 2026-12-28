@@ -6,17 +6,19 @@ import { spacing, type } from '../theme';
 import { RoundButton } from './ui';
 
 /** The top of a screen that opens from another one. */
-export function DetailBar({ title = '', right }: { title?: string; right?: ReactNode }) {
+export function DetailBar({ title, right }: { title?: string; right?: ReactNode }) {
   const { t } = useTranslation();
   const router = useRouter();
 
   return (
     <View style={styles.bar}>
       <RoundButton icon="back" label={t('action.back')} onPress={() => router.back()} />
-      <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
-        {title}
-      </Text>
-      {right}
+      {title ? (
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
+          {title}
+        </Text>
+      ) : null}
+      <View style={styles.right}>{right}</View>
     </View>
   );
 }
@@ -30,5 +32,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: spacing.sm,
   },
+  right: { flexShrink: 1, flexDirection: 'row', gap: spacing.sm, marginLeft: 'auto' },
   title: { ...type.largeTitle, flex: 1, fontSize: 32, lineHeight: 36 },
 });

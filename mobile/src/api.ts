@@ -48,6 +48,7 @@ import {
 import type { Schedule } from '@bluetape/core/schedule';
 import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
 import { groceryCount, grocerySize } from '@bluetape/core/contracts/grocery';
+import type { ItemPhoto, SaveItemPhotoInput } from '@bluetape/core/contracts/itemPhotos';
 import { todayInSingapore } from './dates';
 import { fieldKey } from './recipeLanguage';
 import { textKey, type FamilyText } from './familyText';
@@ -182,6 +183,7 @@ export async function uploadImage(uri: string, contentType = 'image/jpeg'): Prom
 
 export const qk = {
   sync: (date: string, currentDate: string) => ['sync', date, currentDate] as const,
+  itemPhotos: () => ['item-photos'] as const,
   shopping: (currentDate: string) => ['shopping', currentDate] as const,
   notes: () => ['pages', 'item'] as const,
   page: (id: string) => ['page', id] as const,
@@ -547,10 +549,16 @@ export function useWorkItem(kind: WorkKind, id: string | undefined) {
       const path = `/api/v1/${kind}s/${encodeURIComponent(id!)}`;
       if (kind === 'task') {
         const task = await apiClient.get<Task>(path, { signal });
-        return { item: taskItem(task), createdBy: task.createdBy, task };
+        return { item: taskItem(task), createdBy: task.createdBy, task, pageId: null };
       }
       const routine = await apiClient.get<Routine>(path, { signal });
-      return { item: routineItem(routine), createdBy: routine.createdBy, task: null };
+      return {
+        item: routineItem(routine),
+        createdBy: routine.createdBy,
+        task: null,
+        /** The note that old repeating work belongs to. */
+        pageId: routine.pageId,
+      };
     },
     enabled: Boolean(id),
   });
@@ -746,21 +754,48 @@ export function useAdjustGroceryCount() {
   });
 }
 
-const removeGroceryItem = (id: string) =>
-  remove(`/api/v1/grocery-items/${encodeURIComponent(id)}`);
+const removeGroceryItem = (id: string, onlyBought = false) =>
+  remove(`/api/v1/grocery-items/${encodeURIComponent(id)}${onlyBought ? '?onlyBought=true' : ''}`);
 
 export const useRemoveGroceryItem = () =>
   useRemoveRow('shopping', ({ id }: { id: string }) => removeGroceryItem(id));
 
 /** Deletes once the time to undo it is over. It is off the list from the start. */
 export const useDropGroceryItem = () =>
-  useRemoveRow('shopping', ({ id, name }: { id: string; name: string }) =>
-    runUnlessUndone(name, () => removeGroceryItem(id)),
+  useRemoveRow('shopping', ({ id, name, bought }: { id: string; name: string; bought: boolean }) =>
+    // Unticked on another phone in the meantime means that it is needed after all.
+    runUnlessUndone(name, () => removeGroceryItem(id, bought)),
   );
 
 export const useGroceryNotDeleted = () => useNotRemoved('shopping');
 
+/** The family's own photos of things to buy, by `itemKey`. */
+export function useItemPhotos() {
+  return useQuery({
+    queryKey: qk.itemPhotos(),
+    queryFn: ({ signal }) => apiClient.get<ItemPhoto[]>('/api/v1/item-photos', { signal }),
+    select: (photos) => new Map(photos.map((photo) => [photo.item, photo])),
+  });
+}
+
+export function useSaveItemPhoto() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SaveItemPhotoInput) =>
+      apiClient.put<ItemPhoto>('/api/v1/item-photos', input),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<ItemPhoto[]>(qk.itemPhotos(), (photos = []) => [
+        ...photos.filter(({ item }) => item !== saved.item),
+        saved,
+      ]);
+    },
+  });
+}
+
 // ─── Links ─────────────────────────────────────────────────────────────
+
+/** Something of the family's that text can link to, with its small picture. */
+export type FamilyTarget = LinkTarget & Pick<WikiTarget, 'photo'>;
 
 /** What family text can link to: notes, house rules and saved recipes. */
 export function useLinkTargets() {
@@ -772,7 +807,7 @@ export function useLinkTargets() {
   });
 }
 
-const onlyById = (rows: WikiTarget[]): LinkTarget[] =>
+const onlyById = (rows: WikiTarget[]): FamilyTarget[] =>
   rows.filter((row) => row.key === wikiTargetKey(row));
 
 // ─── Notes ─────────────────────────────────────────────────────────────

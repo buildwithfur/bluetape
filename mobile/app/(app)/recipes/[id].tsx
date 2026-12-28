@@ -15,11 +15,12 @@ import {
 } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { Ask, FormError, PillButton, SmallButton } from '../../../src/components/form';
-import { LanguageButton, LanguageMenu } from '../../../src/components/LanguageMenu';
+import { IngredientRow } from '../../../src/components/IngredientRow';
+import { LanguageButton, LanguageMenuOver } from '../../../src/components/LanguageMenu';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RecipePhoto } from '../../../src/components/RecipePhoto';
-import { ShoppingToggle } from '../../../src/components/ShoppingToggle';
 import { RoundButton, StateView, ui } from '../../../src/components/ui';
+import { readLine } from '../../../src/ingredient';
 import {
   languageChoices,
   originalText,
@@ -29,6 +30,8 @@ import {
   savedLanguage,
 } from '../../../src/recipeLanguage';
 import { useRecipeShopping } from '../../../src/recipeShopping';
+import { shareText } from '../../../src/share';
+import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 
 /** The recipe in the language being read, and what the language menu needs. */
@@ -56,6 +59,9 @@ function useRecipeReading(detail: RecipeDetail) {
 
   return {
     locale,
+    /** The language the reader wants, whether or not it is all there. */
+    wanted: target,
+    saved,
     choices,
     text: original ?? recipeText(detail, translated ?? new Map()),
     busy: translate.isPending,
@@ -77,10 +83,22 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
   const router = useRouter();
   const remove = useDeleteRecipe();
   const shopping = useRecipeShopping(detail.ingredients.map((ingredient) => ingredient.text));
-  const { locale, choices, text, busy, failed, pick } = useRecipeReading(detail);
+  const { locale, wanted, saved, choices, text, busy, failed, pick } = useRecipeReading(detail);
   const [menuOpen, setMenuOpen] = useState(false);
   const [asking, setAsking] = useState(false);
 
+  const share = () =>
+    shareText(
+      text.title,
+      ...text.parts.flatMap(({ name, ingredients, steps }) => [
+        name || null,
+        ingredients.map((ingredient) => `• ${ingredient}`).join('\n'),
+        steps.map((step, index) => `${index + 1}. ${step}`).join('\n'),
+      ]),
+      text.notes || null,
+    );
+
+  const savedTitle = plainText(detail.recipe.title);
   // The original can hold other lines than the saved recipe, once that was edited.
   const shown = text.parts.flatMap((part) => part.ingredients);
   const matches = shown.length === detail.ingredients.length;
@@ -127,6 +145,9 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
           <Text accessibilityRole="header" style={type.largeTitle}>
             {text.title}
           </Text>
+          {text.title === savedTitle ? null : (
+            <Text style={[styles.savedTitle, tallText(savedTitle, 17)]}>{savedTitle}</Text>
+          )}
           <Text style={styles.counts}>
             {[
               t('recipe.ingredientCount', { count: detail.recipe.ingredientCount }),
@@ -142,18 +163,30 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
             {part.ingredients.length > 0 ? (
               <View>
                 <Text style={type.section}>{t('recipe.ingredients')}</Text>
-                {part.ingredients.map((ingredient, row) => (
-                  <View key={row} style={styles.ingredient}>
-                    <Text style={[styles.text, ui.rowText]}>{ingredient}</Text>
-                    {matches ? (
-                      <ShoppingToggle
-                        name={ingredient}
-                        state={shopping.stateOf(firstLine(index) + row)}
-                        onPress={() => shopping.toggle(firstLine(index) + row)}
-                      />
-                    ) : null}
-                  </View>
-                ))}
+                {part.ingredients.map((shown, row) => {
+                  const line = firstLine(index) + row;
+                  const kept = matches ? detail.ingredients[line]! : null;
+                  return (
+                    <IngredientRow
+                      key={row}
+                      line={readLine({
+                        shown,
+                        saved: kept && plainText(kept.text),
+                        savedIn: kept?.sourceLocale ?? saved,
+                        reader: wanted,
+                      })}
+                      saved={kept?.text ?? shown}
+                      shopping={
+                        kept
+                          ? {
+                              state: shopping.stateOf(line),
+                              onPress: () => void shopping.toggle(line),
+                            }
+                          : undefined
+                      }
+                    />
+                  );
+                })}
               </View>
             ) : null}
             {part.steps.length > 0 ? (
@@ -182,12 +215,20 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
             accessibilityRole="link"
             accessibilityLabel={t('recipe.openSource')}
             onPress={() => void Linking.openURL(detail.recipe.sourceUrl)}
-            style={[styles.row, detail.canManage && styles.rowLine]}
+            style={[styles.row, styles.rowLine]}
           >
             <Text numberOfLines={1} style={[styles.rowText, ui.rowText]}>
               {detail.recipe.sourceName ?? detail.recipe.sourceDomain}
             </Text>
             <LineIcon name="open" />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={share}
+            style={[styles.row, detail.canManage && styles.rowLine]}
+          >
+            <Text style={[styles.rowText, ui.rowText]}>{t('action.share')}</Text>
+            <LineIcon name="share" />
           </Pressable>
           {detail.canManage ? (
             <Pressable
@@ -229,24 +270,12 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
       ) : null}
 
       {menuOpen ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('action.close')}
-            onPress={() => setMenuOpen(false)}
-            style={StyleSheet.absoluteFill}
-          />
-          <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.menu}>
-            <LanguageMenu
-              choices={choices}
-              locale={locale}
-              onPick={(next) => {
-                setMenuOpen(false);
-                pick(next);
-              }}
-            />
-          </SafeAreaView>
-        </>
+        <LanguageMenuOver
+          choices={choices}
+          locale={locale}
+          onPick={pick}
+          onClose={() => setMenuOpen(false)}
+        />
       ) : null}
     </>
   );
@@ -293,18 +322,10 @@ const styles = StyleSheet.create({
   photoRight: { flexDirection: 'row', gap: spacing.sm },
   content: { gap: spacing.page, padding: spacing.page, paddingBottom: spacing.lg },
   head: { gap: spacing.xs },
+  savedTitle: { ...type.body, fontSize: 17, lineHeight: 23, color: colors.textSecondary },
   counts: { ...type.body, color: colors.textSecondary },
   partName: { ...type.title, fontSize: 26, lineHeight: 31 },
   section: { gap: 14 },
-  ingredient: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: hairline,
-    borderBottomColor: colors.border,
-  },
   text: { ...type.body, fontSize: 17, lineHeight: 24 },
   steps: { gap: 10 },
   step: { flexDirection: 'row', gap: 10 },
@@ -315,5 +336,4 @@ const styles = StyleSheet.create({
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowLine: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   rowText: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.ink },
-  menu: { position: 'absolute', top: 68, right: spacing.page },
 });
