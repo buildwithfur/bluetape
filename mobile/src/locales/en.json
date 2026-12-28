@@ -370,5 +370,7 @@
   "link.note": "Note",
   "link.rule": "House rule",
   "link.recipe": "Recipe",
-  "common.deleted": "{{name}} deleted"
+  "common.deleted": "{{name}} deleted",
+  "reading.original": "Show original",
+  "reading.translation": "Show translation"
 }

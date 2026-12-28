@@ -8,17 +8,20 @@ import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, SmallButton } from '../../../src/components/form';
 import { NoteText } from '../../../src/components/NoteText';
+import { ReadingSwitch } from '../../../src/components/ReadingSwitch';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { Tape } from '../../../src/components/Tape';
 import { StateView, ui } from '../../../src/components/ui';
+import { useReadPage } from '../../../src/reading';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
-function PageDetail({ page }: { page: Page }) {
+function PageDetail({ page: written }: { page: Page }) {
   const { t } = useTranslation();
   const router = useRouter();
   const sync = useSync();
-  const members = useMembers(page.familyId);
+  const members = useMembers(written.familyId);
+  const { page, choice } = useReadPage(written);
   const save = useSavePage();
   const remove = useRemovePage();
 
@@ -63,6 +66,7 @@ function PageDetail({ page }: { page: Page }) {
             </View>
           )}
           {page.content ? <NoteText source={page.content} /> : null}
+          <ReadingSwitch choice={choice} />
           <Rows>
             {isRule && canEdit ? (
               <SwitchRow
@@ -72,8 +76,8 @@ function PageDetail({ page }: { page: Page }) {
                   save.mutate({
                     pageId: page.id,
                     type: 'rule',
-                    title: page.title,
-                    content: page.content,
+                    title: written.title,
+                    content: written.content,
                     pinnedToToday,
                   })
                 }

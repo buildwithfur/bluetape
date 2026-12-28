@@ -1,3 +1,4 @@
+import type { SyncResponse } from '@bluetape/core/contracts';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ import { FormError, PillButton, SmallButton } from '../../../src/components/form
 import { LinkedWords } from '../../../src/components/LinkedWords';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
+import { ReadingSwitch } from '../../../src/components/ReadingSwitch';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import {
@@ -27,6 +29,7 @@ import {
   todayInSingapore,
 } from '../../../src/dates';
 import { clockParts, dayItems, scheduleDays, workKey, type WorkKind } from '../../../src/day';
+import { useReadTask } from '../../../src/reading';
 import { useScheduleText } from '../../../src/schedule';
 import { textParts } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
@@ -36,20 +39,16 @@ const spoken = (time: string) => {
   return `${clock} ${half}`;
 };
 
+type LoadedWork = NonNullable<ReturnType<typeof useWorkItem>['data']>;
+
 export default function TaskScreen() {
-  const { t, i18n } = useTranslation();
-  const router = useRouter();
-  const params = useLocalSearchParams<{ id: string; kind: WorkKind; day?: string }>();
-  const { id, kind } = params;
-  const day = params.day ?? todayInSingapore();
+  const { id, kind, day = todayInSingapore() } = useLocalSearchParams<{
+    id: string;
+    kind: WorkKind;
+    day?: string;
+  }>();
   const sync = useSync(day);
-  const members = useMembers(sync.data?.family.id);
   const work = useWorkItem(kind, id);
-  const toggleWork = useToggleWork();
-  const pause = usePauseRoutine();
-  const remove = useRemoveWork();
-  const scheduleText = useScheduleText();
-  const [error, setError] = useState<string | null>(null);
 
   if (!work.data || !sync.data) {
     return (
@@ -62,21 +61,35 @@ export default function TaskScreen() {
       </SafeAreaView>
     );
   }
+  return <TaskDetail work={work.data} sync={sync.data} day={day} />;
+}
 
-  const { item, task, createdBy } = work.data;
+function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse; day: string }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const { task, createdBy } = work;
+  const { item, choice } = useReadTask(work.item);
+  const { id, kind } = item;
+  const members = useMembers(sync.family.id);
+  const toggleWork = useToggleWork();
+  const pause = usePauseRoutine();
+  const remove = useRemoveWork();
+  const scheduleText = useScheduleText();
+  const [error, setError] = useState<string | null>(null);
+
   const people = toPeople(members.data ?? []);
   const nameOf = (userId: string | null) => {
     const person = people.find((row) => row.userId === userId);
     return person?.you ? t('family.you') : person?.name;
   };
   const person = people.find((row) => row.userId === item.assigneeId);
-  const runsHousehold = sync.data.role !== 'user';
-  const canDelete = runsHousehold || (kind === 'task' && createdBy === sync.data.profile.userId);
+  const runsHousehold = sync.role !== 'user';
+  const canDelete = runsHousehold || (kind === 'task' && createdBy === sync.profile.userId);
   const weekdays = item.schedule ? scheduleDays(item.schedule) : null;
   const paused = pause.isPending ? pause.variables.paused : item.paused;
 
   // A repeat is ticked for one day, and only on a day it falls on.
-  const onDay = dayItems(sync.data).find((row) => row.key === workKey(kind, id));
+  const onDay = dayItems(sync).find((row) => row.key === workKey(kind, id));
   const done = onDay?.done ?? item.done;
   const canTick = kind === 'task' || Boolean(onDay);
 
@@ -128,6 +141,7 @@ export default function TaskScreen() {
         ) : null}
 
         {item.note ? <NoteText source={item.note} /> : null}
+        <ReadingSwitch choice={choice} />
 
         <Rows>
           {kind === 'routine' && runsHousehold ? (

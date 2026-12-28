@@ -370,5 +370,7 @@
   "link.note": "Catatan",
   "link.rule": "Aturan rumah",
   "link.recipe": "Resep",
-  "common.deleted": "{{name}} dihapus"
+  "common.deleted": "{{name}} dihapus",
+  "reading.original": "Lihat asli",
+  "reading.translation": "Lihat terjemahan"
 }

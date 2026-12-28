@@ -1,47 +1,38 @@
 /**
- * Translates made-up household text into Burmese, Indonesian and English with
- * real models, and prints the result. Makes one paid call per language and model.
+ * Translates made-up household notes with the live model, to check a change of
+ * prompt, model or limits. Run it with the API's own environment:
  *
- *   OPENROUTER_API_KEY=... npx tsx api/scripts/try-translation.ts [model...]
+ *   npx tsx scripts/try-translation.ts
  */
-import {
-  DEFAULT_TRANSLATION_MODEL,
-  translateBatch,
-  type TranslationMode,
-} from '../src/translation/provider.js';
+import { protectTranslatableText, restoreTranslatedText } from '../src/translation/protection.js';
+import { translateBatch } from '../src/translation/provider.js';
 
-const TEXTS: Array<[TranslationMode, string]> = [
-  ['label', 'Thaw chicken'],
-  ['instruction', 'Dont mop the kitchen today, only sweep. Finish before 3pm.'],
-  ['ingredient', '2 tbsp dark soy sauce'],
-  ['document', '# Bedtime\n\n- Bath at **7pm**\n- No screens after 7:30pm'],
-];
-const INDONESIAN: Array<[TranslationMode, string]> = [
-  ['instruction', 'Bu, susu sudah habis, besok saya beli ya.'],
+const ROUTINE = `**Morning**
+• Wipe the table and the kitchen counter with the blue cloth
+• Clothes at 40 degrees, never the wool ones, see [[page:n1|Washing machine]]
+1. Rice for 4, water up to the line
+2. Take the chicken out of the freezer before 10:30
+
+If the floor is wet, put the sign out first. Don't use bleach near the kids' toys lah.`;
+
+const samples = [
+  { name: 'short', mode: 'label' as const, text: 'Cook [[recipe:r1|Chicken stew]] for 4' },
+  { name: 'routine', mode: 'document' as const, text: ROUTINE },
+  { name: 'longest', mode: 'document' as const, text: Array(8).fill(ROUTINE).join('\n\n') },
 ];
 
-const models = process.argv.slice(2);
-for (const model of models.length > 0 ? models : [DEFAULT_TRANSLATION_MODEL]) {
-  for (const targetLocale of ['my', 'id', 'en']) {
-    const texts = targetLocale === 'en' ? INDONESIAN : TEXTS;
-    const inputs = texts.map(([mode, text], index) => ({
-      id: String(index + 1),
-      text,
-      targetLocale,
-      mode,
-    }));
+for (const targetLocale of ['my', 'id']) {
+  for (const { name, mode, text } of samples) {
     const started = Date.now();
+    const guarded = protectTranslatableText(text);
     try {
-      const results = await translateBatch(inputs, { model });
-      console.log({
-        model,
-        targetLocale,
-        seconds: (Date.now() - started) / 1000,
-        results: results.map(({ translatedText }, index) => [texts[index][1], translatedText]),
-      });
+      const [result] = await translateBatch([{ id: name, text: guarded.text, targetLocale, mode }]);
+      const translated = restoreTranslatedText(result!.translatedText, guarded);
+      const lines = `${text.split('\n').length} lines became ${translated.split('\n').length}`;
+      console.log(`\n${targetLocale} ${name}: ${Date.now() - started} ms, ${lines}`);
+      console.log(translated.slice(0, 900));
     } catch (error) {
-      const seconds = (Date.now() - started) / 1000;
-      console.log({ model, targetLocale, seconds, error: String(error) });
+      console.log(`\n${targetLocale} ${name}: failed after ${Date.now() - started} ms`, error);
     }
   }
 }
