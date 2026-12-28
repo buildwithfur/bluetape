@@ -37,8 +37,10 @@ the matching Postgres tools and `age`.
    job, read only for the check.
 4. **Database login.** Run `reader.sql`. The job reads with this login and
    cannot write.
-5. **Railway service.** Root directory `/ops/backup`, config file
-   `/ops/backup/railway.toml`, no public domain.
+5. **Railway service.** Set these on the service itself, as Railway no longer
+   reads `railway.toml` for new services: root directory `/ops/backup`, cron
+   schedule `0 */12 * * *` (UTC), restart policy "Never", one replica, no public
+   domain.
 6. **GitHub.** Save the read-only key as the repository secrets `BACKUP_S3_*`.
    Scheduled workflows run from `main` only, and GitHub turns them off after 60
    days without a commit.
