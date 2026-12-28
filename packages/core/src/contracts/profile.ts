@@ -6,6 +6,13 @@ import { idSchema } from './common.js';
  * never here.
  */
 
+/**
+ * Which AI permission screen a person said yes to. Raise it when what is sent,
+ * or who receives it, changes: earlier answers stop counting and people are
+ * asked again. 1 named Google and DeepInfra; 2 lets OpenRouter choose.
+ */
+export const AI_CONSENT_VERSION = 2;
+
 export const profileSchema = z.object({
   id: idSchema,
   userId: idSchema,
@@ -53,6 +60,8 @@ export const updateProfileSchema = z
     locale: localeSchema.optional(),
     timezone: timezoneSchema.optional(),
     aiConsent: z.boolean().optional(),
+    /** The screen a yes was given on. Apps from before it was sent showed the first. */
+    aiConsentVersion: z.number().int().min(1).optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: 'At least one profile field must be provided',

@@ -209,6 +209,6 @@ const styles = StyleSheet.create({
   content: { gap: 22, paddingHorizontal: spacing.page, paddingTop: spacing.xxl },
   title: { ...type.largeTitle, fontSize: 40, lineHeight: 46 },
   input: { minHeight: 54, fontFamily: fonts.sansSemiBold, fontSize: 18 },
-  links: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', columnGap: 16 },
   footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 });

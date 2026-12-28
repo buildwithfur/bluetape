@@ -26,7 +26,7 @@ import { LanguageSheet } from '../../../src/components/LanguageSheet';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RollAvatar, toPeople } from '../../../src/components/people';
 import { AskRow, SwitchRow } from '../../../src/components/rows';
-import { VersionRow } from '../../../src/components/VersionRow';
+import { AppDetails } from '../../../src/components/AppDetails';
 import { LinkRow, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { isSupportedLocale, languageOptions, type SupportedLocale } from '../../../src/i18n';
 import { useNotesView } from '../../../src/notesView';
@@ -212,6 +212,10 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             <FormError message={setAiConsent.isError ? t('common.saveFailed') : null} />
           </View>
           <LinkRow
+            label={t('account.terms')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/terms`)}
+          />
+          <LinkRow
             label={t('account.privacyPolicy')}
             onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
           />
@@ -244,8 +248,8 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             label={t('account.delete')}
             onPress={() => router.push('/account/delete')}
           />
+          <AppDetails userId={data.profile.userId} />
         </View>
-        <VersionRow userId={data.profile.userId} />
       </ScrollView>
       <LanguageSheet
         open={languageOpen}

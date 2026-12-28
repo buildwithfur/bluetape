@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
 import { families, familyMembers, userProfiles, users } from '../db/schema.js';
 import type { FamilyRole, FamilyRoleWithOwner } from '../auth/context.js';
@@ -46,9 +47,16 @@ export async function requireProfile(
   return profile;
 }
 
+export type AiConsent = Pick<ProfileRow, 'aiConsentAt' | 'aiConsentVersion'>;
+
+/** Whether the person allowed AI on the permission screen as it is now. */
+export function allowsAi({ aiConsentAt, aiConsentVersion }: AiConsent): boolean {
+  return aiConsentAt !== null && aiConsentVersion === AI_CONSENT_VERSION;
+}
+
 /** Call this before any person's text goes to an outside AI provider. */
-export function requireAiConsent(profile: Pick<ProfileRow, 'aiConsentAt'>): void {
-  if (profile.aiConsentAt === null) {
+export function requireAiConsent(profile: AiConsent): void {
+  if (!allowsAi(profile)) {
     throw new AppError(403, 'ai_consent_required', 'AI is not allowed for this account');
   }
 }

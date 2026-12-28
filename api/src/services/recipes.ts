@@ -29,6 +29,7 @@ import { normalizeRecipeSource } from '../lib/recipe-url.js';
 import {
   assertFamily,
   requireAiConsent,
+  type AiConsent,
   requireMember,
   requireProfile,
   type MemberContext,
@@ -155,12 +156,11 @@ export function dispatchRecipeJob(
 
 // ─── Active family + permissions ────────────────────────────────────
 
-interface RecipeAccess {
+interface RecipeAccess extends AiConsent {
   userId: string;
   familyId: string;
   member: MemberContext;
   locale: string;
-  aiConsentAt: number | null;
 }
 
 async function requireActiveFamily(
@@ -179,6 +179,7 @@ async function requireActiveFamily(
     member,
     locale: profile.locale,
     aiConsentAt: profile.aiConsentAt,
+    aiConsentVersion: profile.aiConsentVersion,
   };
 }
 

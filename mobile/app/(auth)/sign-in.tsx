@@ -112,10 +112,16 @@ export default function WelcomeScreen() {
             <LinkButton label={t('auth.identifier')} onPress={() => router.push('/username')} />
             <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
           </View>
-          <LinkButton
-            label={t('account.privacyPolicy')}
-            onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
-          />
+          <View style={styles.links}>
+            <LinkButton
+              label={t('account.terms')}
+              onPress={() => void Linking.openURL(`${apiBaseUrl}/terms`)}
+            />
+            <LinkButton
+              label={t('account.privacyPolicy')}
+              onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+            />
+          </View>
         </View>
       </View>
     </ScrollView>
@@ -135,7 +141,7 @@ const styles = StyleSheet.create({
   language: { position: 'absolute', right: spacing.page },
   title: { ...type.largeTitle, fontSize: 46, lineHeight: 50, letterSpacing: -1.4 },
   actions: { gap: 10 },
-  links: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', columnGap: 16 },
   appleButton: { height: 56, width: '100%' },
   googleMark: { width: 20, height: 20 },
 });

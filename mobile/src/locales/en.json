@@ -97,6 +97,7 @@
   "settings.language": "Language",
   "settings.languageFailed": "Language not saved",
   "account.privacyPolicy": "Privacy policy",
+  "account.terms": "Terms of use",
   "account.delete": "Delete account",
   "account.appleConnection": "Sign in with Apple",
   "account.signOutConfirm": "Sign out?",
@@ -289,7 +290,7 @@
   "ai.translation": "Translation",
   "ai.consentTranslation": "Tasks, notes, house rules, shopping items and recipes",
   "ai.receivers": "Who receives it",
-  "ai.consentReceivers": "It passes this on to Google or DeepInfra, who run the AI",
+  "ai.consentReceivers": "It passes this on to the AI companies that run the models",
   "meals.tonight": "Tonight",
   "recipe.link": "Recipe link",
   "recipe.import": "Import",
@@ -374,5 +375,6 @@
   "shopping.deleted_other": "{{count}} items deleted",
   "shopping.deleteBought": "Delete {{count}} bought",
   "page.updatedBy": "Updated by",
-  "family.version": "Version {{version}} · ID {{id}}"
+  "family.version": "Version",
+  "family.userId": "User ID"
 }

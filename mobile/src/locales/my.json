@@ -97,6 +97,7 @@
   "settings.language": "ဘာသာစကား",
   "settings.languageFailed": "ဘာသာစကားကို မသိမ်းနိုင်ပါ",
   "account.privacyPolicy": "ကိုယ်ရေးအချက်အလက် မူဝါဒ",
+  "account.terms": "အသုံးပြုမှု စည်းမျဉ်းများ",
   "account.delete": "အကောင့် ဖျက်ရန်",
   "account.appleConnection": "Apple ဖြင့် ဝင်ခြင်း",
   "account.signOutConfirm": "ထွက်မလား။",
@@ -289,7 +290,7 @@
   "ai.translation": "ဘာသာပြန်ခြင်း",
   "ai.consentTranslation": "အလုပ်၊ မှတ်စု၊ အိမ်စည်းမျဉ်း၊ ဈေးဝယ်ပစ္စည်းနှင့် ချက်နည်းများ",
   "ai.receivers": "လက်ခံမည့်သူ",
-  "ai.consentReceivers": "AI ကို လုပ်ဆောင်ပေးသော Google သို့မဟုတ် DeepInfra သို့ ဆက်ပို့သည်",
+  "ai.consentReceivers": "AI မော်ဒယ်များကို လုပ်ဆောင်ပေးသော AI ကုမ္ပဏီများသို့ ဆက်ပို့သည်",
   "meals.tonight": "ဒီညနေ",
   "recipe.link": "ချက်နည်းလင့်ခ်",
   "recipe.import": "ယူရန်",
@@ -374,5 +375,6 @@
   "shopping.deleted_other": "ပစ္စည်း {{count}} ခု ဖျက်ပြီး",
   "shopping.deleteBought": "ဝယ်ပြီး {{count}} ခုကို ဖျက်ရန်",
   "page.updatedBy": "ပြင်ဆင်သူ",
-  "family.version": "ဗားရှင်း {{version}} · ID {{id}}"
+  "family.version": "ဗားရှင်း",
+  "family.userId": "အသုံးပြုသူ ID"
 }

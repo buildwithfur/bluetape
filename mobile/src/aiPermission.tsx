@@ -1,3 +1,4 @@
+import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import {
@@ -14,7 +15,7 @@ import { useSync } from './api';
 interface AiPermission {
   /** Runs `action` now if the person allows AI, or once they do. "Not now" drops it. */
   withAi: (action: () => void) => void;
-  /** Whether the person has ever said yes or no. Null until that is known. */
+  /** Whether the person has said yes or no to the screen as it is now. Null until that is known. */
   answered: boolean | null;
   /** The answer on the permission screen. A yes runs what was waiting for it. */
   answer: (yes: boolean) => void;
@@ -29,7 +30,7 @@ export function AiPermissionProvider({ children }: { children: ReactNode }) {
   const allows = profile?.aiConsent === true;
   const [remembered, setRemembered] = useState<boolean | null>(null);
   const waiting = useRef<(() => void) | null>(null);
-  const key = profile && `bluetape.aiAnswered.${profile.userId}`;
+  const key = profile && `bluetape.aiAnswered.${AI_CONSENT_VERSION}.${profile.userId}`;
   useEffect(() => {
     if (!key) return undefined;
     let current = true;

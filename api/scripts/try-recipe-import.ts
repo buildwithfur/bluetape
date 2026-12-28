@@ -10,6 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import { createDb } from '../src/db/client.js';
 import { users } from '../src/db/schema.js';
 import { createFamily, removeFamily } from '../src/services/families.js';
@@ -68,7 +69,7 @@ async function importOne(url: string) {
 
 try {
   await createProfile(db, userId, { displayName: 'Import test', locale });
-  await updateProfile(db, userId, { aiConsent: true });
+  await updateProfile(db, userId, { aiConsent: true, aiConsentVersion: AI_CONSENT_VERSION });
   const family = await createFamily(db, userId, { name: 'Import test' });
   try {
     for (const url of urls) await importOne(url);

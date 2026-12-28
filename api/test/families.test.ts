@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import type {
   AcceptInviteResult,
   ApiKey,
@@ -156,9 +157,23 @@ describe('profile', () => {
   it('turns AI consent on and off', async () => {
     await request('POST', '/api/v1/profile/ensure', 'user_a', {});
     for (const aiConsent of [true, false]) {
-      const response = await request('PATCH', '/api/v1/profile', 'user_a', { aiConsent });
+      const response = await request('PATCH', '/api/v1/profile', 'user_a', {
+        aiConsent,
+        aiConsentVersion: AI_CONSENT_VERSION,
+      });
       expect(await response.json()).toMatchObject({ aiConsent });
     }
+  });
+
+  it('does not count AI consent given on an earlier permission screen', async () => {
+    await request('POST', '/api/v1/profile/ensure', 'user_a', {});
+    const old = await request('PATCH', '/api/v1/profile', 'user_a', { aiConsent: true });
+    expect(await old.json()).toMatchObject({ aiConsent: false });
+    const now = await request('PATCH', '/api/v1/profile', 'user_a', {
+      aiConsent: true,
+      aiConsentVersion: AI_CONSENT_VERSION,
+    });
+    expect(await now.json()).toMatchObject({ aiConsent: true });
   });
 
   it('keeps when the age rule was confirmed, also for a profile that was there', async () => {

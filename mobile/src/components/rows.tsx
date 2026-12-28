@@ -53,6 +53,7 @@ export function SwitchRow({
         onValueChange={onChange}
         trackColor={{ false: colors.outline, true: colors.accent }}
         thumbColor={colors.background}
+        style={styles.switch}
       />
     </View>
   );
@@ -134,6 +135,8 @@ export function DeleteRow({
 }
 
 const styles = StyleSheet.create({
+  // On iOS a switch otherwise sits at the top of its row.
+  switch: { alignSelf: 'center' },
   rows: { borderTopWidth: hairline, borderTopColor: colors.border },
   row: {
     minHeight: 60,
