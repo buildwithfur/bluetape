@@ -52,7 +52,7 @@ export function BigThing({
       ) : (
         <View style={[styles.small, { paddingTop: top + 12 }]}>
           {back}
-          <PictureFrame picture={picture} iconSize={36} style={styles.tile} />
+          <PictureFrame picture={picture} style={styles.tile} />
         </View>
       )}
       <View style={styles.content}>

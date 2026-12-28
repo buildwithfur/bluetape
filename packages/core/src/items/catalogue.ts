@@ -1,7 +1,7 @@
 /**
- * Common things to buy, each with one shared picture. A line is the English name, Indonesian,
- * Burmese, and other names for exactly the same thing. The English name also names the picture's
- * files, so changing it means renaming those.
+ * Common things to buy. A line is the English name, Indonesian,
+ * Burmese, and other names for exactly the same thing. The English name also makes the
+ * id that links and photos use, so changing it breaks those.
  */
 export const CATALOGUE: Record<string, string> = {
   Vegetables: `
