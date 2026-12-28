@@ -56,8 +56,8 @@ export function UndoBar() {
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: 12,
+    right: 12,
     minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',

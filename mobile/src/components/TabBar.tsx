@@ -28,6 +28,10 @@ const TABS: Record<string, { label: string; icon: LineIconName }> = {
   notes: { label: 'nav.notes', icon: 'notes' },
 };
 
+/** Corners of the highlight. The bar's own run parallel to them. */
+const CORNER = 16;
+const INSET = 4;
+
 /** How far the highlight goes past its tab before it settles. */
 const PAST = 8;
 
@@ -201,28 +205,35 @@ const SHADE = '0 1px 2px rgba(12, 26, 48, 0.1), 0 10px 28px rgba(12, 26, 48, 0.1
 const styles = StyleSheet.create({
   over: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  row: { flexDirection: 'row', gap: 8, marginHorizontal: 16 },
+  row: { flexDirection: 'row', gap: 8, marginHorizontal: 12 },
   pill: {
     flex: 1,
     height: BAR,
-    borderRadius: BAR / 2,
+    borderRadius: CORNER + INSET,
     backgroundColor: colors.background,
     boxShadow: SHADE,
   },
   // Apart from the pill, whose shadow would be clipped as well.
-  clip: { flex: 1, padding: 4, borderRadius: BAR / 2, overflow: 'hidden' },
+  clip: { flex: 1, padding: INSET, borderRadius: CORNER + INSET, overflow: 'hidden' },
   track: { flex: 1, flexDirection: 'row' },
   highlight: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     left: 0,
-    borderRadius: BAR / 2 - 4,
+    borderRadius: CORNER,
     backgroundColor: colors.accentTint,
   },
-  tab: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  label: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 17 },
-  labelActive: { fontFamily: fonts.sansBold },
+  tab: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    paddingHorizontal: 5,
+  },
+  label: { fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 17 },
+  labelActive: { fontFamily: fonts.sansSemiBold },
   add: {
     width: BAR,
     height: BAR,
