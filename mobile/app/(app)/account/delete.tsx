@@ -1,20 +1,26 @@
+import { useUser } from '@clerk/expo';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SLOW_TIME_LIMIT_MS, apiClient, useAccountDeletion } from '../../../src/api';
 import { useSignOut } from '../../../src/auth';
 import { DeletePage, LossList, useContentRows } from '../../../src/components/DeletePage';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { PLAIN_TAPE, RollAvatar } from '../../../src/components/people';
-import { StateView, ui } from '../../../src/components/ui';
+import { LinkRow, StateView, ui } from '../../../src/components/ui';
 import { type } from '../../../src/theme';
+
+/** Apple's steps to end Sign in with Apple for one app. Only the person can do that. */
+const APPLE_STEPS = 'https://support.apple.com/en-us/102571';
 
 export default function DeleteAccountScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const signOut = useSignOut();
+  const { user } = useUser();
+  const usesApple = user?.externalAccounts?.some(({ provider }) => provider === 'apple');
   const deletion = useAccountDeletion();
   const contentRows = useContentRows();
   const [busy, setBusy] = useState(false);
@@ -71,6 +77,13 @@ export default function DeleteAccountScreen() {
         <LossList
           title={t('delete.kept')}
           rows={[{ label: t('account.yourTasks', { count: tasks }), value: t('delete.nobodys') }]}
+        />
+      ) : null}
+      {usesApple ? (
+        <LinkRow
+          label={t('account.appleConnection')}
+          value={t('action.remove')}
+          onPress={() => void Linking.openURL(APPLE_STEPS)}
         />
       ) : null}
       {ownedFamilies.map(({ id, name, newOwner }) =>

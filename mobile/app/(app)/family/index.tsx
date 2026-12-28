@@ -3,10 +3,11 @@ import type { SyncResponse } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiPermission } from '../../../src/aiPermission';
 import {
+  apiBaseUrl,
   apiClient,
   useAllWork,
   useFamilies,
@@ -210,7 +211,10 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             />
             <FormError message={setAiConsent.isError ? t('common.saveFailed') : null} />
           </View>
-          <LinkRow label={t('account.privacy')} onPress={() => router.push('/privacy')} />
+          <LinkRow
+            label={t('account.privacyPolicy')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+          />
           <LinkRow label={t('action.signOut')} plain onPress={confirmSignOut} />
           {isOwner ? (
             <LinkRow
