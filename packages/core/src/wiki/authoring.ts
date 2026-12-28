@@ -25,9 +25,11 @@ export interface LinkSuggestions {
 
 const WORD = /[\p{L}\p{N}\p{M}]+/gu;
 const WORD_CHARACTER = /[\p{L}\p{N}\p{M}]/u;
-const ASKED_LIMIT = 5;
+const ASKED_LIMIT = 50;
 const UNASKED_LIMIT = 3;
 const LONGEST_QUERY = 60;
+/** Too common to say on their own what a title is about. */
+const SMALL_WORDS = new Set(['and', 'for', 'the', 'with', 'dan', 'untuk', 'yang']);
 
 /** Stored text as it reads, with each link as its title. */
 export function visibleText(stored: string): string {
@@ -147,13 +149,14 @@ function unaskedMatch(text: string, from: number, title: string) {
     start: from + match.index,
   }));
   const last = words.at(-1);
-  if (!last || last.start + last.word.length !== text.length || last.word.length < 2) return null;
+  if (!last || last.start + last.word.length !== text.length || last.word.length < 3) return null;
 
   const titleWords = wordsOf(title);
   const isShort = titleWords.length <= 2;
   for (const length of [3, 2, 1]) {
     const phrase = words.slice(-length);
     if (phrase.length < length) continue;
+    if (phrase.every(({ word }) => SMALL_WORDS.has(word))) continue;
     const said = phrase.map(({ word }) => word).join(' ');
     if (!` ${titleWords.join(' ')}`.includes(` ${said}`)) continue;
     // One common word says little about a long title, unless it opens it.
@@ -163,7 +166,7 @@ function unaskedMatch(text: string, from: number, title: string) {
 
   const first = titleWords[0] ?? '';
   const slips = first.length <= 5 ? 1 : 2;
-  return isShort && last.word.length > 2 && editDistance(last.word, first) <= slips
+  return isShort && !SMALL_WORDS.has(last.word) && editDistance(last.word, first) <= slips
     ? { start: last.start, score: 50 + last.word.length }
     : null;
 }

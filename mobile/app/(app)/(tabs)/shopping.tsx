@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Keyboard,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -228,7 +229,11 @@ export default function ShoppingScreen() {
               addedBy={others.find((member) => member.userId === item.addedBy)?.displayName}
               canDelete={canDelete(item)}
               notDeleted={notDeleted.includes(item.id)}
-              onDelete={drop.mutate}
+              onDelete={(gone) => {
+                // Undo shows at the foot of the screen, where the keyboard would cover it.
+                Keyboard.dismiss();
+                drop.mutate(gone);
+              }}
               onSwiping={setSwiping}
               lit={
                 item.id === litId

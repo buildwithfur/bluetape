@@ -6,7 +6,8 @@ const keys = { id: 'n1', title: 'Spare keys', type: 'item' };
 const rule = { id: 'u1', title: 'Shoes off at the door', type: 'rule' };
 const stew = { id: 'r1', title: 'Chicken stew', type: 'recipe' };
 const rice = { id: 'r2', title: 'Chicken stew with rice', type: 'recipe' };
-const targets = [keys, rule, stew, rice];
+const theatre = { id: 'n5', title: 'Theatre tickets', type: 'item' };
+const targets = [keys, rule, stew, rice, theatre];
 
 const titles = (text, links = []) =>
   suggestLinks(text, targets, links)?.matches.map(({ title }) => title) ?? [];
@@ -54,7 +55,7 @@ describe('openLinks and closeLinks', () => {
 
 describe('suggestLinks', () => {
   it('offers everything after @, then narrows', () => {
-    expect(titles('Cook @')).toHaveLength(4);
+    expect(titles('Cook @')).toHaveLength(5);
     expect(titles('Cook @chick')).toEqual(['Chicken stew', 'Chicken stew with rice']);
     expect(titles('Cook @rice')).toEqual(['Chicken stew with rice']);
     expect(suggestLinks('Cook @chick', targets, []).start).toBe(5);
@@ -67,7 +68,7 @@ describe('suggestLinks', () => {
   });
 
   it('stays quiet for other words', () => {
-    for (const text of ['', 'Buy bread', 'Take the lift', 'spare ', 'Lunch @ 12', 'a@b']) {
+    for (const text of ['', 'Buy bread', 'Take the lift', 'spare ', 'Go to', 'Is the', 'Lunch @ 12', 'a@b']) {
       expect(titles(text)).toEqual([]);
     }
   });
