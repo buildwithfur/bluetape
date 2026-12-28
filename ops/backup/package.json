@@ -1,0 +1,26 @@
+{
+  "name": "bluetape-backup",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "backup": "node src/backup.ts",
+    "check": "node src/check.ts",
+    "restore": "node src/restore.ts",
+    "drill": "node src/drill.ts",
+    "typecheck": "tsc",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "typescript": "~6.0.2"
+  }
+}

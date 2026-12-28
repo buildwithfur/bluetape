@@ -1,0 +1,49 @@
+name: Backup check
+
+# Runs outside Railway on purpose, so an outage there can't silence it.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: backup-check
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Backups need attention
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+        working-directory: ops/backup
+      - name: A recent backup exists and is intact
+        id: check
+        continue-on-error: true
+        run: npm run check
+        working-directory: ops/backup
+        env:
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+      # One issue per problem: opened once, closed when backups are healthy.
+      - name: Open or close the alert
+        run: |
+          number=$(gh issue list --state open --app github-actions --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ "${{ steps.check.outcome }}" = success ]; then
+            if [ -n "$number" ]; then gh issue close "$number" --comment 'The newest backup is recent and intact.'; fi
+          elif [ -z "$number" ]; then
+            gh issue create --title "$TITLE" --assignee furqaan-indiego \
+              --body "The hourly check found no recent, intact backup. [Reason]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [What to do]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/runbooks/recovery.md)"
+          fi

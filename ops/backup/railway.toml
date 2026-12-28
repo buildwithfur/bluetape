@@ -1,0 +1,13 @@
+# The backup service. In Railway, set its Root Directory to `/ops/backup` and
+# its config file to `/ops/backup/railway.toml`.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+watchPatterns = ["/ops/backup/**"]
+
+[deploy]
+startCommand = "node src/backup.ts"
+# 08:00 and 20:00 in Singapore.
+cronSchedule = "0 */12 * * *"
+restartPolicyType = "NEVER"
