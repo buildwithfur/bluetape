@@ -35,4 +35,4 @@ jobs:
       - run: npm run typecheck
       - run: docker build --tag bluetape-backup .
       # Inside the image, so the tools tested are the ones that run.
-      - run: docker run --rm --network host --volume "$PWD/test:/app/test:ro" bluetape-backup npm test
+      - run: docker run --rm --network host --volume "$PWD/test:/app/test:ro" bluetape-backup node --test 'test/*.test.ts'
