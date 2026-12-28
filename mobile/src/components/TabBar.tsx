@@ -148,7 +148,6 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
               {routes.map((route) => {
                 const tab = TABS[route.name]!;
                 const focused = route.key === open?.key;
-                const color = focused ? colors.accent : colors.textSecondary;
                 return (
                   <Pressable
                     key={route.key}
@@ -165,13 +164,18 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
                     }}
                     style={styles.tab}
                   >
-                    <LineIcon name={tab.icon} size={24} color={color} weight={focused ? 2.4 : 2} />
+                    <LineIcon
+                      name={tab.icon}
+                      size={24}
+                      color={colors.textSecondary}
+                      weight={focused ? 2.6 : 2}
+                    />
                     <Text
                       numberOfLines={1}
                       adjustsFontSizeToFit
                       minimumFontScale={0.8}
                       maxFontSizeMultiplier={1.1}
-                      style={[styles.label, focused && styles.labelActive, { color }]}
+                      style={[styles.label, focused && styles.labelActive]}
                     >
                       {t(tab.label)}
                     </Text>
@@ -222,7 +226,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: CORNER,
-    backgroundColor: colors.accentTint,
+    backgroundColor: colors.tabTint,
   },
   tab: {
     flex: 1,
@@ -232,8 +236,13 @@ const styles = StyleSheet.create({
     gap: 2,
     paddingHorizontal: 5,
   },
-  label: { fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 17 },
-  labelActive: { fontFamily: fonts.sansSemiBold },
+  label: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textSecondary,
+  },
+  labelActive: { fontFamily: fonts.sansBold },
   add: {
     width: BAR,
     height: BAR,

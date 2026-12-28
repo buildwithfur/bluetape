@@ -35,8 +35,8 @@ export const colors = {
   accentHover: '#0E4DB0',
   accentSoft: '#A9CBFA',
   accentBg: '#F1F3F6',
-  /** Behind the open tab. */
-  accentTint: '#EAF2FE',
+  /** Behind the open tab: `textSecondary` at 12%. */
+  tabTint: '#56617A1F',
   /** Behind something that was just saved. */
   accentGlow: '#1565E02E',
 
