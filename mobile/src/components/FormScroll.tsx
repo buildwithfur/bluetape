@@ -12,6 +12,8 @@ import { closesKeyboard } from '../keyboard';
 
 /** Kept clear around a field, so its label or border shows as well. */
 const CLEAR = 12;
+/** Kept clear under a field when there is room, so the links found for it show as well. */
+const UNDER = 68;
 /** A line of text and the finger on it. */
 const LINE = 36;
 
@@ -43,7 +45,8 @@ export function FormScroll({
       (_left, top, _width, fieldHeight) => {
         const from = offset.current;
         const end = from + height.current;
-        const bottom = top + fieldHeight + CLEAR;
+        const under = Math.min(UNDER, height.current - fieldHeight - CLEAR);
+        const bottom = top + fieldHeight + under;
         let to = from;
         if (fieldHeight + 2 * CLEAR <= height.current) {
           if (bottom > end) to = bottom - height.current;

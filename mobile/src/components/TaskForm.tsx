@@ -133,7 +133,7 @@ export function TaskForm({
             <TextInput
               {...title.input}
               accessibilityLabel={t('task.title')}
-              autoFocus={!item}
+              autoFocus={!item && !note.text}
               returnKeyType="done"
               style={[ui.input, styles.name]}
             />

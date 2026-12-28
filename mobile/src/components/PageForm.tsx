@@ -118,7 +118,7 @@ export function PageForm({
                 if (taken) save.reset();
               }}
               accessibilityLabel={t('page.title')}
-              autoFocus={!page}
+              autoFocus={!page && !content.text}
               maxLength={200}
               returnKeyType="done"
               style={[ui.input, styles.short]}
