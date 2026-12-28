@@ -112,10 +112,16 @@ export default function WelcomeScreen() {
             <LinkButton label={t('auth.identifier')} onPress={() => router.push('/username')} />
             <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
           </View>
-          <LinkButton
-            label={t('account.privacyPolicy')}
-            onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
-          />
+          <View style={styles.links}>
+            <LinkButton
+              label={t('account.terms')}
+              onPress={() => void Linking.openURL(`${apiBaseUrl}/terms`)}
+            />
+            <LinkButton
+              label={t('account.privacyPolicy')}
+              onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
+            />
+          </View>
         </View>
       </View>
     </ScrollView>

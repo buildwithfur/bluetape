@@ -97,6 +97,7 @@
   "settings.language": "Language",
   "settings.languageFailed": "Language not saved",
   "account.privacyPolicy": "Privacy policy",
+  "account.terms": "Terms of use",
   "account.delete": "Delete account",
   "account.appleConnection": "Sign in with Apple",
   "account.signOutConfirm": "Sign out?",

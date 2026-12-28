@@ -212,6 +212,10 @@ function FamilyContent({ data }: { data: SyncResponse }) {
             <FormError message={setAiConsent.isError ? t('common.saveFailed') : null} />
           </View>
           <LinkRow
+            label={t('account.terms')}
+            onPress={() => void Linking.openURL(`${apiBaseUrl}/terms`)}
+          />
+          <LinkRow
             label={t('account.privacyPolicy')}
             onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}
           />
