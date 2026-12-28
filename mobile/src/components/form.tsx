@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
 import { RoundButton } from './ui';
+import { closesKeyboard } from '../keyboard';
 
 const ROLL_WIDTH = 390;
 const ROLL_HEIGHT = 430;
@@ -75,8 +76,7 @@ export function FormScreen({
         ) : null}
         <ScrollView
           contentContainerStyle={styles.form}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
+          {...closesKeyboard}
         >
           <View style={styles.heading}>
             <Text accessibilityRole="header" style={type.largeTitle}>

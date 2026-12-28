@@ -28,6 +28,7 @@ import { FormError, FormScreen, LinkButton, PillButton } from '../src/components
 import { StateView, ui } from '../src/components/ui';
 import { inviteProblem, inviteToken } from '../src/invite';
 import { fonts, spacing, type } from '../src/theme';
+import { closesKeyboard } from '../src/keyboard';
 
 /**
  * For someone signed in without a family: join one, or start one. Someone new
@@ -147,7 +148,7 @@ export default function OnboardingScreen() {
         <ScrollView
           ref={page}
           contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
+          {...closesKeyboard}
         >
           <Text accessibilityRole="header" style={styles.title}>
             {t('family.yours')}

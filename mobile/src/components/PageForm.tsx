@@ -23,6 +23,7 @@ import { Ask, FormError, ModalHeader, PillButton, SmallButton } from './form';
 import { PhotoField, type NotePhoto } from './PhotoField';
 import { Rows, SwitchRow } from './rows';
 import { ui } from './ui';
+import { closesKeyboard } from '../keyboard';
 
 /** Which kind already has the title, when that is why saving failed. */
 function takenBy(error: unknown): PageType | null {
@@ -122,7 +123,7 @@ export function PageForm({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <ModalHeader title={t(heading)} leading onClose={close} />
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
           <Group label={t('page.title')}>
             <TextInput
               value={title}

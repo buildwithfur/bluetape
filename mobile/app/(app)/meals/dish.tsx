@@ -12,6 +12,7 @@ import { Field, FormError, ModalHeader, PillButton } from '../../../src/componen
 import { RecipeList } from '../../../src/components/RecipeList';
 import { matchRecipes } from '../../../src/meals';
 import { colors, spacing } from '../../../src/theme';
+import { closesKeyboard } from '../../../src/keyboard';
 
 /** Adds a dish to a meal, or finds the saved recipe for a dish already there. */
 export default function DishScreen() {
@@ -86,7 +87,7 @@ export default function DishScreen() {
         <ScrollView
           style={styles.fill}
           contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
+          {...closesKeyboard}
         >
           <RecipeList
             // No title close to this dish: show every recipe instead of none.

@@ -32,6 +32,7 @@ import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Ask, FormError, ModalHeader, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { ui } from './ui';
+import { closesKeyboard } from '../keyboard';
 
 function RemoveButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
@@ -235,7 +236,7 @@ export function RecipeForm({
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ModalHeader title={title} leading onClose={leave} />
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.form} {...closesKeyboard}>
         <View style={styles.source}>
           <Pressable
             accessibilityRole="link"

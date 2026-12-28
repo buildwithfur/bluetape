@@ -61,6 +61,7 @@ import {
   type Slot,
 } from '../../../src/meals';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
+import { closesKeyboard } from '../../../src/keyboard';
 
 const CHOICES_KEY = 'bluetape.mealChoices';
 const CUISINES = ['chinese', 'indonesian', 'malay', 'thai', 'indian', 'japanese', 'italian'] as const;
@@ -307,7 +308,7 @@ export default function PlanMealsScreen() {
       <ScrollView
         style={styles.fill}
         contentContainerStyle={styles.form}
-        keyboardShouldPersistTaps="handled"
+        {...closesKeyboard}
       >
         <Group label={t('meals.planFor')}>
           <Choices

@@ -24,6 +24,7 @@ import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
 import { ui } from './ui';
+import { closesKeyboard } from '../keyboard';
 
 type Repeat = 'once' | 'daily' | 'weekly' | 'monthly';
 
@@ -132,7 +133,7 @@ export function TaskForm({
           onClose={() => router.back()}
         />
 
-        <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
           <Group label={t('task.title')}>
             <TextInput
               value={title}

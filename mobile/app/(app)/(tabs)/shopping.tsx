@@ -29,6 +29,7 @@ import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/co
 import { countOf, inListOrder, quantityOf } from '../../../src/shopping';
 import { plainText, tallText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
+import { closesKeyboard, submitForMore } from '../../../src/keyboard';
 
 function ItemRow({
   item,
@@ -187,7 +188,7 @@ export default function ShoppingScreen() {
           value={draft}
           onChangeText={setDraft}
           onSubmitEditing={() => void add()}
-          submitBehavior="submit"
+          submitBehavior={submitForMore(draft)}
           placeholder={t('shopping.addItem')}
           placeholderTextColor={colors.textSecondary}
           accessibilityLabel={t('shopping.addItem')}
@@ -217,7 +218,7 @@ export default function ShoppingScreen() {
       <ScrollView
         ref={list}
         contentContainerStyle={styles.list}
-        keyboardShouldPersistTaps="handled"
+        {...closesKeyboard}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

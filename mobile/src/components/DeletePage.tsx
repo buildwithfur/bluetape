@@ -16,6 +16,7 @@ import { Group } from './Choices';
 import { DetailBar } from './DetailBar';
 import { FormError, PillButton } from './form';
 import { ui } from './ui';
+import { closesKeyboard } from '../keyboard';
 
 export interface Loss {
   label: string;
@@ -78,7 +79,7 @@ export function DeletePage({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <DetailBar title={title} />
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
           <Text style={styles.warning}>{warning}</Text>
           {children}
           <Group label={label}>

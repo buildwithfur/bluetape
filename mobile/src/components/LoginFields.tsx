@@ -21,6 +21,7 @@ import { DetailBar } from './DetailBar';
 import { FormError, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { ui } from './ui';
+import { closesKeyboard } from '../keyboard';
 
 /** What Clerk would not take, when that is why it failed. */
 export function refusedBecause(error: unknown): LoginRefusal | null {
@@ -52,7 +53,7 @@ export function LoginPage({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <DetailBar title={title} />
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
           {children}
         </ScrollView>
         <View style={styles.footer}>
