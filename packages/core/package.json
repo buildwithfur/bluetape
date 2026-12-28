@@ -21,6 +21,10 @@
       "types": "./dist/wiki/index.d.ts",
       "default": "./dist/wiki/index.js"
     },
+    "./items": {
+      "types": "./dist/items/index.d.ts",
+      "default": "./dist/items/index.js"
+    },
     "./api": {
       "types": "./dist/api/client.d.ts",
       "default": "./dist/api/client.js"
