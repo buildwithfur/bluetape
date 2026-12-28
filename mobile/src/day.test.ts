@@ -79,9 +79,14 @@ describe('the day saved work lands on', () => {
 
 describe('times', () => {
   it('shows a 12-hour clock', () => {
-    expect(clockParts('00:05')).toEqual({ clock: '12:05', half: 'am' });
-    expect(clockParts('12:00')).toEqual({ clock: '12:00', half: 'pm' });
-    expect(clockParts('15:30')).toEqual({ clock: '3:30', half: 'pm' });
+    expect(clockParts('00:05', 'en')).toEqual({ clock: '12:05', half: ' am' });
+    expect(clockParts('12:00', 'en')).toEqual({ clock: '12:00', half: ' pm' });
+    expect(clockParts('15:30', 'my')).toEqual({ clock: '3:30', half: ' pm' });
+  });
+
+  it('shows a 24-hour clock in Indonesian', () => {
+    expect(clockParts('18:00', 'id')).toEqual({ clock: '18.00', half: '' });
+    expect(clockParts('07:05', 'id')).toEqual({ clock: '07.05', half: '' });
   });
 
   it('moves in steps and stops at the ends of the day', () => {

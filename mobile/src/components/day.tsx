@@ -37,11 +37,12 @@ function useTiming(day: string) {
 }
 
 export function ClockTime({ time, done = false }: { time: string; done?: boolean }) {
-  const { clock, half } = clockParts(time);
+  const { i18n } = useTranslation();
+  const { clock, half } = clockParts(time, i18n.language);
   return (
     <Text style={[styles.time, done && { color: colors.textSecondary }]}>
       {clock}
-      <Text style={styles.half}> {half}</Text>
+      <Text style={styles.half}>{half}</Text>
     </Text>
   );
 }
@@ -141,7 +142,8 @@ export function TapeStrip({
   const detail = noteSummary(item.note ?? '') || timing;
   const toggle = useToggle(item, onToggle);
   const tape = person?.tape ?? PLAIN_TAPE;
-  const time = clockParts(item.time ?? '00:00');
+  const { i18n } = useTranslation();
+  const time = clockParts(item.time ?? '00:00', i18n.language);
   const text = { color: tape.on };
   return (
     <LitView lit={lit} style={[styles.strip, item.done && styles.stripDone]}>
@@ -149,7 +151,7 @@ export function TapeStrip({
         <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.stripOpen}>
           <Text style={[styles.stripTime, text]}>
             {time.clock}
-            <Text style={styles.stripHalf}> {time.half}</Text>
+            <Text style={styles.stripHalf}>{time.half}</Text>
           </Text>
           <View style={ui.rowText}>
             <Text style={[styles.stripTitle, text, item.done && styles.struck]}>

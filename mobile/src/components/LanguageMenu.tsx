@@ -1,19 +1,23 @@
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { languageName, sameLanguage, type LanguageChoice } from '../recipeLanguage';
 import { colors, fonts, radius, spacing, type } from '../theme';
 import { LineIcon } from './LineIcon';
 
-/** The globe on a recipe photo, showing the language being read. */
+/** The globe that shows the language being read. */
 export function LanguageButton({
   locale,
   open,
   busy,
+  tone = 'plain',
   onPress,
 }: {
   locale: string;
   open: boolean;
   busy: boolean;
+  /** `plain` is white, to stand on a photo. */
+  tone?: 'soft' | 'plain';
   onPress: () => void;
 }) {
   const { t } = useTranslation();
@@ -24,15 +28,22 @@ export function LanguageButton({
       accessibilityLabel={`${t('recipe.language.label')}, ${name}`}
       accessibilityState={{ expanded: open, busy }}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && { backgroundColor: colors.border }]}
+      style={({ pressed }) => [
+        styles.button,
+        tone === 'soft' && { backgroundColor: colors.backgroundAlt },
+        pressed && { backgroundColor: colors.border },
+      ]}
     >
       {busy ? <ActivityIndicator size="small" color={colors.ink} /> : <LineIcon name="globe" />}
-      <Text style={styles.buttonText}>{name}</Text>
+      <Text numberOfLines={1} style={styles.buttonText}>
+        {/* "Bahasa" means language, and leaves no room for Edit on a small phone. */}
+        {name.replace(/^Bahasa /, '')}
+      </Text>
     </Pressable>
   );
 }
 
-export function LanguageMenu({
+function LanguageMenu({
   choices,
   locale,
   onPick,
@@ -71,8 +82,45 @@ export function LanguageMenu({
   );
 }
 
+/** The menu under the globe, over the page. Goes last in a screen that starts below the notch. */
+export function LanguageMenuOver({
+  choices,
+  locale,
+  onPick,
+  onClose,
+}: {
+  choices: LanguageChoice[];
+  locale: string;
+  onPick: (locale: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('action.close')}
+        onPress={onClose}
+        style={StyleSheet.absoluteFill}
+      />
+      <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.over}>
+        <LanguageMenu
+          choices={choices}
+          locale={locale}
+          onPick={(next) => {
+            onClose();
+            onPick(next);
+          }}
+        />
+      </SafeAreaView>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  over: { position: 'absolute', top: 68, right: spacing.page },
   button: {
+    flexShrink: 1,
     minHeight: 44,
     paddingLeft: 12,
     paddingRight: spacing.md,
@@ -82,7 +130,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
-  buttonText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 24, color: colors.ink },
+  buttonText: { flexShrink: 1, fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 24, color: colors.ink },
   menu: {
     width: 264,
     padding: 6,

@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
+import { useAiPermission } from '../../../src/aiPermission';
 import { useMembers, useSync, useToggleWork } from '../../../src/api';
+import { LineIcon } from '../../../src/components/LineIcon';
 import { MonthCalendar, WeekStrip } from '../../../src/components/Calendar';
 import { DayRow, PersonSection, TapeStrip } from '../../../src/components/day';
 import { useBringIntoView, type Lit } from '../../../src/components/Lit';
@@ -22,7 +24,7 @@ import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
 import { plainText } from '../../../src/text';
-import { useReadPages, useReadWork } from '../../../src/reading';
+import { useReadDay, useReadPages } from '../../../src/reading';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
 interface ListProps {
@@ -148,7 +150,8 @@ function DayScreen({ base }: { base: SyncResponse }) {
 
   // Owners and admins run the household; everyone else starts on their own day.
   const own = base.role === 'user';
-  const all = useReadWork(sync.data ? dayItems(sync.data) : []);
+  const { items: all, offer } = useReadDay(sync.data ? dayItems(sync.data) : []);
+  const { withAi } = useAiPermission();
   const rules = useReadPages(
     (sync.data?.pinnedRules ?? []).map((rule) => ({ ...rule, content: '' })),
   );
@@ -282,6 +285,18 @@ function DayScreen({ base }: { base: SyncResponse }) {
             />
           ) : (
             <>
+              {offer ? (
+                <Pressable
+                  accessibilityRole="button"
+                  // Once allowed, the day translates by itself.
+                  onPress={() => withAi(() => undefined)}
+                  style={styles.offer}
+                >
+                  <LineIcon name="globe" />
+                  <Text style={styles.offerText}>{t('reading.offer')}</Text>
+                  <LineIcon name="next" />
+                </Pressable>
+              ) : null}
               {rules.map((rule) => (
                 <Pressable
                   key={rule.id}
@@ -363,6 +378,20 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   content: { paddingBottom: spacing.page },
   groups: { gap: 12 },
+  offer: {
+    minHeight: 52,
+    marginHorizontal: spacing.page,
+    marginBottom: 12,
+    paddingLeft: 14,
+    paddingRight: 12,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    backgroundColor: colors.backgroundAlt,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  offerText: { ...type.button, flex: 1, color: colors.ink },
   rule: { marginBottom: 12 },
   empty: {
     ...type.body,

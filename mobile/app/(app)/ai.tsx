@@ -21,14 +21,14 @@ function Fact({ title, text }: { title: string; text: string }) {
 export default function AiPermissionScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { allowed } = useAiPermission();
+  const { answer } = useAiPermission();
   const setConsent = useSetAiConsent();
 
   const allow = async () => {
     try {
       await setConsent.mutateAsync(true);
       router.back();
-      allowed();
+      answer(true);
     } catch {
       // The failure shows above the button.
     }
@@ -43,9 +43,9 @@ export default function AiPermissionScreen() {
         <Text accessibilityRole="header" style={styles.section}>
           {t('ai.sent')}
         </Text>
+        <Fact title={t('ai.translation')} text={t('ai.consentTranslation')} />
         <Fact title={t('ai.mealPlans')} text={t('ai.consentMealPlans')} />
         <Fact title={t('ai.recipeImport')} text={t('ai.consentRecipeImport')} />
-        <Fact title={t('ai.translation')} text={t('ai.consentTranslation')} />
         <Text accessibilityRole="header" style={styles.section}>
           {t('ai.receivers')}
         </Text>
@@ -66,7 +66,14 @@ export default function AiPermissionScreen() {
           busy={setConsent.isPending}
           onPress={() => void allow()}
         />
-        <PillButton tone="outline" label={t('action.notNow')} onPress={() => router.back()} />
+        <PillButton
+          tone="outline"
+          label={t('action.notNow')}
+          onPress={() => {
+            answer(false);
+            router.back();
+          }}
+        />
       </View>
     </SafeAreaView>
   );

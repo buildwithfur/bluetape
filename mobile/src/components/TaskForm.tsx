@@ -73,7 +73,7 @@ export function TaskForm({
   const [error, setError] = useState<string | null>(null);
 
   const tape = people.find((person) => person.userId === assigneeId)?.tape ?? PLAIN_TAPE;
-  const clock = clockParts(time);
+  const clock = clockParts(time, i18n.language);
   const schedule: Schedule | null =
     repeat === 'once'
       ? null
@@ -232,7 +232,7 @@ export function TaskForm({
             >
               <Text accessibilityLiveRegion="polite" style={styles.time}>
                 {clock.clock}
-                <Text style={styles.half}> {clock.half}</Text>
+                <Text style={styles.half}>{clock.half}</Text>
               </Text>
             </StepRow>
           ) : null}

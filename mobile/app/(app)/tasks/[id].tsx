@@ -19,7 +19,7 @@ import { FormError, PillButton, SmallButton } from '../../../src/components/form
 import { LinkedWords } from '../../../src/components/LinkedWords';
 import { NoteText } from '../../../src/components/NoteText';
 import { NOBODY_TAPE, RollAvatar, toPeople } from '../../../src/components/people';
-import { ReadingSwitch } from '../../../src/components/ReadingSwitch';
+import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import {
@@ -33,11 +33,6 @@ import { useReadTask } from '../../../src/reading';
 import { useScheduleText } from '../../../src/schedule';
 import { textParts } from '../../../src/text';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
-
-const spoken = (time: string) => {
-  const { clock, half } = clockParts(time);
-  return `${clock} ${half}`;
-};
 
 type LoadedWork = NonNullable<ReturnType<typeof useWorkItem>['data']>;
 
@@ -68,7 +63,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { task, createdBy } = work;
-  const { item, choice } = useReadTask(work.item);
+  const { item, language } = useReadTask(work.item);
   const { id, kind } = item;
   const members = useMembers(sync.family.id);
   const toggleWork = useToggleWork();
@@ -76,6 +71,11 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
   const remove = useRemoveWork();
   const scheduleText = useScheduleText();
   const [error, setError] = useState<string | null>(null);
+
+  const spoken = (time: string) => {
+    const { clock, half } = clockParts(time, i18n.language);
+    return `${clock}${half}`;
+  };
 
   const people = toPeople(members.data ?? []);
   const nameOf = (userId: string | null) => {
@@ -115,7 +115,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
       <DetailBar
         right={
           <>
-            <ReadingSwitch choice={choice} />
+            <ReadingButton language={language} />
             {runsHousehold ? (
               <SmallButton
                 label={t('action.edit')}
@@ -199,6 +199,7 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
           )}
         </View>
       ) : null}
+      <ReadingMenu language={language} />
     </SafeAreaView>
   );
 }

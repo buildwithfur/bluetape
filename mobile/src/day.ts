@@ -140,9 +140,13 @@ export function shiftTime(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** `15:00` becomes `3:00` and `pm`, so the two can be drawn at different sizes. */
-export function clockParts(time: string): { clock: string; half: 'am' | 'pm' } {
+/**
+ * `15:00` becomes `3:00` and ` pm`, so the two can be drawn at different sizes. Indonesian has no
+ * halves: it is `15.00`.
+ */
+export function clockParts(time: string, language: string): { clock: string; half: string } {
   const [hours, mins] = time.split(':') as [string, string];
+  if (language === 'id') return { clock: `${hours}.${mins}`, half: '' };
   const hour = Number(hours);
-  return { clock: `${hour % 12 || 12}:${mins}`, half: hour < 12 ? 'am' : 'pm' };
+  return { clock: `${hour % 12 || 12}:${mins}`, half: hour < 12 ? ' am' : ' pm' };
 }

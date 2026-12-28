@@ -15,7 +15,7 @@ import {
 } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { Ask, FormError, PillButton, SmallButton } from '../../../src/components/form';
-import { LanguageButton, LanguageMenu } from '../../../src/components/LanguageMenu';
+import { LanguageButton, LanguageMenuOver } from '../../../src/components/LanguageMenu';
 import { LineIcon } from '../../../src/components/LineIcon';
 import { RecipePhoto } from '../../../src/components/RecipePhoto';
 import { ShoppingToggle } from '../../../src/components/ShoppingToggle';
@@ -229,24 +229,12 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
       ) : null}
 
       {menuOpen ? (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('action.close')}
-            onPress={() => setMenuOpen(false)}
-            style={StyleSheet.absoluteFill}
-          />
-          <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.menu}>
-            <LanguageMenu
-              choices={choices}
-              locale={locale}
-              onPick={(next) => {
-                setMenuOpen(false);
-                pick(next);
-              }}
-            />
-          </SafeAreaView>
-        </>
+        <LanguageMenuOver
+          choices={choices}
+          locale={locale}
+          onPick={pick}
+          onClose={() => setMenuOpen(false)}
+        />
       ) : null}
     </>
   );
@@ -315,5 +303,4 @@ const styles = StyleSheet.create({
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowLine: { borderBottomWidth: hairline, borderBottomColor: colors.border },
   rowText: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.ink },
-  menu: { position: 'absolute', top: 68, right: spacing.page },
 });

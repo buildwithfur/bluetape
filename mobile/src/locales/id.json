@@ -108,7 +108,7 @@
   "recipe.steps": "Cara membuat",
   "recipe.detail": "Resep",
   "recipe.openSource": "Buka sumber asli",
-  "recipe.language.label": "Bahasa resep",
+  "recipe.language.label": "Bahasa",
   "recipe.language.original": "Asli",
   "recipe.language.family": "Keluarga",
   "recipe.language.translated": "Terjemahan",
@@ -371,6 +371,6 @@
   "link.rule": "Aturan rumah",
   "link.recipe": "Resep",
   "common.deleted": "{{name}} dihapus",
-  "reading.original": "Asli",
-  "reading.translation": "Terjemahkan"
+  "reading.offer": "Terjemahkan ke Bahasa Indonesia",
+  "reading.translate": "Terjemahkan"
 }

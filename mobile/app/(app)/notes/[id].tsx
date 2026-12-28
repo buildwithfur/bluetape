@@ -8,7 +8,7 @@ import { AuthedImage } from '../../../src/components/AuthedImage';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, SmallButton } from '../../../src/components/form';
 import { NoteText } from '../../../src/components/NoteText';
-import { ReadingSwitch } from '../../../src/components/ReadingSwitch';
+import { ReadingButton, ReadingMenu } from '../../../src/components/ReadingLanguage';
 import { DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { Tape } from '../../../src/components/Tape';
 import { StateView, ui } from '../../../src/components/ui';
@@ -21,7 +21,7 @@ function PageDetail({ page: written }: { page: Page }) {
   const router = useRouter();
   const sync = useSync();
   const members = useMembers(written.familyId);
-  const { page, choice } = useReadPage(written);
+  const { page, language } = useReadPage(written);
   const save = useSavePage();
   const remove = useRemovePage();
 
@@ -38,7 +38,7 @@ function PageDetail({ page: written }: { page: Page }) {
       <DetailBar
         right={
           <>
-            <ReadingSwitch choice={choice} />
+            <ReadingButton language={language} />
             {canEdit ? (
               <SmallButton
                 label={t('action.edit')}
@@ -110,6 +110,7 @@ function PageDetail({ page: written }: { page: Page }) {
           />
         </View>
       </ScrollView>
+      <ReadingMenu language={language} />
     </>
   );
 }

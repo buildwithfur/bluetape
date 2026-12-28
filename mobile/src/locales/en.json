@@ -108,7 +108,7 @@
   "recipe.steps": "Method",
   "recipe.detail": "Recipe",
   "recipe.openSource": "Open original",
-  "recipe.language.label": "Recipe language",
+  "recipe.language.label": "Language",
   "recipe.language.original": "Original",
   "recipe.language.family": "Family",
   "recipe.language.translated": "Translated",
@@ -371,6 +371,6 @@
   "link.rule": "House rule",
   "link.recipe": "Recipe",
   "common.deleted": "{{name}} deleted",
-  "reading.original": "Original",
-  "reading.translation": "Translate"
+  "reading.offer": "Translate to English",
+  "reading.translate": "Translate"
 }

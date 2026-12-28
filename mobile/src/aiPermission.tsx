@@ -1,12 +1,23 @@
 import { useRouter } from 'expo-router';
-import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useSync } from './api';
 
 interface AiPermission {
   /** Runs `action` now if the person allows AI, or once they do. "Not now" drops it. */
   withAi: (action: () => void) => void;
-  /** Runs what was waiting for the answer. */
-  allowed: () => void;
+  /** Whether the person has ever said yes or no. Null until that is known. */
+  answered: boolean | null;
+  /** The answer on the permission screen. A yes runs what was waiting for it. */
+  answer: (yes: boolean) => void;
 }
 
 const AiPermissionContext = createContext<AiPermission | null>(null);
@@ -14,8 +25,22 @@ const AiPermissionContext = createContext<AiPermission | null>(null);
 /** Asks before a person's text first goes to AI. */
 export function AiPermissionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const allows = useSync().data?.profile.aiConsent === true;
+  const profile = useSync().data?.profile;
+  const allows = profile?.aiConsent === true;
+  const [remembered, setRemembered] = useState<boolean | null>(null);
   const waiting = useRef<(() => void) | null>(null);
+  const key = profile && `bluetape.aiAnswered.${profile.userId}`;
+  useEffect(() => {
+    if (!key) return undefined;
+    let current = true;
+    void SecureStore.getItemAsync(key)
+      .catch(() => null)
+      .then((saved) => current && setRemembered(saved !== null));
+    return () => {
+      current = false;
+    };
+  }, [key]);
+
   const value = useMemo<AiPermission>(
     () => ({
       withAi: (action) => {
@@ -23,12 +48,15 @@ export function AiPermissionProvider({ children }: { children: ReactNode }) {
         waiting.current = action;
         router.push('/ai');
       },
-      allowed: () => {
-        waiting.current?.();
+      answered: allows || remembered,
+      answer: (yes) => {
+        if (yes) waiting.current?.();
         waiting.current = null;
+        setRemembered(true);
+        if (key) void SecureStore.setItemAsync(key, 'true').catch(() => undefined);
       },
     }),
-    [allows, router],
+    [allows, key, remembered, router],
   );
   return <AiPermissionContext.Provider value={value}>{children}</AiPermissionContext.Provider>;
 }
