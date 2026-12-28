@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { visibleText } from '../wiki/authoring.js';
 
 /**
  * Portable primitives shared by every Bluetape client (web, Expo, API
@@ -49,6 +50,17 @@ export const familyRoleSchema = z.enum(['admin', 'user']);
 /** Role as exposed to clients; `owner` comes from `families.owner_user_id`. */
 export type FamilyRoleWithOwner = 'owner' | FamilyRole;
 export const familyRoleWithOwnerSchema = z.enum(['owner', 'admin', 'user']);
+
+/**
+ * Text that may hold links. The limit counts what people read; a stored link
+ * also carries an ID, which gets room of its own.
+ */
+export const linkedTextSchema = (maxLength: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxLength * 10)
+    .refine((text) => visibleText(text).length <= maxLength, `At most ${maxLength} characters`);
 
 // ─── API envelope + errors ──────────────────────────────────────────
 

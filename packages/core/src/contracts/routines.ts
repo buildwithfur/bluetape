@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './common.js';
+import { idSchema, linkedTextSchema } from './common.js';
 import {
   calendarDateSchema,
   routineFrequencySchema,
@@ -28,8 +28,8 @@ export const routineListQuerySchema = z.object({
 
 export type RoutineListQuery = z.infer<typeof routineListQuerySchema>;
 
-const routineTitleSchema = z.string().trim().min(1).max(200);
-const routineDescriptionSchema = z.string().max(4000).nullable().optional();
+const routineTitleSchema = linkedTextSchema(200).min(1);
+const routineDescriptionSchema = linkedTextSchema(4000).nullable().optional();
 
 const dayOfWeekSchema = z.number().int().min(0).max(6);
 

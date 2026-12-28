@@ -1,0 +1,85 @@
+// @ts-nocheck -- core's tsc build has no vitest types; tests run via vitest.
+import { describe, expect, it } from 'vitest';
+import { closeLinks, linkTo, openLinks, suggestLinks, visibleText } from './authoring.js';
+
+const keys = { id: 'n1', title: 'Spare keys', type: 'item' };
+const rule = { id: 'u1', title: 'Shoes off at the door', type: 'rule' };
+const stew = { id: 'r1', title: 'Chicken stew', type: 'recipe' };
+const rice = { id: 'r2', title: 'Chicken stew with rice', type: 'recipe' };
+const targets = [keys, rule, stew, rice];
+
+const titles = (text, links = []) =>
+  suggestLinks(text, targets, links)?.matches.map(({ title }) => title) ?? [];
+
+describe('openLinks and closeLinks', () => {
+  it('shows stored links as @titles and stores them again unchanged', () => {
+    const stored = 'Cook [[recipe:r1|Chicken stew]], see [[page:n1|the keys]] and [[Old note]].';
+    const { text, links } = openLinks(stored);
+    expect(text).toBe('Cook @Chicken stew, see @the keys and @Old note.');
+    expect(closeLinks(text, links, targets)).toBe(stored);
+    expect(visibleText(stored)).toBe('Cook Chicken stew, see the keys and Old note.');
+  });
+
+  it('links a title typed in full, taking the longest', () => {
+    expect(closeLinks('@chicken stew with rice @Spare keys', [], targets)).toBe(
+      '[[recipe:r2|Chicken stew with rice]] [[page:n1|Spare keys]]',
+    );
+  });
+
+  it('leaves other @ signs alone', () => {
+    for (const text of ['me@spare keys', '@Spare keyset', '@ Spare keys', '@nobody', '@']) {
+      expect(closeLinks(text, [], targets)).toBe(text);
+    }
+  });
+
+  it('drops a link whose title was deleted from the text', () => {
+    expect(closeLinks('Cook @Chicken', [linkTo(stew)], targets)).toBe('Cook @Chicken');
+  });
+
+  it('keeps a picked link over another with the same title', () => {
+    const note = { id: 'n2', title: 'Chicken stew', type: 'item' };
+    expect(closeLinks('@Chicken stew', [linkTo(note)], [...targets, note])).toBe(
+      '[[page:n2|Chicken stew]]',
+    );
+    const both = '[[recipe:r1|Chicken stew]] [[page:n2|Chicken stew]]';
+    const { text, links } = openLinks(both);
+    expect(closeLinks(text, links, targets)).toBe(both);
+  });
+
+  it('keeps square brackets in a title from ending the link early', () => {
+    const odd = linkTo({ id: 'n3', title: 'Bills [2026]', type: 'item' });
+    expect(closeLinks('@Bills 2026', [odd], [])).toBe('[[page:n3|Bills 2026]]');
+  });
+});
+
+describe('suggestLinks', () => {
+  it('offers everything after @, then narrows', () => {
+    expect(titles('Cook @')).toHaveLength(4);
+    expect(titles('Cook @chick')).toEqual(['Chicken stew', 'Chicken stew with rice']);
+    expect(titles('Cook @rice')).toEqual(['Chicken stew with rice']);
+    expect(suggestLinks('Cook @chick', targets, []).start).toBe(5);
+  });
+
+  it('offers a title from the last words without @', () => {
+    expect(titles('Give Lina the spare')).toEqual(['Spare keys']);
+    expect(titles('Give Lina the spre')).toEqual(['Spare keys']);
+    expect(suggestLinks('Give Lina the spare keys', targets, []).start).toBe(14);
+  });
+
+  it('stays quiet for other words', () => {
+    for (const text of ['', 'Buy bread', 'Take the lift', 'spare ', 'Lunch @ 12', 'a@b']) {
+      expect(titles(text)).toEqual([]);
+    }
+  });
+
+  it('does not offer what was just linked', () => {
+    expect(titles('Get @Spare keys ', [linkTo(keys)])).toEqual([]);
+    expect(titles('Get @Spare keys', [linkTo(keys)])).toEqual([]);
+  });
+
+  it('matches Burmese words with their marks', () => {
+    const note = { id: 'n4', title: 'သော့ အပို', type: 'item' };
+    expect(suggestLinks('@သော့', [note], [])?.matches).toEqual([note]);
+    expect(suggestLinks('သော့', [note], [])?.start).toBe(0);
+  });
+});

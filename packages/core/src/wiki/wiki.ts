@@ -213,7 +213,7 @@ export function wikiReferenceDisplay(reference: WikiReference): string {
 
 /**
  * Rewrites resolved references to the stored canonical form
- * `[[page:<stable-id>|Display]]`. Broken references and escaped brackets are
+ * `[[page:<stable-id>|Display]]`, or `recipe:` for a recipe. Broken references and escaped brackets are
  * returned verbatim so creating a missing page still works.
  */
 export function canonicalizeWikiReferences(
@@ -237,13 +237,13 @@ export function canonicalizeWikiReferences(
     }
 
     const label = (token.label ?? resolved.title).trim() || resolved.title;
-    output += `[[${PAGE_ID_PREFIX}${resolved.id}|${label}]]`;
+    output += `[[${wikiTargetKey(resolved)}|${label}]]`;
   }
 
   return output;
 }
 
-/** Lookup key used by the wiki target map (`page:<id>` or lowercased title). */
+/** The stored target: `page:<id>`, or `recipe:<id>`. */
 export function wikiTargetKey(record: WikiTargetRecord): string {
-  return `${PAGE_ID_PREFIX}${record.id}`;
+  return `${record.type === 'recipe' ? RECIPE_ID_PREFIX : PAGE_ID_PREFIX}${record.id}`;
 }

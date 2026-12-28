@@ -74,6 +74,31 @@ describe('grocery creation and counts', () => {
     expect(five.count).toBe(5);
   });
 
+  it('counts from 1 beside a size from the first release, and keeps the size', async () => {
+    const plusOne = async (quantity: string) => {
+      const { id } = await addItem(seed.memberId, { name: `Item ${quantity}` });
+      await testDb.db
+        .update(groceryItems)
+        .set({ count: null, quantity })
+        .where(eq(groceryItems.id, id));
+      const body = { delta: 1 };
+      const response = await request(app, 'POST', `/grocery-items/${id}/count`, seed.memberId, body);
+      const { count, quantity: size } = await bodyOf<GroceryItem>(response);
+      return { count, size };
+    };
+    expect(await plusOne('500 g')).toEqual({ count: 2, size: '500 g' });
+    expect(await plusOne('3')).toEqual({ count: 4, size: null });
+    expect(await plusOne('999')).toEqual({ count: 999, size: null });
+  });
+
+  it('measures a linked name by what people read', async () => {
+    const link = '[[recipe:0b1f8a52-7c1e-4d0e-9d56-0f3a6c1d2e3f|Chicken stew]]';
+    const add = (name: string) =>
+      request(app, 'POST', '/grocery-items', seed.memberId, { name });
+    expect((await add(`${'a'.repeat(180)} ${link}`)).status).toBe(201);
+    expect((await add(`${'a'.repeat(190)} ${link}`)).status).toBe(400);
+  });
+
   it('rejects blank names and invalid count deltas', async () => {
     const blank = await request(app, 'POST', '/grocery-items', seed.memberId, {
       name: '  ',

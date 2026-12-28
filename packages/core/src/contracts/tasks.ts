@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './common.js';
+import { idSchema, linkedTextSchema } from './common.js';
 import { calendarDateSchema, taskStatusSchema, timeOfDaySchema } from './today.js';
 
 /**
@@ -30,10 +30,10 @@ export const taskListQuerySchema = z.object({
 
 export type TaskListQuery = z.infer<typeof taskListQuerySchema>;
 
-const taskNoteSchema = z.string().max(4000);
+const taskNoteSchema = linkedTextSchema(4000);
 
 export const createTaskSchema = z.object({
-  title: z.string().trim().min(1).max(200),
+  title: linkedTextSchema(200).min(1),
   note: taskNoteSchema.nullable().optional(),
   dueDate: calendarDateSchema.nullable().optional(),
   assigneeId: idSchema.nullable().optional(),
@@ -45,7 +45,7 @@ export type CreateTaskInput = z.infer<typeof createTaskSchema>;
 /** Only admins and owners may edit. */
 export const updateTaskDetailsSchema = z
   .object({
-    title: z.string().trim().min(1).max(200).optional(),
+    title: linkedTextSchema(200).min(1).optional(),
     note: taskNoteSchema.nullable().optional(),
     dueDate: calendarDateSchema.nullable().optional(),
     assigneeId: idSchema.nullable().optional(),

@@ -12,11 +12,12 @@ import {
   canonicalizeWikiReferences,
   parseWikiReferences,
   resolveWikiTarget,
+  wikiTargetKey,
   type WikiTargetRecord,
 } from '@bluetape/core/contracts/pages';
 import type { FamilyRoleWithOwner } from '../auth/context.js';
 import type { Database } from '../db/client.js';
-import { links, pages } from '../db/schema.js';
+import { links, pages, recipes } from '../db/schema.js';
 import { AppError } from '../lib/errors.js';
 import {
   assertFamily,
@@ -218,8 +219,8 @@ export async function allTitles(
 }
 
 /**
- * Title → stable target map for rendered wiki links. Keys are lowercased
- * titles plus `page:<id>`; clients rebuild the map from entries so Unicode
+ * Title → stable target map for wiki links: notes, rules and saved recipes.
+ * Keys are lowercased titles plus `page:<id>` or `recipe:<id>`; clients rebuild the map from entries so Unicode
  * titles survive JSON.
  */
 export async function wikiTargetMap(
@@ -227,25 +228,29 @@ export async function wikiTargetMap(
   userId: string,
 ): Promise<WikiTarget[]> {
   const { familyId } = await requireActiveFamily(db, userId);
-  const rows = await db
-    .select()
-    .from(pages)
-    .where(eq(pages.familyId, familyId))
-    .orderBy(asc(pages.title));
+  const [pageRows, recipeRows] = await Promise.all([
+    db
+      .select({ id: pages.id, title: pages.title, slug: pages.slug, type: pages.type })
+      .from(pages)
+      .where(eq(pages.familyId, familyId))
+      .orderBy(asc(pages.title)),
+    db
+      .select({ id: recipes.id, title: recipes.title })
+      .from(recipes)
+      .where(and(eq(recipes.familyId, familyId), eq(recipes.status, 'published')))
+      .orderBy(asc(recipes.title)),
+  ]);
 
   const targets = new Map<string, WikiTarget>();
-  for (const row of rows) {
-    const base = {
-      id: row.id,
-      title: row.title,
-      slug: row.slug,
-      type: row.type as WikiTarget['type'],
-    };
-    targets.set(row.title.toLowerCase(), {
-      key: row.title.toLowerCase(),
-      ...base,
-    });
-    targets.set(`page:${row.id}`, { key: `page:${row.id}`, ...base });
+  // Recipes first, so a note or rule keeps a title it shares with one.
+  for (const row of [
+    ...recipeRows.map((recipe) => ({ ...recipe, slug: null, type: 'recipe' })),
+    ...pageRows,
+  ]) {
+    const target = { ...row, type: row.type as WikiTarget['type'] };
+    for (const key of [row.title.toLowerCase(), wikiTargetKey(target)]) {
+      targets.set(key, { key, ...target });
+    }
   }
   return [...targets.values()];
 }

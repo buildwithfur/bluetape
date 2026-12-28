@@ -10,7 +10,7 @@ import type {
 import { createPageRoutes } from '../src/routes/pages.js';
 import { AppError } from '../src/lib/errors.js';
 import type { AppEnv } from '../src/auth/middleware.js';
-import { files, links } from '../src/db/schema.js';
+import { files, links, recipes } from '../src/db/schema.js';
 import {
   families,
   familyMembers,
@@ -396,6 +396,41 @@ describe('slugs and collection routes', () => {
       contentLocale: 'id',
       pinnedToToday: true,
     });
+  });
+
+  it('lets people link saved recipes, but not unfinished imports', async () => {
+    const { familyId, memberId } = await seedFamily();
+    const recipe = (id: string, title: string, status: string) => ({
+      id,
+      familyId,
+      title,
+      status,
+      sourceUrl: `https://food.example/${id}`,
+      normalizedSourceUrl: `https://food.example/${id}`,
+      sourceType: 'website',
+      sourceDomain: 'food.example',
+      searchText: '',
+      ingredientCount: 0,
+      stepCount: 0,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await testDb.db
+      .insert(recipes)
+      .values([recipe('r1', 'Chicken stew', 'published'), recipe('r2', 'Half read', 'draft')]);
+    const note = await createPage(memberId, {
+      title: 'Dinner',
+      type: 'item',
+      content: 'Cook [[recipe:r1|Chicken stew]]',
+    });
+    expect(note.content).toBe('Cook [[recipe:r1|Chicken stew]]');
+
+    const targets = await bodyOf<WikiTarget[]>(
+      await request('GET', '/api/v1/pages/wiki-targets', memberId),
+    );
+    expect(targets.map(({ key }) => key).sort()).toEqual(
+      ['chicken stew', 'dinner', `page:${note.id}`, 'recipe:r1'].sort(),
+    );
   });
 
   it('serves lists, slug lookup, titles, and wiki targets', async () => {

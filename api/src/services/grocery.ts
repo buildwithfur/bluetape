@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, gte, lt } from 'drizzle-orm';
-import type {
-  CreateGroceryItemInput,
-  GroceryItem,
+import {
+  groceryCount,
+  grocerySize,
+  MAX_GROCERY_COUNT,
+  type CreateGroceryItemInput,
+  type GroceryItem,
 } from '@bluetape/core/contracts/grocery';
+import { visibleText } from '@bluetape/core/wiki';
 import type { Database } from '../db/client.js';
 import { families, groceryItems } from '../db/schema.js';
 import { singaporeDayBounds } from '../lib/date.js';
@@ -34,14 +38,6 @@ function toGroceryItem(row: GroceryRow): GroceryItem {
     boughtBy: row.boughtBy,
     createdAt: row.createdAt,
   };
-}
-
-function currentCount(row: GroceryRow): number {
-  if (row.count !== null && Number.isFinite(row.count)) {
-    return Math.max(1, Math.trunc(row.count));
-  }
-  const legacy = Number.parseInt(row.quantity ?? '', 10);
-  return Number.isFinite(legacy) && legacy > 0 ? legacy : 1;
 }
 
 async function loadItem(
@@ -149,7 +145,7 @@ export async function addGroceryItem(
   return toGroceryItem(created);
 }
 
-const sameName = (name: string): string => name.trim().toLowerCase();
+const sameName = (name: string): string => visibleText(name).trim().toLowerCase();
 
 /** The first of each name, ignoring case and surrounding spaces. */
 function distinctNames(names: string[], skip: string[] = []): string[] {
@@ -238,7 +234,7 @@ export async function listRecentlyBoughtNames(
   return distinctNames(rows.map((row) => row.name)).slice(0, RECENT_LIMIT);
 }
 
-/** Pending items only; the count never drops below 1. */
+/** Pending items only; the count stays between 1 and 999. */
 export async function adjustGroceryCount(
   db: Database,
   userId: string,
@@ -260,8 +256,8 @@ export async function adjustGroceryCount(
   const [updated] = await db
     .update(groceryItems)
     .set({
-      count: Math.max(1, currentCount(existing) + delta),
-      quantity: null,
+      count: Math.min(MAX_GROCERY_COUNT, Math.max(1, groceryCount(existing) + delta)),
+      quantity: grocerySize(existing),
     })
     .where(eq(groceryItems.id, itemId))
     .returning();
