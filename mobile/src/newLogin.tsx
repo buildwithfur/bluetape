@@ -14,7 +14,7 @@ const NewLoginContext = createContext<{
 
 export function NewLoginProvider({ children }: { children: ReactNode }) {
   const [login, setLogin] = useState<NewLogin | null>(null);
-  // Always the same function: a page forgets as it leaves, and a new one would make it forget at once.
+  // One function for good: the person's page runs it on leaving, and a new one would run it at once.
   const forget = useCallback(() => setLogin(null), []);
   const value = useMemo(() => ({ login, show: setLogin, forget }), [login, forget]);
   return <NewLoginContext.Provider value={value}>{children}</NewLoginContext.Provider>;
