@@ -4,7 +4,7 @@ Convex dispatches a specific recipe-import job to this authenticated Railway HTT
 
 Direct source access is always attempted first. To retry bot-detected or blocked requests through DataImpulse, set `DATAIMPULSE_PROXY_URL` to an HTTP proxy URL whose username includes `sessid.{session}`. The worker replaces `{session}` with a new value for each attempt and reuses that proxy session for the rest of it. The log line `proxy_retry` shows when it is used.
 
-When YouTube also refuses the proxy, Gemini opens the video itself through Google AI Studio (`youtube_blocked` in the log). It reads public videos only, and the video's length isn't known beforehand, so `MAX_VIDEO_SECONDS` can't be checked. Try it with `scripts/try_youtube.py`.
+When YouTube also refuses the proxy, Gemini opens the video itself through Google AI Studio (`youtube_blocked` in the log). It reads public videos only, and the video's length isn't known beforehand, so `MAX_VIDEO_SECONDS` can't be checked. Try it with `scripts/try_youtube.py`. Google's terms for AI Studio rule out apps that people under 18 use; it was kept on purpose. `WATCH_BLOCKED_YOUTUBE=off` turns it off, and a blocked import then fails as it did before.
 
 Proxy credentials are never sent to Convex or the browser.
 
@@ -18,4 +18,4 @@ docker compose -f docker-compose.recipe.yml up --build
 
 Downloaded audio, video, sampled frames, and other working media live only in a per-job temporary directory and are removed after each attempt. A source thumbnail, when available and no larger than `MAX_SOURCE_IMAGE_BYTES` (default 8 MiB), is uploaded to Convex file storage so recipe cards do not depend on expiring provider URLs.
 
-Each model runs only at the company listed in `bluetape_recipe_worker/openrouter.py`, because the app names who receives the text. A model that isn't listed fails with `model_host_unknown`. After changing `OPENROUTER_VISION_MODEL`, run `scripts/try_image.py`.
+OpenRouter chooses which company runs each model, without those that keep or train on the text and without Google AI Studio. Only a blocked YouTube video goes to a fixed one, Google AI Studio. After changing `OPENROUTER_VISION_MODEL`, run `scripts/try_image.py`.

@@ -28,6 +28,7 @@ class Settings:
     max_source_image_bytes: int
     max_visual_frames: int
     dataimpulse_proxy_url: str | None
+    watch_blocked_youtube: bool
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -62,5 +63,8 @@ class Settings:
             max_visual_frames=int(os.environ.get("MAX_VISUAL_FRAMES", "12")),
             dataimpulse_proxy_url=(
                 os.environ.get("DATAIMPULSE_PROXY_URL", "").strip() or None
+            ),
+            watch_blocked_youtube=(
+                os.environ.get("WATCH_BLOCKED_YOUTUBE", "").strip().lower() != "off"
             ),
         )
