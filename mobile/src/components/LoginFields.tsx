@@ -106,6 +106,8 @@ export function MadePasswordField({
       autoCapitalize="none"
       autoComplete="off"
       maxLength={72}
+      // The whole password has to be readable, and it is one line.
+      maxFontSizeMultiplier={1.25}
       trailing={
         <Pressable
           accessibilityRole="button"

@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   language: { position: 'absolute', right: spacing.page },
   title: { ...type.largeTitle, fontSize: 46, lineHeight: 50, letterSpacing: -1.4 },
   actions: { gap: 10 },
-  links: { flexDirection: 'row', justifyContent: 'space-evenly' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', columnGap: 16 },
   appleButton: { height: 56, width: '100%' },
   googleMark: { width: 20, height: 20 },
 });
