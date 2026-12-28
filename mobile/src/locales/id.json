@@ -375,5 +375,6 @@
   "shopping.deleted_other": "{{count}} barang dihapus",
   "shopping.deleteBought": "Hapus {{count}} yang sudah dibeli",
   "page.updatedBy": "Diubah oleh",
-  "family.version": "Versi {{version}} · ID {{id}}"
+  "family.version": "Versi",
+  "family.userId": "ID pengguna"
 }

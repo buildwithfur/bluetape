@@ -375,5 +375,6 @@
   "shopping.deleted_other": "{{count}} items deleted",
   "shopping.deleteBought": "Delete {{count}} bought",
   "page.updatedBy": "Updated by",
-  "family.version": "Version {{version}} · ID {{id}}"
+  "family.version": "Version",
+  "family.userId": "User ID"
 }

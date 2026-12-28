@@ -375,5 +375,6 @@
   "shopping.deleted_other": "ပစ္စည်း {{count}} ခု ဖျက်ပြီး",
   "shopping.deleteBought": "ဝယ်ပြီး {{count}} ခုကို ဖျက်ရန်",
   "page.updatedBy": "ပြင်ဆင်သူ",
-  "family.version": "ဗားရှင်း {{version}} · ID {{id}}"
+  "family.version": "ဗားရှင်း",
+  "family.userId": "အသုံးပြုသူ ID"
 }
