@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
+import { tallText } from '../text';
 import { RoundButton } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
 import { FormScroll } from './FormScroll';
@@ -147,7 +148,7 @@ export function PillButton({
       ) : (
         <>
           {icon}
-          <Text style={[styles.pillText, { color: textColor }]}>{label}</Text>
+          <Text style={[styles.pillText, { color: textColor }, tallText(label, 17)]}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -174,7 +175,13 @@ export function SmallButton({
       style={({ pressed }) => [styles.small, SMALL[tone], pressed && styles.smallPressed]}
     >
       {icon}
-      <Text style={[styles.smallText, tone === 'accent' && { color: colors.textOnAccent }]}>
+      <Text
+        style={[
+          styles.smallText,
+          tone === 'accent' && { color: colors.textOnAccent },
+          tallText(label, 16),
+        ]}
+      >
         {label}
       </Text>
     </Pressable>
@@ -223,7 +230,7 @@ export function Ask({
 export function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
-      <Text style={styles.linkText}>{label}</Text>
+      <Text style={[styles.linkText, tallText(label, 16)]}>{label}</Text>
     </Pressable>
   );
 }
@@ -252,7 +259,7 @@ export function Field({
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>
+    <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.error, tallText(message, 16)]}>
       {message}
     </Text>
   );
