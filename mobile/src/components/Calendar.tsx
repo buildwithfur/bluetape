@@ -139,7 +139,8 @@ const styles = StyleSheet.create({
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   month: { fontFamily: fonts.display, fontSize: 19, lineHeight: 25, color: colors.ink },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, height: 40, alignItems: 'center', justifyContent: 'center' },
+  // Just under a seventh: rounded up to whole pixels, seven sevenths don't fit on every phone.
+  cell: { width: '14.28%', height: 40, alignItems: 'center', justifyContent: 'center' },
   day: { width: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   number: { fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 21 },
   initial: { color: colors.textSecondary },
