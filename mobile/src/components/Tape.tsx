@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { tallText } from '../text';
-import { colors, fonts, spacing } from '../theme';
+import { colors, fonts, radius, spacing } from '../theme';
 import { LineIcon } from './LineIcon';
 
 const TORN_WIDTH = 8;
@@ -31,6 +31,43 @@ export function Tape({
         </Svg>
       </View>
     </View>
+  );
+}
+
+/** A button on a strip of tape, sharing its row evenly with any beside it. */
+export function TapeButton({
+  label,
+  color,
+  on,
+  filled = false,
+  busy = false,
+  onPress,
+}: {
+  label: string;
+  /** The tape it stands on. */
+  color: string;
+  on: string;
+  /** The one that matters most. */
+  filled?: boolean;
+  busy?: boolean;
+  onPress: () => void;
+}) {
+  const ink = filled ? color : on;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ busy, disabled: busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={[styles.button, { borderColor: on }, filled && { backgroundColor: on }]}
+    >
+      {busy ? (
+        <ActivityIndicator color={ink} />
+      ) : (
+        <Text style={[styles.buttonText, { color: ink }, tallText(label, 16)]}>{label}</Text>
+      )}
+    </Pressable>
   );
 }
 
@@ -79,6 +116,16 @@ export function RuleTape({
 }
 
 const styles = StyleSheet.create({
+  button: {
+    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   strip: { marginRight: 14, paddingRight: TORN_WIDTH },
   short: { marginRight: 44 },
   label: { marginRight: spacing.page },

@@ -128,7 +128,12 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.head}>
-          <RollAvatar label={person?.name ?? '?'} tape={person?.tape ?? NOBODY_TAPE} size={52} />
+          <RollAvatar
+            label={person?.name ?? '?'}
+            tape={person?.tape ?? NOBODY_TAPE}
+            waiting={person?.waiting}
+            size={52}
+          />
           <View style={ui.rowText}>
             <Text accessibilityRole="header" style={styles.title}>
               {item.title}

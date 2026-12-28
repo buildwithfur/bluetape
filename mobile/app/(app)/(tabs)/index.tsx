@@ -282,9 +282,9 @@ function DayScreen({ base }: { base: SyncResponse }) {
         }
       >
         <View ref={content} collapsable={false} style={{ paddingBottom: room }}>
-          {!sync.data ? (
+          {!sync.data || members.isPending ? (
             <StateView
-              kind={sync.isPending ? 'loading' : 'error'}
+              kind={sync.isError ? 'error' : 'loading'}
               onRetry={() => void sync.refetch()}
             />
           ) : (

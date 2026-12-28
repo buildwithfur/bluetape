@@ -27,9 +27,9 @@ export function ValueRow({
       onPress={onPress}
       style={styles.row}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, tallText(label, 17)]}>{label}</Text>
       <View style={styles.end}>
-        <Text style={styles.value}>{value}</Text>
+        <Text style={[styles.value, tallText(value, 17)]}>{value}</Text>
         {onPress ? <LineIcon name="next" size={20} /> : null}
       </View>
     </Pressable>

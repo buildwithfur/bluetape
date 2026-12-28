@@ -4,10 +4,11 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View } from 'react-native';
-import { useInvite, useJoinFamily } from '../../src/api';
+import { useFamilies, useInvite, useJoinFamily } from '../../src/api';
 import { PillButton } from '../../src/components/form';
 import { FormScroll } from '../../src/components/FormScroll';
 import { KeyboardScreen } from '../../src/components/KeyboardScreen';
+import { NOBODY_TAPE, tapeAt } from '../../src/components/people';
 import { NameField, SetUpFooter, TitleTape } from '../../src/components/setUp';
 import { StateView } from '../../src/components/ui';
 import { holdInvite, inviteProblem } from '../../src/invite';
@@ -22,12 +23,15 @@ export default function InviteScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
   const join = useJoinFamily();
-  const setUp = useSetUp();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // Joining loads everything again, this invite too.
   const [shown, setShown] = useState(invite.data);
   if (invite.data && invite.data !== shown && !busy) setShown(invite.data);
+  // Someone already here keeps the name they have.
+  const given = shown && !shown.isMember ? shown.displayName : null;
+  const setUp = useSetUp(given);
+  const families = useFamilies();
 
   useEffect(() => {
     if (isLoaded) holdInvite(isSignedIn ? null : token);
@@ -42,13 +46,40 @@ export default function InviteScreen() {
     setFailed(false);
     try {
       await setUp.save();
-      await join.mutateAsync(token);
+      await join.mutateAsync({ token, displayName: given === null ? undefined : setUp.name.trim() });
       router.replace('/');
     } catch {
       setFailed(true);
       setBusy(false);
     }
   };
+
+  const problem = invite.isError
+    ? inviteProblem(invite.error instanceof AppError ? invite.error : null)
+    : null;
+  if (problem === 'gone' && !shown) {
+    return (
+      <KeyboardScreen>
+        <View style={styles.middle}>
+          <TitleTape title={t('invite.failed.gone')} tape={NOBODY_TAPE} />
+        </View>
+        <View style={styles.footer}>
+          {families.data?.length === 0 ? (
+            <PillButton
+              tone="accent"
+              label={t('invite.useAnother')}
+              onPress={() => router.replace({ pathname: '/onboarding', params: { link: '' } })}
+            />
+          ) : null}
+          <PillButton
+            tone="outline"
+            label={t('action.notNow')}
+            onPress={() => router.replace('/')}
+          />
+        </View>
+      </KeyboardScreen>
+    );
+  }
 
   const ready = shown && setUp.asks;
   const loadFailed = invite.isError || setUp.profile.isError;
@@ -61,6 +92,7 @@ export default function InviteScreen() {
             title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
               family: shown.name,
             })}
+            tape={shown.place === null ? undefined : tapeAt(shown.place)}
           />
           <View style={styles.fields}>
             <NameField setUp={setUp} />
@@ -70,13 +102,7 @@ export default function InviteScreen() {
         <View style={styles.middle}>
           <StateView
             kind={loadFailed ? 'error' : 'loading'}
-            message={
-              invite.isError
-                ? t(
-                    `invite.failed.${inviteProblem(invite.error instanceof AppError ? invite.error : null)}`,
-                  )
-                : undefined
-            }
+            message={problem ? t(`invite.failed.${problem}`) : undefined}
             onRetry={() => void Promise.all([invite.refetch(), setUp.profile.refetch()])}
           />
         </View>
@@ -112,4 +138,5 @@ const styles = StyleSheet.create({
   middle: { flex: 1, justifyContent: 'center' },
   page: { gap: spacing.lg, paddingTop: 88, paddingBottom: spacing.md },
   fields: { paddingHorizontal: spacing.page },
+  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 });
