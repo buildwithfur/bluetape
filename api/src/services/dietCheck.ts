@@ -10,7 +10,8 @@ import {
 
 /**
  * The check is the safety half, so it has its own model: the cheap planner turned
- * down fine dishes and let spicy ones through when it checked its own plans.
+ * down fine dishes and let spicy ones through when it checked its own plans. That
+ * planner is also the fallback, so this check has none: when it fails, no dish passes.
  */
 export const DIET_CHECK_MODEL = 'google/gemini-3.6-flash';
 const TIMEOUT_MS = 15_000;

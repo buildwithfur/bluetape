@@ -15,6 +15,7 @@ import {
   completeJson,
   envValue,
   ProviderError,
+  withFallback,
   type Complete,
   type CompletionRequest,
 } from '../lib/openrouter.js';
@@ -25,7 +26,8 @@ import { requireAdmin, requireAiConsent, requireProfile } from './permissions.js
 import { ingredientsByRecipe, savedRecipeColumns, toDishRecipe } from './plannedDishes.js';
 
 export const DEFAULT_MEALS_MODEL = 'google/gemini-3.6-flash';
-const TIMEOUT_MS = 40_000;
+/** Leaves the fallback time to plan before the deadline. */
+const TIMEOUT_MS = 28_000;
 /** Below the 60 seconds after which iOS drops a request with no reply. */
 const DEADLINE_MS = 55_000;
 const MAX_TRIES = 3;
@@ -295,24 +297,21 @@ export async function planWithinDiet(
   let dishes: PlanDish[] = [];
 
   const attempt = async (asked: typeof slots) => {
-    const content = await complete(
-      mealsRequest(
-        request.effort,
-        locale,
-        {
-          slots: asked,
-          diet: request.diet,
-          forbidden: forbiddenNames(request.diet),
-          planned,
-          kept: [...request.kept, ...dishes.map(({ name }) => name)],
-          rejected: [...request.rejected, ...unsafe.keys()],
-          savedRecipes: saved.map(({ title }, index) => ({ recipe: index + 1, title })),
-        },
-        model,
-      ),
-      { signal: stop },
-    );
-    const replies = parseSuggestions(content, asked.map(({ slot }) => slot), request.rejected);
+    const wanted = {
+      slots: asked,
+      diet: request.diet,
+      forbidden: forbiddenNames(request.diet),
+      planned,
+      kept: [...request.kept, ...dishes.map(({ name }) => name)],
+      rejected: [...request.rejected, ...unsafe.keys()],
+      savedRecipes: saved.map(({ title }, index) => ({ recipe: index + 1, title })),
+    };
+    const replies = await withFallback(model, async (model) => {
+      const content = await complete(mealsRequest(request.effort, locale, wanted, model), {
+        signal: stop,
+      });
+      return parseSuggestions(content, asked.map(({ slot }) => slot), request.rejected);
+    });
     const found = replies.map(({ slot, name, recipe, ingredients }): PlanDish => {
       // A number the model made up finds no recipe, and the dish stands on its own.
       const own = recipe ? saved[recipe - 1] : undefined;

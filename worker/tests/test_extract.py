@@ -993,3 +993,32 @@ def test_each_attempt_gets_its_own_proxy_session() -> None:
 
     assert extract._new_proxy_session(template) != extract._new_proxy_session(template)
     assert extract._new_proxy_session(None) is None
+
+
+def test_pictures_go_to_the_fallback_model_when_gemini_fails(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    picture = tmp_path / "frame.jpg"
+    picture.write_bytes(b"picture")
+    sent: list[dict] = []
+
+    def fake_post(*_args, **kwargs):
+        sent.append(kwargs["json"])
+        if len(sent) == 1:
+            raise extract.httpx.ConnectError("down")
+        content = json.dumps({"title": "Soup"})
+        return SimpleNamespace(
+            raise_for_status=lambda: None,
+            json=lambda: {"choices": [{"message": {"content": content}}]},
+        )
+
+    monkeypatch.setattr(extract.httpx, "post", fake_post)
+    settings = SimpleNamespace(
+        openrouter_api_key="key",
+        openrouter_vision_model="google/gemini-3.6-flash",
+    )
+
+    assert extract._parse_llm(settings, source="Dinner!", images=[picture]).title == "Soup"
+    assert sent[1]["model"] == extract.FALLBACK_MODEL
+    assert sent[1]["provider"]["only"] == ["deepinfra/fp8"]
+    assert sent[1]["messages"] == sent[0]["messages"]

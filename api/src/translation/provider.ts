@@ -8,10 +8,12 @@ import {
   completeJson,
   envValue,
   ProviderError,
+  withFallback,
   type ReasoningEffort,
 } from '../lib/openrouter.js';
 
 const PROVIDER = 'openrouter';
+const DEADLINE_MS = 60_000;
 export const DEFAULT_TRANSLATION_MODEL = 'google/gemini-3.5-flash-lite';
 export const DEFAULT_TRANSLATION_REASONING_EFFORT = 'minimal';
 
@@ -204,25 +206,29 @@ export async function translateBatch(
   // The reply holds each text twice: tidied up, and translated.
   const size = inputs.reduce((total, input) => total + input.text.length, 0);
 
-  const content = await completeJson(
-    {
-      model,
-      reasoningEffort,
-      temperature: 0.1,
-      // Reasoning tokens count against the output budget. Preserve room for
-      // the same eight-field JSON batch when reasoning is enabled.
-      maxTokens: Math.min(16_000, (reasoningEffort === 'none' ? 1200 : 2400) + size * 2),
-      timeoutMs: options.timeoutMs ?? Math.min(60_000, 20_000 + size * 5),
-      system: systemPrompt(),
-      input: {
-        items: inputs.map((input) => ({
-          ...input,
-          targetLocale: targetLanguageTagForLocale(input.targetLocale),
-          targetLanguage: targetLanguageForLocale(input.targetLocale),
-        })),
+  // The app gives up after 70 seconds, so both models share this.
+  const deadline = AbortSignal.timeout(DEADLINE_MS);
+  return withFallback(model, async (model) => {
+    const content = await completeJson(
+      {
+        model,
+        reasoningEffort,
+        temperature: 0.1,
+        // Reasoning tokens count against the output budget. Preserve room for
+        // the same eight-field JSON batch when reasoning is enabled.
+        maxTokens: Math.min(16_000, (reasoningEffort === 'none' ? 1200 : 2400) + size * 2),
+        timeoutMs: options.timeoutMs ?? Math.min(DEADLINE_MS, 20_000 + size * 5),
+        system: systemPrompt(),
+        input: {
+          items: inputs.map((input) => ({
+            ...input,
+            targetLocale: targetLanguageTagForLocale(input.targetLocale),
+            targetLanguage: targetLanguageForLocale(input.targetLocale),
+          })),
+        },
       },
-    },
-    { apiKey: options.apiKey, fetchImpl: options.fetchImpl },
-  );
-  return parseProviderResults(content, inputs, model);
+      { apiKey: options.apiKey, fetchImpl: options.fetchImpl, signal: deadline },
+    );
+    return parseProviderResults(content, inputs, model);
+  });
 }

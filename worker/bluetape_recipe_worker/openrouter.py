@@ -15,6 +15,9 @@ HOSTS = {
     "openai/whisper-large-v3-turbo": "deepinfra/us",
 }
 
+# Reads pictures when the vision model fails.
+FALLBACK_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+
 # Google opens a YouTube link itself only at this address; Vertex refuses one.
 YOUTUBE_HOST = "google-ai-studio"
 

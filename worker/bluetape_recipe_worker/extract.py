@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .client import ClaimedJob, ConvexWorkerClient
 from .config import Settings
-from .openrouter import YOUTUBE_HOST, only_host, provider_for, reasoning_for
+from .openrouter import FALLBACK_MODEL, YOUTUBE_HOST, only_host, provider_for, reasoning_for
 from .security import UnsafeSourceUrl, validate_public_url
 
 
@@ -459,6 +459,23 @@ def _provider(model: str) -> dict[str, Any]:
     return provider
 
 
+_RECIPE_PROMPT = (
+    "Extract only the recipe supported by the supplied evidence. Return one JSON "
+    "object with exactly these fields: title (string), ingredients (string array), "
+    "steps (string array), sufficient (boolean), missingEvidence (string array), "
+    "needsVisualReview (boolean), and sourceLanguage (BCP 47 language code or null). "
+    "Write title, ingredients, and steps in the dominant language of the recipe "
+    "evidence and do not translate them. Preserve every supported quantity, unit, "
+    "timing, temperature, ingredient, and action exactly. "
+    "Do not invent missing quantities, timings, temperatures, or actions. Mark "
+    "sufficient true only when there is a clear title, a useful ingredient list, "
+    "and actionable ordered cooking steps. Mark needsVisualReview true when text "
+    "refers to unseen actions or on-screen quantities, or when frames are still "
+    "needed to explain how ingredients are combined or cooked. When images are "
+    "provided, use them to fill only visually supported gaps."
+)
+
+
 def _parse_llm(
     settings: Settings,
     *,
@@ -468,33 +485,58 @@ def _parse_llm(
 ) -> RecipeAssessment:
     if not settings.openrouter_api_key:
         raise ExtractionError("recipe_parser_not_configured", "Recipe parser API key is missing")
-    user_content: str | list[dict[str, Any]] = source[:80_000]
-    model = settings.openrouter_model
-    provider = _provider(model)
     if youtube_url:
-        model = settings.openrouter_vision_model
-        provider = only_host(YOUTUBE_HOST)
-        user_content = [
-            {"type": "text", "text": source},
-            {"type": "video_url", "video_url": {"url": youtube_url}},
-        ]
-    elif images:
-        model = settings.openrouter_vision_model
-        provider = _provider(model)
-        user_content = [{"type": "text", "text": source[:60_000]}]
-        for path in images:
-            encoded = base64.b64encode(path.read_bytes()).decode("ascii")
-            mime_type = {
-                ".png": "image/png",
-                ".webp": "image/webp",
-            }.get(path.suffix.lower(), "image/jpeg")
-            user_content.append({
-                "type": "image_url",
-                "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
-            })
+        # No fallback: only Google opens a YouTube link.
+        return _ask_for_recipe(
+            settings,
+            settings.openrouter_vision_model,
+            [
+                {"type": "text", "text": source},
+                {"type": "video_url", "video_url": {"url": youtube_url}},
+            ],
+            provider=only_host(YOUTUBE_HOST),
+            timeout=300,
+        )
+    if not images:
+        model = settings.openrouter_model
+        return _ask_for_recipe(
+            settings, model, source[:80_000], provider=_provider(model), timeout=60
+        )
+
+    content: list[dict[str, Any]] = [{"type": "text", "text": source[:60_000]}]
+    for path in images:
+        encoded = base64.b64encode(path.read_bytes()).decode("ascii")
+        mime_type = {
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }.get(path.suffix.lower(), "image/jpeg")
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:{mime_type};base64,{encoded}"},
+        })
+    model = settings.openrouter_vision_model
+    try:
+        return _ask_for_recipe(settings, model, content, provider=_provider(model), timeout=120)
+    except (ExtractionError, httpx.HTTPError) as error:
+        if model == FALLBACK_MODEL:
+            raise
+        logger.warning("model_fallback model=%s detail=%s", model, error)
+        return _ask_for_recipe(
+            settings, FALLBACK_MODEL, content, provider=_provider(FALLBACK_MODEL), timeout=120
+        )
+
+
+def _ask_for_recipe(
+    settings: Settings,
+    model: str,
+    content: str | list[dict[str, Any]],
+    *,
+    provider: dict[str, Any],
+    timeout: int,
+) -> RecipeAssessment:
     response = httpx.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        timeout=300 if youtube_url else 120 if images else 60,
+        timeout=timeout,
         headers={"Authorization": f"Bearer {settings.openrouter_api_key}", "Content-Type": "application/json"},
         json={
             "model": model,
@@ -504,25 +546,8 @@ def _parse_llm(
             "max_tokens": 4000,
             "response_format": {"type": "json_object"},
             "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "Extract only the recipe supported by the supplied evidence. Return one JSON "
-                        "object with exactly these fields: title (string), ingredients (string array), "
-                        "steps (string array), sufficient (boolean), missingEvidence (string array), "
-                        "needsVisualReview (boolean), and sourceLanguage (BCP 47 language code or null). "
-                        "Write title, ingredients, and steps in the dominant language of the recipe "
-                        "evidence and do not translate them. Preserve every supported quantity, unit, "
-                        "timing, temperature, ingredient, and action exactly. "
-                        "Do not invent missing quantities, timings, temperatures, or actions. Mark "
-                        "sufficient true only when there is a clear title, a useful ingredient list, "
-                        "and actionable ordered cooking steps. Mark needsVisualReview true when text "
-                        "refers to unseen actions or on-screen quantities, or when frames are still "
-                        "needed to explain how ingredients are combined or cooked. When images are "
-                        "provided, use them to fill only visually supported gaps."
-                    ),
-                },
-                {"role": "user", "content": user_content},
+                {"role": "system", "content": _RECIPE_PROMPT},
+                {"role": "user", "content": content},
             ],
         },
     )

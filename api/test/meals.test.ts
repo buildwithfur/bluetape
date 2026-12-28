@@ -8,12 +8,13 @@ import type {
 import type { GroceryItem } from '@bluetape/core/contracts/grocery';
 import { recipeIngredients, recipes, userProfiles } from '../src/db/schema.js';
 import { featuresFor } from '../src/lib/features.js';
-import { completeJson, ProviderError, type Complete } from '../src/lib/openrouter.js';
+import { completeJson, FALLBACK_MODEL, ProviderError, type Complete } from '../src/lib/openrouter.js';
 import { createGroceryRoutes } from '../src/routes/grocery.js';
 import { createMealSuggestionRoutes } from '../src/routes/mealSuggestions.js';
 import { createPlannedDishRoutes } from '../src/routes/plannedDishes.js';
+import { DIET_CHECK_MODEL } from '../src/services/dietCheck.js';
 import { dietGuide, knownBreak } from '../src/services/dietRules.js';
-import { dishKey, withCuisine, withUseUp } from '../src/services/mealSuggestions.js';
+import { DEFAULT_MEALS_MODEL, dishKey, withCuisine, withUseUp } from '../src/services/mealSuggestions.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import {
   bodyOf,
@@ -580,6 +581,44 @@ describe('meal suggestions', () => {
       complete = failure;
       expect((await suggest()).status).toBe(502);
     }
+  });
+
+  it('asks the fallback model when the main one fails or sends rubbish', async () => {
+    const failures: Array<() => string> = [
+      () => 'Sure! Here is your plan',
+      () => {
+        throw new ProviderError('provider_unavailable');
+      },
+    ];
+    for (const failure of failures) {
+      const models: string[] = [];
+      complete = async ({ model }) => {
+        models.push(model);
+        return model === FALLBACK_MODEL
+          ? JSON.stringify({
+              dishes: [
+                { slot: 1, name: 'Kailan' },
+                { slot: 2, name: 'Tofu soup' },
+              ],
+            })
+          : failure();
+      };
+      expect(names(await bodyOf<SuggestedDish[]>(await suggest()))).toEqual(['Kailan', 'Tofu soup']);
+      expect(models).toEqual([DEFAULT_MEALS_MODEL, FALLBACK_MODEL]);
+    }
+  });
+
+  it('never lets the fallback model judge a diet', async () => {
+    const checkers: string[] = [];
+    complete = async ({ model, system }) => {
+      if (system.startsWith('You plan')) {
+        return JSON.stringify({ dishes: [{ slot: 1, name: 'Kailan' }] });
+      }
+      checkers.push(model);
+      throw new ProviderError('provider_unavailable');
+    };
+    expect((await suggest({ diet: ['No nuts'] })).status).toBe(502);
+    expect(new Set(checkers)).toEqual(new Set([DIET_CHECK_MODEL]));
   });
 
   it('answers 501 when no key is set', async () => {
