@@ -16,6 +16,8 @@ export const profileSchema = z.object({
   autoTranslateEnabled: z.boolean(),
   /** Whether text they use AI on may go to an outside AI provider. */
   aiConsent: z.boolean(),
+  /** Whether they, or whoever made their login, confirmed the age rule. */
+  ageConfirmed: z.boolean(),
   username: z.string().nullable(),
 });
 
@@ -40,6 +42,7 @@ export const ensureProfileSchema = z.object({
   displayName: displayNameSchema.optional(),
   locale: localeSchema.optional(),
   timezone: timezoneSchema.optional(),
+  ageConfirmed: z.literal(true).optional(),
 });
 
 export type EnsureProfileInput = z.infer<typeof ensureProfileSchema>;

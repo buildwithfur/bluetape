@@ -48,7 +48,12 @@ export async function createLogin(
   );
   await db.transaction(async (tx) => {
     await ensureUserRow(tx, userId);
-    const login = { displayName, username, loginFamilyId: familyId };
+    const login = {
+      displayName,
+      username,
+      loginFamilyId: familyId,
+      ageConfirmedAt: Date.now(),
+    };
     await tx
       .insert(userProfiles)
       .values({

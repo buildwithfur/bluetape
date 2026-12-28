@@ -589,6 +589,8 @@ export const userProfiles = pgTable(
       .default(false),
     /** When the person allowed AI; null while they have not. */
     aiConsentAt: ms('ai_consent_at'),
+    /** When the age rule was confirmed, by them or by whoever made their login. */
+    ageConfirmedAt: ms('age_confirmed_at'),
     /** Present only for accounts that sign in with username/password. */
     username: text('username'),
     /** The family that made this login. Only its admins may reset the password. */

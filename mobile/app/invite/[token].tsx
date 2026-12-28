@@ -4,7 +4,7 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useInvite, useJoinFamily } from '../../src/api';
+import { useInvite, useJoinFamily, useProfile } from '../../src/api';
 import { FormError, PillButton } from '../../src/components/form';
 import { Tape } from '../../src/components/Tape';
 import { StateView, ui } from '../../src/components/ui';
@@ -19,8 +19,12 @@ export default function InviteScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
   const join = useJoinFamily();
+  const profile = useProfile();
 
   if (isLoaded && !isSignedIn) return <Redirect href="/sign-in" />;
+  if (profile.data === null) {
+    return <Redirect href={{ pathname: '/onboarding', params: { invite: token } }} />;
+  }
 
   const joinNow = async () => {
     try {
@@ -64,11 +68,7 @@ export default function InviteScreen() {
           <PillButton
             tone="accent"
             label={t(
-              join.isError
-                ? 'action.retry'
-                : invite.data.isMember
-                  ? 'invite.open'
-                  : 'invite.join',
+              join.isError ? 'action.retry' : invite.data.isMember ? 'invite.open' : 'invite.join',
             )}
             busy={join.isPending}
             onPress={() => void joinNow()}

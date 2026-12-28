@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { apiBaseUrl, useFamily, useNewInviteCode, useSync } from '../../../src/api';
+import { inviteLink, useFamily, useNewInviteCode, useSync } from '../../../src/api';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, PillButton } from '../../../src/components/form';
 import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
@@ -12,12 +12,12 @@ import { StateView, ui } from '../../../src/components/ui';
 import { useCopy } from '../../../src/useCopy';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 
-function Invite({ family }: { family: FamilyDetail }) {
+function Invite({ family, token }: { family: FamilyDetail; token: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const replace = useNewInviteCode(family.id);
   const { copied, copy } = useCopy();
-  const link = `${apiBaseUrl}/invite/${family.inviteToken}`;
+  const link = inviteLink(token);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -52,7 +52,7 @@ function Invite({ family }: { family: FamilyDetail }) {
           {family.role === 'owner' ? (
             <AskRow
               // Starts closed again once there is a new link.
-              key={family.inviteToken}
+              key={token}
               label={t('invite.replace')}
               danger={false}
               question={t('invite.replaceConfirm')}
@@ -78,7 +78,7 @@ export default function InviteScreen() {
     <SafeAreaView edges={['top']} style={ui.screen}>
       <DetailBar title={t('invite.title')} />
       {family.data?.inviteToken ? (
-        <Invite family={family.data} />
+        <Invite family={family.data} token={family.data.inviteToken} />
       ) : (
         <StateView
           kind={family.isError || sync.isError ? 'error' : 'loading'}

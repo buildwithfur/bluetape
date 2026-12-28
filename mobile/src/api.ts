@@ -12,6 +12,7 @@ import type {
   AcceptInviteResult,
   AccountDeletionPreview,
   CreateLoginInput,
+  EnsureProfileInput,
   FamilyContents,
   FamilyDetail,
   FamilyMember,
@@ -133,6 +134,7 @@ export const qk = {
   recentlyBought: () => ['recently-bought'] as const,
   search: (query: string) => ['search', query] as const,
   members: (familyId: string) => ['members', familyId] as const,
+  profile: () => ['profile'] as const,
   families: () => ['families'] as const,
   accountDeletion: () => ['account-deletion'] as const,
   family: (familyId: string) => ['families', familyId] as const,
@@ -148,6 +150,26 @@ export function useFamilies() {
     queryKey: qk.families(),
     queryFn: ({ signal }) => apiClient.get<FamilySummary[]>('/api/v1/families', { signal }),
     staleTime: 0,
+  });
+}
+
+/** The person's own profile, or null until they have set it up. */
+export function useProfile() {
+  const { isSignedIn } = useAuth();
+  return useQuery({
+    enabled: Boolean(isSignedIn),
+    queryKey: qk.profile(),
+    queryFn: ({ signal }) => apiClient.get<Profile | null>('/api/v1/profile', { signal }),
+  });
+}
+
+/** Sets a new person up. Everything else on the server needs their profile first. */
+export function useSetUpProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: EnsureProfileInput) =>
+      apiClient.post<Profile>('/api/v1/profile/ensure', input),
+    onSuccess: (profile) => queryClient.setQueryData(qk.profile(), profile),
   });
 }
 
@@ -182,6 +204,9 @@ function useOpenFamily<TInput, TResult>(change: (input: TInput) => Promise<TResu
 
 export const useCreateFamily = () =>
   useOpenFamily((name: string) => apiClient.post<FamilyDetail>('/api/v1/families', { name }));
+
+/** The link that gets shared. */
+export const inviteLink = (token: string) => `${apiBaseUrl}/invite/${token}`;
 
 const invitePath = (token: string) => `/api/v1/invites/${encodeURIComponent(token)}`;
 

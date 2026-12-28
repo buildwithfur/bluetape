@@ -161,6 +161,31 @@ describe('profile', () => {
     }
   });
 
+  it('keeps when the age rule was confirmed, also for a profile that was there', async () => {
+    const confirmed = await request('POST', '/api/v1/profile/ensure', 'user_a', {
+      ageConfirmed: true,
+    });
+    expect(await confirmed.json()).toMatchObject({ ageConfirmed: true });
+
+    expect(await ensureProfile('user_b', 'Bella')).toMatchObject({ ageConfirmed: false });
+    const later = await request('POST', '/api/v1/profile/ensure', 'user_b', {
+      displayName: 'Someone else',
+      ageConfirmed: true,
+    });
+    expect(await later.json()).toMatchObject({ displayName: 'Bella', ageConfirmed: true });
+  });
+
+  it('lets nobody join a family before they are set up', async () => {
+    await ensureProfile('user_a', 'Alice');
+    const family = await bodyOf<{ inviteToken: string }>(
+      await request('POST', '/api/v1/families', 'user_a', { name: 'Home' }),
+    );
+    const accept = `/api/v1/invites/${family.inviteToken}/accept`;
+    expect((await request('POST', accept, 'user_new', {})).status).toBe(404);
+    await ensureProfile('user_new', 'Nia');
+    expect((await request('POST', accept, 'user_new', {})).status).toBe(200);
+  });
+
   it('ensures and gets a profile with defaults', async () => {
     const created = await ensureProfile('user_a', 'Alice');
 
@@ -172,6 +197,7 @@ describe('profile', () => {
       currentFamilyId: null,
       autoTranslateEnabled: false,
       aiConsent: false,
+      ageConfirmed: false,
       username: null,
     });
     expect(created.id).toBeTruthy();

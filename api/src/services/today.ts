@@ -31,6 +31,7 @@ import {
   type MemberContext,
   type ProfileRow,
 } from './permissions.js';
+import { toProfile } from './profile.js';
 
 export interface ActiveFamily {
   profile: ProfileRow;
@@ -293,17 +294,7 @@ export async function getSync(
 
   return {
     date,
-    profile: {
-      id: profile.id,
-      userId: profile.userId,
-      displayName: profile.displayName,
-      locale: profile.locale,
-      timezone: profile.timezone,
-      currentFamilyId: profile.currentFamilyId,
-      autoTranslateEnabled: profile.autoTranslateEnabled,
-      aiConsent: profile.aiConsentAt !== null,
-      username: profile.username,
-    },
+    profile: toProfile(profile),
     family: { id: member.family.id, name: member.family.name },
     role: member.role,
     features: featuresFor(userId),

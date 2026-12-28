@@ -46,7 +46,7 @@ export function SwitchRow({
 }) {
   return (
     <View style={styles.row}>
-      <Text style={[styles.label, styles.fill]}>{label}</Text>
+      <Text style={[styles.label, styles.fill, styles.wrapping]}>{label}</Text>
       <Switch
         accessibilityLabel={label}
         value={value}
@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
   },
   last: { borderBottomWidth: 0 },
   fill: { flex: 1 },
+  wrapping: { paddingVertical: 10 },
   label: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.ink },
   end: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   value: {

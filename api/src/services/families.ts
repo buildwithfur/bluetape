@@ -27,7 +27,6 @@ import { AppError } from '../lib/errors.js';
 import { deletePhotos, type PhotoStorage } from './files.js';
 import {
   assertFamily,
-  ensureUserRow,
   getMembership,
   getProfile,
   requireMember,
@@ -328,7 +327,7 @@ export async function acceptInvite(
   input: AcceptInviteInput = {},
 ): Promise<AcceptInviteResult> {
   const family = await loadFamilyByToken(db, token);
-  const profile = await getProfile(db, userId);
+  const profile = await requireProfile(db, userId);
   const existing = await getMembership(db, family.id, userId);
 
   if (existing) {
@@ -343,11 +342,8 @@ export async function acceptInvite(
     };
   }
 
-  const displayName =
-    input.displayName?.trim() || profile?.displayName || 'Member';
+  const displayName = input.displayName?.trim() || profile.displayName;
   const joinedAt = Date.now();
-
-  await ensureUserRow(db, userId);
 
   const inserted = await db.transaction(async (tx) => {
     const [membership] = await tx

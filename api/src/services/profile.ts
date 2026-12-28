@@ -15,7 +15,7 @@ const DEFAULT_DISPLAY_NAME = 'Member';
 const DEFAULT_LOCALE = 'en';
 const DEFAULT_TIMEZONE = 'Asia/Singapore';
 
-function toProfile(row: ProfileRow): Profile {
+export function toProfile(row: ProfileRow): Profile {
   return {
     id: row.id,
     userId: row.userId,
@@ -25,6 +25,7 @@ function toProfile(row: ProfileRow): Profile {
     currentFamilyId: row.currentFamilyId,
     autoTranslateEnabled: row.autoTranslateEnabled,
     aiConsent: row.aiConsentAt !== null,
+    ageConfirmed: row.ageConfirmedAt !== null,
     username: row.username,
   };
 }
@@ -89,7 +90,13 @@ export async function ensureProfile(
 ): Promise<Profile> {
   const existing = await getProfile(db, userId);
   if (existing) {
-    return toProfile(existing);
+    if (!input.ageConfirmed || existing.ageConfirmedAt !== null) return toProfile(existing);
+    const [confirmed] = await db
+      .update(userProfiles)
+      .set({ ageConfirmedAt: Date.now() })
+      .where(eq(userProfiles.id, existing.id))
+      .returning();
+    return toProfile(confirmed);
   }
 
   await ensureUserRow(db, userId);
@@ -109,6 +116,7 @@ export async function ensureProfile(
       timezone: input.timezone?.trim() || DEFAULT_TIMEZONE,
       currentFamilyId: null,
       autoTranslateEnabled: false,
+      ageConfirmedAt: input.ageConfirmed ? Date.now() : null,
       username: null,
     })
     .onConflictDoNothing()

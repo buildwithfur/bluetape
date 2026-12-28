@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 /** Youngest a person may be to get a login that someone else makes for them. */
 export const MIN_LOGIN_AGE = 13;
+/** Under this age, a parent or guardian has to agree. */
+export const ADULT_AGE = 18;
 
 /** Clerk's minimum for this app. */
 export const MIN_PASSWORD_LENGTH = 15;

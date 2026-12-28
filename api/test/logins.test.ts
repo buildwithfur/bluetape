@@ -106,6 +106,7 @@ describe('making a username login', () => {
       currentFamilyId: family.familyId,
       loginFamilyId: family.familyId,
       aiConsentAt: null,
+      ageConfirmedAt: expect.any(Number),
     });
   });
 

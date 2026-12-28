@@ -9,18 +9,16 @@ import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCreateLogin, useSync } from '../../../src/api';
+import { AgeSwitch } from '../../../src/components/AgeSwitch';
 import { DetailBar } from '../../../src/components/DetailBar';
-import { FormError } from '../../../src/components/form';
 import {
   LoginField,
   LoginPage,
   MadePasswordField,
   refusedBecause,
 } from '../../../src/components/LoginFields';
-import { Rows, SwitchRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import { newPassword } from '../../../src/password';
 import { useNewLogin } from '../../../src/newLogin';
@@ -117,18 +115,12 @@ function NewLogin({ data }: { data: SyncResponse }) {
           setRefused(null);
         }}
       />
-      <View>
-        <Rows>
-          <SwitchRow
-            label={t('login.age', { age: MIN_LOGIN_AGE })}
-            value={oldEnough}
-            onChange={setOldEnough}
-          />
-        </Rows>
-        <FormError
-          message={checked && !oldEnough ? t('login.ageRequired', { age: MIN_LOGIN_AGE }) : null}
-        />
-      </View>
+      <AgeSwitch
+        name={name.trim()}
+        value={oldEnough}
+        onChange={setOldEnough}
+        missing={checked && !oldEnough}
+      />
     </LoginPage>
   );
 }
