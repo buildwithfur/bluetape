@@ -579,7 +579,7 @@ describe('translating when the main model is down', () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]).toMatchObject({
       reasoning: { effort: 'none' },
-      provider: { data_collection: 'deny' },
+      provider: { data_collection: 'deny', ignore: ['google-ai-studio'] },
     });
   });
 });

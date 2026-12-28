@@ -5,6 +5,13 @@
 export const OPENROUTER_ENDPOINT =
   'https://openrouter.ai/api/v1/chat/completions';
 
+/**
+ * OpenRouter picks the company that runs a model, without those that keep or train
+ * on the text. Google AI Studio's terms rule out apps that people under 18 use;
+ * Vertex, Google's other host, stays. The worker has the same in `openrouter.py`.
+ */
+const PROVIDER = { data_collection: 'deny', ignore: ['google-ai-studio'] };
+
 /** Takes over when the main model fails. */
 export const FALLBACK_MODEL = 'deepseek/deepseek-v4.1-flash-1214';
 
@@ -86,8 +93,7 @@ export async function completeJson(
       },
       body: JSON.stringify({
         model: request.model,
-        // OpenRouter picks the company, without those that keep or train on the text.
-        provider: { data_collection: 'deny' },
+        provider: PROVIDER,
         // The fallback spends its time and reply budget on thinking if it may.
         reasoning: {
           effort: request.model === FALLBACK_MODEL ? 'none' : request.reasoningEffort,

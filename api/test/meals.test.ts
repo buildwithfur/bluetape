@@ -680,7 +680,7 @@ describe('OpenRouter call', () => {
       return reply('stop', '{}');
     };
     await completeJson(call, { apiKey: 'k', fetchImpl });
-    expect(sent[0]?.provider).toEqual({ data_collection: 'deny' });
+    expect(sent[0]?.provider).toEqual({ data_collection: 'deny', ignore: ['google-ai-studio'] });
   });
 
   it('returns only a finished reply', async () => {

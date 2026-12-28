@@ -590,7 +590,7 @@ def test_translation_preserves_structure_and_source_language(monkeypatch: pytest
     }
     assert request["json"]["reasoning"] == {"effort": "none"}
     assert request["json"]["max_tokens"] == 3000
-    assert request["json"]["provider"] == {"data_collection": "deny"}
+    assert request["json"]["provider"] == extract.PROVIDER
 
 
 def test_pictures_go_to_gemini_with_a_little_reasoning(
@@ -638,7 +638,7 @@ def test_audio_goes_to_no_company_that_keeps_it(monkeypatch: pytest.MonkeyPatch,
     )
 
     assert extract._transcribe_api(settings, audio) == "Boil it."
-    assert json.loads(sent["provider"]) == {"data_collection": "deny"}
+    assert json.loads(sent["provider"]) == extract.PROVIDER
 
 
 def test_translation_rejects_changed_structure(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1003,5 +1003,5 @@ def test_pictures_go_to_the_fallback_model_when_gemini_fails(
 
     assert extract._parse_llm(settings, source="Dinner!", images=[picture]).title == "Soup"
     assert sent[1]["model"] == extract.FALLBACK_MODEL
-    assert sent[1]["provider"] == {"data_collection": "deny"}
+    assert sent[1]["provider"] == extract.PROVIDER
     assert sent[1]["messages"] == sent[0]["messages"]

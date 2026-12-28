@@ -33,7 +33,7 @@ A plan is dishes on dates, in one table: `planned_dishes`. Adding a dish by hand
 - The last diet choices are kept on the planner's phone, not shared with the family.
 - Dish names are not translated for readers in another language yet.
 - AI planning is off unless `FEATURE_MEAL_PLANS` on the API holds the person's user ID, or `everyone`. The server refuses the call and `/sync` tells the app what to show. Other AI features get their own name in `contracts/features.ts` and `lib/features.ts`.
-- `OPENROUTER_API_KEY` must be set on the API. `OPENROUTER_MEALS_MODEL` overrides the model. OpenRouter chooses which company runs a model, without those that keep or train on the text. When a model fails, DeepSeek V4.1 Flash takes over (`withFallback`), except for the diet check, which then lets no dish through. Run `api/scripts/try-meal-suggestions.ts` after changing the model or a prompt.
+- `OPENROUTER_API_KEY` must be set on the API. `OPENROUTER_MEALS_MODEL` overrides the model. OpenRouter chooses which company runs a model, without those that keep or train on the text and without Google AI Studio, whose terms rule out apps that people under 18 use. When a model fails, DeepSeek V4.1 Flash takes over (`withFallback`), except for the diet check, which then lets no dish through. Run `api/scripts/try-meal-suggestions.ts` after changing the model or a prompt.
 
 ## Left out
 
