@@ -221,7 +221,7 @@ mustard | mustar | မုန်ညင်းဆော့စ် |
 sambal | sambal | ဆမ်ဘယ်ငရုတ် |
 shrimp paste | terasi | ငါးပိ | belacan
 tomato paste | pasta tomat | ခရမ်းချဉ်သီးအနှစ် |
-canned tomatoes | tomat kaleng | ခရမ်းချဉ်သီးဗူး | tinned tomatoes, chopped tomatoes
+canned tomatoes | tomat kaleng | ခရမ်းချဉ်သီးဗူး | tinned tomatoes, canned chopped tomatoes
 canned sweetcorn | jagung kaleng | ပြောင်းဖူးဗူး | canned corn
 canned baked beans | kacang panggang kaleng | ပဲဗူး | baked beans
 chickpeas | kacang arab | ကုလားပဲ | canned chickpeas
