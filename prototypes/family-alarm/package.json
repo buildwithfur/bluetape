@@ -1,0 +1,27 @@
+{
+  "name": "bluetape-family-alarm-prototype",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@bacons/apple-targets": "^5.0.0",
+    "expo": "~58.1.5",
+    "expo-build-properties": "~58.0.12",
+    "expo-notifications": "~58.1.12",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "android": "expo run:android --device",
+    "ios": "expo run:ios --device --configuration Release",
+    "test": "node --test scripts/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "send": "node scripts/send-alarm.mjs"
+  },
+  "private": true
+}
