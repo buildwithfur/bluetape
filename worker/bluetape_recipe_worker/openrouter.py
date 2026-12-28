@@ -11,7 +11,7 @@ from typing import Any
 
 HOSTS = {
     "google/gemini-3.6-flash": "google-vertex/global",
-    "deepseek/deepseek-v4-flash": "deepinfra/fp8",
+    "deepseek/deepseek-v4.1-flash-1214": "deepinfra/fp8",
     "openai/whisper-large-v3-turbo": "deepinfra/us",
 }
 

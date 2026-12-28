@@ -570,7 +570,7 @@ def test_translation_preserves_structure_and_source_language(monkeypatch: pytest
     monkeypatch.setattr(extract.httpx, "post", fake_post)
 
     result = extract._localized_result(
-        SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4-flash"),
+        SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4.1-flash-1214"),
         assessment,
         target_locale="en",
         source_name=None,
@@ -624,7 +624,7 @@ def test_pictures_go_to_gemini_with_a_little_reasoning(
     monkeypatch.setattr(extract.httpx, "post", fake_post)
     settings = SimpleNamespace(
         openrouter_api_key="key",
-        openrouter_model="deepseek/deepseek-v4-flash",
+        openrouter_model="deepseek/deepseek-v4.1-flash-1214",
         openrouter_vision_model="google/gemini-3.6-flash",
     )
 
@@ -683,7 +683,7 @@ def test_translation_rejects_changed_structure(monkeypatch: pytest.MonkeyPatch) 
 
     with pytest.raises(ExtractionError, match="changed the recipe structure"):
         extract._translate_assessment(
-            SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4-flash"),
+            SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4.1-flash-1214"),
             assessment,
             "en",
         )
@@ -704,7 +704,7 @@ def test_translation_names_the_language(
 
     monkeypatch.setattr(extract.httpx, "post", fake_post)
     extract._translate_assessment(
-        SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4-flash"),
+        SimpleNamespace(openrouter_api_key="key", openrouter_model="deepseek/deepseek-v4.1-flash-1214"),
         RecipeAssessment(
             title="Soup", ingredients=["water"], steps=["Boil."], sufficient=True, sourceLanguage="en"
         ),
@@ -958,7 +958,7 @@ def test_a_blocked_youtube_video_is_watched_by_gemini(
     monkeypatch.setattr(extract.httpx, "post", fake_post)
     settings = social_settings()
     settings.openrouter_api_key = "key"
-    settings.openrouter_model = "deepseek/deepseek-v4-flash"
+    settings.openrouter_model = "deepseek/deepseek-v4.1-flash-1214"
     settings.openrouter_vision_model = "google/gemini-3.6-flash"
 
     result = extract.extract_job(settings, FakeClient(), social_job(), tmp_path)

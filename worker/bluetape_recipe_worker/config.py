@@ -36,7 +36,7 @@ class Settings:
             worker_secret=required("RECIPE_WORKER_SECRET"),
             openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", "").strip() or None,
             openrouter_model=os.environ.get(
-                "OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4-flash"
+                "OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4.1-flash-1214"
             ).strip(),
             openrouter_vision_model=os.environ.get(
                 "OPENROUTER_VISION_MODEL", "google/gemini-3.6-flash"

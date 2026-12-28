@@ -17,7 +17,7 @@ from bluetape_recipe_worker.extract import _youtube_watch_url, extract_watched_y
 settings = SimpleNamespace(
     openrouter_api_key=os.environ["OPENROUTER_API_KEY"],
     openrouter_vision_model=os.environ.get("OPENROUTER_VISION_MODEL", "google/gemini-3.6-flash"),
-    openrouter_model=os.environ.get("OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4-flash"),
+    openrouter_model=os.environ.get("OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4.1-flash-1214"),
 )
 url = _youtube_watch_url(sys.argv[1])
 if not url:
