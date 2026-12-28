@@ -15,7 +15,7 @@ export default function EditRecipeScreen() {
   const title = t('recipe.editTitle');
 
   return (
-    <SafeAreaView style={ui.screen}>
+    <SafeAreaView edges={['top']} style={ui.screen}>
       {detail.data ? (
         <RecipeForm
           title={title}

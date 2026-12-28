@@ -3,16 +3,7 @@ import { useAuth, useUser } from '@clerk/expo';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   inviteLink,
   lookUpInvite,
@@ -28,6 +19,7 @@ import { FormError, FormScreen, LinkButton, PillButton } from '../src/components
 import { StateView, ui } from '../src/components/ui';
 import { inviteProblem, inviteToken } from '../src/invite';
 import { fonts, spacing, type } from '../src/theme';
+import { KeyboardScreen } from '../src/components/KeyboardScreen';
 import { closesKeyboard } from '../src/keyboard';
 
 /**
@@ -140,78 +132,69 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <SafeAreaView style={ui.screen}>
-      <KeyboardAvoidingView
-        style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView
-          ref={page}
-          contentContainerStyle={styles.content}
-          {...closesKeyboard}
-        >
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('family.yours')}
-          </Text>
-          <Choices
-            options={[
-              { value: 'join', label: t('family.join') },
-              { value: 'start', label: t('family.start') },
-            ]}
-            value={mode}
-            onChange={(next) => {
-              setMode(next);
+    <KeyboardScreen>
+      <ScrollView ref={page} contentContainerStyle={styles.content} {...closesKeyboard}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {t('family.yours')}
+        </Text>
+        <Choices
+          options={[
+            { value: 'join', label: t('family.join') },
+            { value: 'start', label: t('family.start') },
+          ]}
+          value={mode}
+          onChange={(next) => {
+            setMode(next);
+            setError(null);
+          }}
+        />
+        <Group label={field.label}>
+          <TextInput
+            key={mode}
+            value={field.value}
+            onChangeText={(text) => {
+              field.set(text);
               setError(null);
             }}
+            onSubmitEditing={() => void submit()}
+            accessibilityLabel={field.label}
+            autoCapitalize={joining ? 'none' : 'words'}
+            autoCorrect={false}
+            maxLength={joining ? undefined : 100}
+            returnKeyType="go"
+            style={[ui.input, styles.input]}
           />
-          <Group label={field.label}>
+          <FormError message={error} />
+        </Group>
+        {isNew ? (
+          <Group label={t('login.yourName')}>
             <TextInput
-              key={mode}
-              value={field.value}
-              onChangeText={(text) => {
-                field.set(text);
-                setError(null);
-              }}
-              onSubmitEditing={() => void submit()}
-              accessibilityLabel={field.label}
-              autoCapitalize={joining ? 'none' : 'words'}
+              value={ownName}
+              onChangeText={setTypedName}
+              accessibilityLabel={t('login.yourName')}
+              autoCapitalize="words"
+              autoComplete="name"
               autoCorrect={false}
-              maxLength={joining ? undefined : 100}
-              returnKeyType="go"
+              maxLength={100}
               style={[ui.input, styles.input]}
             />
-            <FormError message={error} />
+            <FormError message={checked && !ownName.trim() ? t('family.nameRequired') : null} />
           </Group>
-          {isNew ? (
-            <Group label={t('login.yourName')}>
-              <TextInput
-                value={ownName}
-                onChangeText={setTypedName}
-                accessibilityLabel={t('login.yourName')}
-                autoCapitalize="words"
-                autoComplete="name"
-                autoCorrect={false}
-                maxLength={100}
-                style={[ui.input, styles.input]}
-              />
-              <FormError message={checked && !ownName.trim() ? t('family.nameRequired') : null} />
-            </Group>
-          ) : null}
-          {mustAgree ? (
-            <AgeSwitch value={agreed} onChange={setAgreed} missing={checked && !agreed} />
-          ) : null}
-        </ScrollView>
-        <View style={styles.footer}>
-          <PillButton
-            tone="accent"
-            label={t(joining ? 'invite.join' : 'family.create')}
-            busy={busy}
-            onPress={() => void submit()}
-          />
-          <LinkButton label={t('action.signOut')} onPress={() => void signOut()} />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        ) : null}
+        {mustAgree ? (
+          <AgeSwitch value={agreed} onChange={setAgreed} missing={checked && !agreed} />
+        ) : null}
+      </ScrollView>
+      <View style={styles.footer}>
+        <PillButton
+          tone="accent"
+          label={t(joining ? 'invite.join' : 'family.create')}
+          busy={busy}
+          onPress={() => void submit()}
+        />
+        <LinkButton label={t('action.signOut')} onPress={() => void signOut()} />
+      </View>
+    </KeyboardScreen>
   );
 }
 

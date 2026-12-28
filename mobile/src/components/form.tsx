@@ -3,8 +3,6 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,10 +11,10 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
 import { RoundButton } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
 import { closesKeyboard } from '../keyboard';
 
 const ROLL_WIDTH = 390;
@@ -59,35 +57,27 @@ export function FormScreen({
 }) {
   const { t } = useTranslation();
   return (
-    <SafeAreaView style={styles.fill}>
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        {onBack ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('action.back')}
-            onPress={onBack}
-            style={styles.back}
-          >
-            <Ionicons name="chevron-back" size={26} color={colors.ink} />
-          </Pressable>
-        ) : null}
-        <ScrollView
-          contentContainerStyle={styles.form}
-          {...closesKeyboard}
+    <KeyboardScreen>
+      {onBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('action.back')}
+          onPress={onBack}
+          style={styles.back}
         >
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={type.largeTitle}>
-              {title}
-            </Text>
-            {description ? <Text style={styles.description}>{description}</Text> : null}
-          </View>
-          {children}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          <Ionicons name="chevron-back" size={26} color={colors.ink} />
+        </Pressable>
+      ) : null}
+      <ScrollView contentContainerStyle={styles.form} {...closesKeyboard}>
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={type.largeTitle}>
+            {title}
+          </Text>
+          {description ? <Text style={styles.description}>{description}</Text> : null}
+        </View>
+        {children}
+      </ScrollView>
+    </KeyboardScreen>
   );
 }
 

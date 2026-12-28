@@ -3,8 +3,6 @@ import type { LoginRefusal } from '@bluetape/core/contracts';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +11,6 @@ import {
   type TextInputProps,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { newPassword } from '../password';
 import { colors, fonts, spacing } from '../theme';
 import { Group } from './Choices';
@@ -21,6 +18,7 @@ import { DetailBar } from './DetailBar';
 import { FormError, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { ui } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
 import { closesKeyboard } from '../keyboard';
 
 /** What Clerk would not take, when that is why it failed. */
@@ -47,26 +45,21 @@ export function LoginPage({
 }) {
   const { t } = useTranslation();
   return (
-    <SafeAreaView style={ui.screen}>
-      <KeyboardAvoidingView
-        style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <DetailBar title={title} />
-        <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
-          {children}
-        </ScrollView>
-        <View style={styles.footer}>
-          <FormError message={error} />
-          <PillButton
-            tone="accent"
-            label={error ? t('action.retry') : action}
-            busy={busy}
-            onPress={onSubmit}
-          />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    <KeyboardScreen>
+      <DetailBar title={title} />
+      <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
+        {children}
+      </ScrollView>
+      <View style={styles.footer}>
+        <FormError message={error} />
+        <PillButton
+          tone="accent"
+          label={error ? t('action.retry') : action}
+          busy={busy}
+          onPress={onSubmit}
+        />
+      </View>
+    </KeyboardScreen>
   );
 }
 
@@ -144,11 +137,7 @@ export function OwnPasswordField(props: TextInputProps & { label: string; error?
           onPress={() => setShown((value) => !value)}
           style={styles.button}
         >
-          <Ionicons
-            name={shown ? 'eye-off-outline' : 'eye-outline'}
-            size={22}
-            color={colors.ink}
-          />
+          <Ionicons name={shown ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.ink} />
         </Pressable>
       }
     />

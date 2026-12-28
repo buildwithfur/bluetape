@@ -7,15 +7,12 @@ import {
   AccessibilityInfo,
   Animated,
   BackHandler,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppError } from '@bluetape/core/api';
 import {
   EFFORTS,
@@ -61,6 +58,7 @@ import {
   type Slot,
 } from '../../../src/meals';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
+import { KeyboardScreen } from '../../../src/components/KeyboardScreen';
 import { closesKeyboard } from '../../../src/keyboard';
 
 const CHOICES_KEY = 'bluetape.mealChoices';
@@ -453,21 +451,16 @@ export default function PlanMealsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.fill}>
+    <KeyboardScreen>
       {/* A swipe down must not throw away a plan. */}
       <Stack.Screen options={{ gestureEnabled: inForm }} />
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
         <ModalHeader
           title={t(phase.name === 'review' ? 'meals.review' : 'meals.planMeals')}
           icon={phase.name === 'review' ? 'back' : 'close'}
           onClose={phase.name === 'review' ? toForm : () => router.back()}
         />
         {body()}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </KeyboardScreen>
   );
 }
 

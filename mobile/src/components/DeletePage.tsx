@@ -1,21 +1,13 @@
 import type { FamilyContents } from '@bluetape/core/contracts';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { Group } from './Choices';
 import { DetailBar } from './DetailBar';
 import { FormError, PillButton } from './form';
 import { ui } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
 import { closesKeyboard } from '../keyboard';
 
 export interface Loss {
@@ -73,43 +65,43 @@ export function DeletePage({
   const [typed, setTyped] = useState('');
   const label = t('delete.typeConfirm', { word });
   return (
-    <SafeAreaView style={ui.screen}>
-      <KeyboardAvoidingView
-        style={ui.screen}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <DetailBar title={title} />
-        <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
-          <Text style={styles.warning}>{warning}</Text>
-          {children}
-          <Group label={label}>
-            <TextInput
-              value={typed}
-              onChangeText={setTyped}
-              accessibilityLabel={label}
-              autoCorrect={false}
-              style={[ui.input, styles.input]}
-            />
-          </Group>
-        </ScrollView>
-        <View style={styles.footer}>
-          <FormError message={error} />
-          <PillButton
-            tone="danger"
-            label={title}
-            disabled={typed.trim().toLowerCase() !== word.trim().toLowerCase()}
-            busy={busy}
-            onPress={onDelete}
+    <KeyboardScreen>
+      <DetailBar title={title} />
+      <ScrollView contentContainerStyle={styles.content} {...closesKeyboard}>
+        <Text style={styles.warning}>{warning}</Text>
+        {children}
+        <Group label={label}>
+          <TextInput
+            value={typed}
+            onChangeText={setTyped}
+            accessibilityLabel={label}
+            autoCorrect={false}
+            style={[ui.input, styles.input]}
           />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </Group>
+      </ScrollView>
+      <View style={styles.footer}>
+        <FormError message={error} />
+        <PillButton
+          tone="danger"
+          label={title}
+          disabled={typed.trim().toLowerCase() !== word.trim().toLowerCase()}
+          busy={busy}
+          onPress={onDelete}
+        />
+      </View>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: 22, paddingHorizontal: spacing.page, paddingBottom: spacing.page },
-  warning: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 24, color: colors.errorText },
+  warning: {
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 17,
+    lineHeight: 24,
+    color: colors.errorText,
+  },
   section: { ...type.section, marginBottom: 4 },
   row: {
     minHeight: 48,
