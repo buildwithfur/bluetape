@@ -114,12 +114,15 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
     <SafeAreaView edges={['top', 'bottom']} style={ui.screen}>
       <DetailBar
         right={
-          runsHousehold ? (
-            <SmallButton
-              label={t('action.edit')}
-              onPress={() => router.push({ pathname: '/tasks/edit', params: { id, kind } })}
-            />
-          ) : null
+          <>
+            <ReadingSwitch choice={choice} />
+            {runsHousehold ? (
+              <SmallButton
+                label={t('action.edit')}
+                onPress={() => router.push({ pathname: '/tasks/edit', params: { id, kind } })}
+              />
+            ) : null}
+          </>
         }
       />
 
@@ -141,7 +144,6 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
         ) : null}
 
         {item.note ? <NoteText source={item.note} /> : null}
-        <ReadingSwitch choice={choice} />
 
         <Rows>
           {kind === 'routine' && runsHousehold ? (

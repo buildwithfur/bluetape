@@ -37,12 +37,15 @@ function PageDetail({ page: written }: { page: Page }) {
     <>
       <DetailBar
         right={
-          canEdit ? (
-            <SmallButton
-              label={t('action.edit')}
-              onPress={() => router.push({ pathname: '/notes/edit', params: { id: page.id } })}
-            />
-          ) : null
+          <>
+            <ReadingSwitch choice={choice} />
+            {canEdit ? (
+              <SmallButton
+                label={t('action.edit')}
+                onPress={() => router.push({ pathname: '/notes/edit', params: { id: page.id } })}
+              />
+            ) : null}
+          </>
         }
       />
       <ScrollView>
@@ -66,7 +69,6 @@ function PageDetail({ page: written }: { page: Page }) {
             </View>
           )}
           {page.content ? <NoteText source={page.content} /> : null}
-          <ReadingSwitch choice={choice} />
           <Rows>
             {isRule && canEdit ? (
               <SwitchRow

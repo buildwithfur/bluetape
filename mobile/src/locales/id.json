@@ -371,6 +371,6 @@
   "link.rule": "Aturan rumah",
   "link.recipe": "Resep",
   "common.deleted": "{{name}} dihapus",
-  "reading.original": "Lihat asli",
-  "reading.translation": "Lihat terjemahan"
+  "reading.original": "Asli",
+  "reading.translation": "Terjemahkan"
 }
