@@ -1140,7 +1140,14 @@ def extract_watched_youtube(
     details = response.json()
     client.stage(job, "extracting_recipe")
     try:
-        assessment = _parse_llm(settings, source="Read the recipe in this video.", youtube_url=watch_url)
+        assessment = _parse_llm(
+            settings,
+            source=(
+                "Read the recipe in this video. List each ingredient once, on one line with all "
+                "the amounts used, even when several steps use it."
+            ),
+            youtube_url=watch_url,
+        )
     except httpx.HTTPError as exc:
         raise ExtractionError("source_unavailable", f"Gemini could not open the video: {exc}") from exc
     result = _localized_result(
