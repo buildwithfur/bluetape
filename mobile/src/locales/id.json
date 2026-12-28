@@ -335,7 +335,6 @@
   "recipe.removeImportConfirm": "Hapus impor ini?",
   "recipe.addLine": "Tambahkan ke Belanja: {{name}}",
   "recipe.removeLine": "Hapus dari Belanja: {{name}}",
-  "recipe.onTheList": "Ada di daftar",
   "recipe.addAll": "Tambahkan semua ke Belanja",
   "recipe.seeShopping": "Lihat daftar belanja",
   "login.new": "Nama pengguna baru",

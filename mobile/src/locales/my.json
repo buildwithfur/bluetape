@@ -335,7 +335,6 @@
   "recipe.removeImportConfirm": "ယူထားသည်ကို ဖယ်ရှားမလား။",
   "recipe.addLine": "ဈေးဝယ်စာရင်းသို့ ထည့်ရန်- {{name}}",
   "recipe.removeLine": "ဈေးဝယ်စာရင်းမှ ဖယ်ရှားရန်- {{name}}",
-  "recipe.onTheList": "စာရင်းထဲ ရှိသည်",
   "recipe.addAll": "အားလုံးကို ဈေးဝယ်စာရင်းသို့",
   "recipe.seeShopping": "ဈေးဝယ်စာရင်း ကြည့်ရန်",
   "login.new": "အသုံးပြုသူအမည်အသစ်",

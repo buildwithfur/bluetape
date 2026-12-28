@@ -335,7 +335,6 @@
   "recipe.removeImportConfirm": "Remove this import?",
   "recipe.addLine": "Add to Shopping: {{name}}",
   "recipe.removeLine": "Remove from Shopping: {{name}}",
-  "recipe.onTheList": "On the list",
   "recipe.addAll": "Add all to Shopping",
   "recipe.seeShopping": "See shopping list",
   "login.new": "New username",
