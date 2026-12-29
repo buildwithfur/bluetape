@@ -20,10 +20,10 @@ import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
 import { FormScroll } from './FormScroll';
 
-/** What Clerk would not take, when that is why it failed. */
-export function refusedBecause(error: unknown): LoginRefusal | null {
+/** What was wrong with what was sent, when that is why it failed. */
+export function refusedBecause<T extends string = LoginRefusal>(error: unknown): T | null {
   if (!(error instanceof AppError)) return null;
-  return (error.details as { reason?: LoginRefusal } | undefined)?.reason ?? null;
+  return (error.details as { reason?: T } | undefined)?.reason ?? null;
 }
 
 /** A page of fields with its one button always in reach. */

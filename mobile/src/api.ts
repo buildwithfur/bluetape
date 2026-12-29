@@ -12,6 +12,7 @@ import type {
 import type {
   AcceptInviteResult,
   AccountDeletionPreview,
+  AddPersonInput,
   CreateLoginInput,
   EnsureProfileInput,
   FamilyContents,
@@ -21,6 +22,7 @@ import type {
   FamilySummary,
   GroceryItem,
   InviteLookup,
+  InviteTokenResponse,
   Page,
   Profile,
   Recipe,
@@ -285,10 +287,10 @@ export function useInvite(token: string) {
   });
 }
 
-/** Joins, or opens the family for someone already in it. */
+/** Joins, or opens the family for someone already in it. Without a name, the profile's is used. */
 export const useJoinFamily = () =>
-  useOpenFamily((token: string) =>
-    apiClient.post<AcceptInviteResult>(`${invitePath(token)}/accept`, {}),
+  useOpenFamily(({ token, displayName }: { token: string; displayName?: string }) =>
+    apiClient.post<AcceptInviteResult>(`${invitePath(token)}/accept`, { displayName }),
   );
 
 export const useSwitchFamily = () =>
@@ -431,6 +433,43 @@ export const useSetMemberRole = (familyId: string) =>
 export const useRemoveMember = (familyId: string) =>
   useChangeFamily((userId: string) =>
     remove(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
+  );
+
+const personPath = (familyId: string, userId: string, rest = '') =>
+  familyPath(familyId, `/people/${encodeURIComponent(userId)}${rest}`);
+
+/** Adds someone by name, before they join. */
+export const useAddPerson = (familyId: string) =>
+  useChangeFamily((input: AddPersonInput) =>
+    apiClient.post<FamilyMember>(familyPath(familyId, '/people'), input),
+  );
+
+export const useRenamePerson = (familyId: string, userId: string) =>
+  useChangeFamily((displayName: string) =>
+    apiClient.patch<FamilyMember>(personPath(familyId, userId), { displayName }),
+  );
+
+/** A new link for someone who hasn't joined. The ones before it work until they are replaced. */
+export const useInvitePerson = (familyId: string, userId: string) =>
+  useChangeFamily(({ replace }: { replace: boolean }) =>
+    apiClient.post<InviteTokenResponse>(personPath(familyId, userId, '/invite'), { replace }),
+  );
+
+/** The member is the person who was waited for, and takes over their place. */
+export const useMergePerson = (familyId: string, userId: string) =>
+  useChangeFamily((waitingUserId: string) =>
+    apiClient.post<FamilyMember>(
+      familyPath(familyId, `/members/${encodeURIComponent(userId)}/merge`),
+      { waitingUserId },
+    ),
+  );
+
+/** The member is none of the people waited for. */
+export const useSettleMember = (familyId: string, userId: string) =>
+  useChangeFamily((_: void) =>
+    apiClient.post<FamilyMember>(
+      familyPath(familyId, `/members/${encodeURIComponent(userId)}/settle`),
+    ),
   );
 
 export const useCreateLogin = (familyId: string) =>

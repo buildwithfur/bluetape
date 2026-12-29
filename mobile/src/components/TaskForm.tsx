@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { Text } from './Text';
+import type { FamilyMember } from '@bluetape/core/contracts';
 import type { Schedule } from '@bluetape/core/schedule';
 import { useSaveWork } from '../api';
 import {
@@ -21,7 +22,9 @@ import { MonthCalendar } from './Calendar';
 import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
 import { LinkPicker } from './LinkPicker';
-import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { LineIcon } from './LineIcon';
+import { NameLine, useNewPerson } from './NameLine';
+import { NOBODY_TAPE, othersFirst, PLAIN_TAPE, RollAvatar, toPeople } from './people';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
 import { FormScroll } from './FormScroll';
@@ -41,14 +44,17 @@ function repeatOf(schedule: Schedule | null): Repeat {
 /** Adds work, or changes `item`. Saving shows it on its own day. */
 export function TaskForm({
   item,
-  people,
-  canRepeat,
+  familyId,
+  members,
+  runsFamily,
   day,
   assigneeId: firstAssignee,
 }: {
   item?: WorkItem;
-  people: Person[];
-  canRepeat: boolean;
+  familyId: string;
+  members: FamilyMember[];
+  /** Owners and admins set repeats, and add people. */
+  runsFamily: boolean;
   /** The day a new task starts on. */
   day: string;
   assigneeId: string | null;
@@ -72,7 +78,11 @@ export function TaskForm({
   const [timed, setTimed] = useState(Boolean(item?.time));
   const [time, setTime] = useState(() => item?.time ?? nextHour());
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const newPerson = useNewPerson(familyId, members);
+  const { width } = useWindowDimensions();
 
+  const people = othersFirst(toPeople(members));
   const tape = people.find((person) => person.userId === assigneeId)?.tape ?? PLAIN_TAPE;
   const clock = clockParts(time, i18n.language);
   const schedule: Schedule | null =
@@ -90,16 +100,31 @@ export function TaskForm({
     else if (without.length > 0) setWeekdays(without);
   };
 
+  const pick = (userId: string | null) => {
+    setAssigneeId(userId);
+    setAdding(false);
+  };
+  /** Picks the person whose name was typed. Null when they could not be added. */
+  const addPerson = async (name?: string) => {
+    const added = await newPerson.add(name);
+    if (added) pick(added.userId);
+    return added;
+  };
+
   const save = async () => {
-    if (saveWork.isPending) return;
+    if (saveWork.isPending || newPerson.line.busy) return;
     setError(null);
+    // A name that was typed but not added yet is who the work is for.
+    const naming = adding && newPerson.hasName();
+    const added = naming ? await addPerson() : null;
+    if (naming && !added) return;
     try {
       const saved = await saveWork.mutateAsync({
         existing: item,
         input: {
           title: title.stored(),
           note: note.stored() || null,
-          assigneeId,
+          assigneeId: added ? added.userId : assigneeId,
           timeOfDay: timed ? time : null,
           dueDate: date,
           schedule,
@@ -121,8 +146,12 @@ export function TaskForm({
       name: person.you ? t('person.me') : person.name,
       label: person.name,
     })),
-    { userId: null, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE },
+    { userId: null, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE, waiting: false },
   ];
+  const across = who.length + (runsFamily ? 1 : 0) === 5 ? 5 : 4;
+  const cell = {
+    width: Math.floor((width - 2 * spacing.page - (across - 1) * spacing.sm) / across),
+  };
 
   return (
     <KeyboardScreen>
@@ -154,14 +183,15 @@ export function TaskForm({
                       accessibilityRole="radio"
                       accessibilityState={{ selected }}
                       accessibilityLabel={person.name}
-                      onPress={() => setAssigneeId(person.userId)}
-                      style={[
-                        styles.person,
-                        { flexBasis: who.length === 5 ? '17%' : '22%' },
-                        selected && styles.personSelected,
-                      ]}
+                      onPress={() => pick(person.userId)}
+                      style={[styles.person, cell, selected && styles.personSelected]}
                     >
-                      <RollAvatar label={person.label} tape={person.tape} size={42} />
+                      <RollAvatar
+                        label={person.label}
+                        tape={person.tape}
+                        waiting={person.waiting}
+                        size={42}
+                      />
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
@@ -173,7 +203,34 @@ export function TaskForm({
                     </Pressable>
                   );
                 })}
+                {runsFamily ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('family.add')}
+                    accessibilityState={{ expanded: adding }}
+                    onPress={() => {
+                      newPerson.clear();
+                      setAdding(!adding);
+                    }}
+                    style={[styles.person, cell]}
+                  >
+                    <View style={styles.plus}>
+                      <LineIcon name="add" />
+                    </View>
+                    <Text numberOfLines={1} style={styles.personName}>
+                      {t('action.add')}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
+              {adding ? (
+                <NameLine
+                  {...newPerson.line}
+                  action={t('action.add')}
+                  autoFocus
+                  onSubmit={(name) => void addPerson(name)}
+                />
+              ) : null}
             </Group>
 
             <Group
@@ -188,7 +245,7 @@ export function TaskForm({
                     : undefined
               }
             >
-              {canRepeat ? (
+              {runsFamily ? (
                 <Choices
                   value={repeat}
                   onChange={setRepeat}
@@ -268,7 +325,7 @@ export function TaskForm({
           <PillButton
             tone="accent"
             label={t(item ? 'action.save' : 'action.add')}
-            busy={saveWork.isPending}
+            busy={saveWork.isPending || newPerson.line.busy}
             disabled={!title.text.trim()}
             onPress={() => void save()}
           />
@@ -283,17 +340,23 @@ const styles = StyleSheet.create({
   name: { minHeight: 54, fontFamily: fonts.sansSemiBold, fontSize: 18 },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   person: {
-    flexGrow: 1,
-    maxWidth: '25%',
     minHeight: 84,
     borderRadius: 16,
     borderWidth: 2,
     borderColor: colors.border,
+    // From the top, so that the rolls line up when some names are taller.
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 2,
-    paddingVertical: 6,
+    paddingVertical: 8,
+  },
+  plus: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.backgroundAlt,
   },
   personSelected: { borderColor: colors.ink },
   personName: {

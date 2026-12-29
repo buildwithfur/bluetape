@@ -1,6 +1,6 @@
 import { AppError } from '@bluetape/core/api';
 import { useAuth } from '@clerk/expo';
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View } from 'react-native';
@@ -25,7 +25,9 @@ export default function OnboardingScreen() {
   const setUp = useSetUp();
   const createFamily = useCreateFamily();
   const [typedFamily, setTypedFamily] = useState<string | null>(null);
-  const [link, setLink] = useState<string | null>(null);
+  // Open from the start for someone whose link didn't work.
+  const params = useLocalSearchParams<{ link?: string }>();
+  const [link, setLink] = useState<string | null>(params.link ?? null);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

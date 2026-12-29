@@ -52,7 +52,7 @@ export default function DeleteFamilyScreen() {
   return (
     <DeletePage
       title={title}
-      warning={t('family.deleteWarning', { count: members.data.length })}
+      warning={t('family.deleteWarning', { count: members.data.filter(({ waiting }) => !waiting).length })}
       word={family.name}
       error={remove.isError ? t('common.deleteFailed') : null}
       busy={remove.isPending}

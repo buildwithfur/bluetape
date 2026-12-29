@@ -113,7 +113,9 @@ export function PersonSection({
           <Text numberOfLines={1} style={[styles.person, { color: tape.on }]}>
             {name}
           </Text>
-          <Text style={[styles.aside, { color: tape.on }]}>{aside}</Text>
+          <Text style={[styles.aside, { color: tape.on }]}>
+            {person?.waiting ? `${t('family.notJoined')} · ${aside}` : aside}
+          </Text>
         </Tape>
       </Pressable>
       {folded ? null : children}

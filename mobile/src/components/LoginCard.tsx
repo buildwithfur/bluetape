@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
-import { fonts, radius, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { useCopy } from '../useCopy';
-import { Tape } from './Tape';
+import { Tape, TapeButton } from './Tape';
 
 /** A login to hand over. The password can't be read again later. */
 export function LoginCard({
@@ -48,22 +48,19 @@ export function LoginCard({
             </Text>
           </View>
           <View style={styles.buttons}>
-            <Pressable
-              accessibilityRole="button"
+            <TapeButton
+              filled
+              label={t('action.share')}
+              color={color}
+              on={on}
               onPress={() => void Share.share({ message }).catch(() => undefined)}
-              style={[styles.button, { backgroundColor: on, borderColor: on }]}
-            >
-              <Text style={[styles.buttonText, { color }]}>{t('action.share')}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+            />
+            <TapeButton
+              label={t(copied ? 'invite.copied' : 'action.copy')}
+              color={color}
+              on={on}
               onPress={() => copy(message)}
-              style={[styles.button, { borderColor: on }]}
-            >
-              <Text style={[styles.buttonText, ink]}>
-                {t(copied ? 'invite.copied' : 'action.copy')}
-              </Text>
-            </Pressable>
+            />
           </View>
         </View>
       </Tape>
@@ -78,13 +75,4 @@ const styles = StyleSheet.create({
   label: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
   value: { fontFamily: fonts.sansBold, fontSize: 20, lineHeight: 26 },
   buttons: { flexDirection: 'row', gap: 10 },
-  button: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: radius.full,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22 },
 });
