@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { BAR, useBarGap } from '../bar';
 import { colors, fonts, spacing } from '../theme';
 import { undo, useUndoable } from '../undo';

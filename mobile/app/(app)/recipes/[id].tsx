@@ -2,7 +2,8 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { RecipeDetail } from '@bluetape/core/contracts';
 import { useAiPermission } from '../../../src/aiPermission';
@@ -31,7 +32,7 @@ import {
 } from '../../../src/recipeLanguage';
 import { useRecipeShopping } from '../../../src/recipeShopping';
 import { shareText } from '../../../src/share';
-import { plainText, tallText } from '../../../src/text';
+import { plainText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 
 /** The recipe in the language being read, and what the language menu needs. */
@@ -146,7 +147,7 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
             {text.title}
           </Text>
           {text.title === savedTitle ? null : (
-            <Text style={[styles.savedTitle, tallText(savedTitle, 17)]}>{savedTitle}</Text>
+            <Text style={styles.savedTitle}>{savedTitle}</Text>
           )}
           <Text style={styles.counts}>
             {[

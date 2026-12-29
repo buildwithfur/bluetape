@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { inviteLink, useInvitePerson } from '../api';
-import { tallText } from '../text';
 import { colors, fonts, radius, spacing, type } from '../theme';
 import { useCopy } from '../useCopy';
 import { useShareInvite } from '../useShareInvite';
@@ -63,8 +63,8 @@ function Way({
         {busy ? <ActivityIndicator color={colors.ink} /> : <LineIcon name={icon} size={24} />}
       </View>
       <View>
-        <Text style={[styles.title, tallText(title, 17)]}>{title}</Text>
-        <Text style={[type.meta, tallText(detail, 14)]}>{detail}</Text>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={type.meta}>{detail}</Text>
       </View>
     </Pressable>
   );

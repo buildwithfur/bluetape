@@ -1,4 +1,5 @@
 import { AppError } from '@bluetape/core/api';
+import type { InviteLookup } from '@bluetape/core/contracts';
 import { useAuth } from '@clerk/expo';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -6,10 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { useFamilies, useInvite, useJoinFamily } from '../../src/api';
 import { PillButton } from '../../src/components/form';
-import { FormScroll } from '../../src/components/FormScroll';
 import { KeyboardScreen } from '../../src/components/KeyboardScreen';
 import { NOBODY_TAPE, tapeAt } from '../../src/components/people';
-import { NameField, SetUpFooter, TitleTape } from '../../src/components/setUp';
+import { NameField, SetUpPage, TitleTape } from '../../src/components/setUp';
 import { StateView } from '../../src/components/ui';
 import { holdInvite, inviteProblem } from '../../src/invite';
 import { spacing } from '../../src/theme';
@@ -22,16 +22,22 @@ export default function InviteScreen() {
   const { isLoaded, isSignedIn } = useAuth();
   const { token } = useLocalSearchParams<{ token: string }>();
   const invite = useInvite(token);
+  const families = useFamilies();
   const join = useJoinFamily();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  // Joining loads everything again, this invite too.
-  const [shown, setShown] = useState(invite.data);
-  if (invite.data && invite.data !== shown && !busy) setShown(invite.data);
+  // The invite itself is looked up without knowing who asks.
+  const isMember = Boolean(families.data?.some(({ id }) => id === invite.data?.familyId));
+  // Kept while joining, which loads everything again.
+  const [shown, setShown] = useState<{ invite: InviteLookup; isMember: boolean } | null>(null);
+  if (invite.data && families.data && !busy) {
+    if (shown?.invite !== invite.data || shown.isMember !== isMember) {
+      setShown({ invite: invite.data, isMember });
+    }
+  }
   // Someone already here keeps the name they have.
-  const given = shown && !shown.isMember ? shown.displayName : null;
+  const given = shown && !shown.isMember ? shown.invite.displayName : null;
   const setUp = useSetUp(given);
-  const families = useFamilies();
 
   useEffect(() => {
     if (isLoaded) holdInvite(isSignedIn ? null : token);
@@ -60,7 +66,7 @@ export default function InviteScreen() {
   if (problem === 'gone' && !shown) {
     return (
       <KeyboardScreen>
-        <View style={styles.middle}>
+        <View style={[styles.fill, styles.middle]}>
           <TitleTape title={t('invite.failed.gone')} tape={NOBODY_TAPE} />
         </View>
         <View style={styles.footer}>
@@ -82,33 +88,13 @@ export default function InviteScreen() {
   }
 
   const ready = shown && setUp.asks;
-  const loadFailed = invite.isError || setUp.profile.isError;
+  const loadFailed = invite.isError || families.isError || setUp.profile.isError;
 
   return (
     <KeyboardScreen>
-      {ready ? (
-        <FormScroll style={styles.fill} contentStyle={styles.page}>
-          <TitleTape
-            title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
-              family: shown.name,
-            })}
-            tape={shown.place === null ? undefined : tapeAt(shown.place)}
-          />
-          <View style={styles.fields}>
-            <NameField setUp={setUp} />
-          </View>
-        </FormScroll>
-      ) : (
-        <View style={styles.middle}>
-          <StateView
-            kind={loadFailed ? 'error' : 'loading'}
-            message={problem ? t(`invite.failed.${problem}`) : undefined}
-            onRetry={() => void Promise.all([invite.refetch(), setUp.profile.refetch()])}
-          />
-        </View>
-      )}
-      <SetUpFooter
+      <SetUpPage
         setUp={setUp}
+        contentStyle={ready ? styles.page : styles.middle}
         error={failed ? t('invite.joinFailed') : null}
         button={
           ready ? (
@@ -120,22 +106,45 @@ export default function InviteScreen() {
             />
           ) : null
         }
+        others={
+          <PillButton
+            tone="outline"
+            label={t('action.notNow')}
+            disabled={busy}
+            // Someone without a family is sent on from there to starting one.
+            onPress={() => router.replace('/')}
+          />
+        }
       >
-        <PillButton
-          tone="outline"
-          label={t('action.notNow')}
-          disabled={busy}
-          // Someone without a family is sent on from there to starting one.
-          onPress={() => router.replace('/')}
-        />
-      </SetUpFooter>
+        {ready ? (
+          <>
+            <TitleTape
+              title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
+                family: shown.invite.name,
+              })}
+              tape={shown.invite.place === null ? undefined : tapeAt(shown.invite.place)}
+            />
+            <View style={styles.fields}>
+              <NameField setUp={setUp} />
+            </View>
+          </>
+        ) : (
+          <StateView
+            kind={loadFailed ? 'error' : 'loading'}
+            message={problem ? t(`invite.failed.${problem}`) : undefined}
+            onRetry={() =>
+              void Promise.all([invite.refetch(), families.refetch(), setUp.profile.refetch()])
+            }
+          />
+        )}
+      </SetUpPage>
     </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  middle: { flex: 1, justifyContent: 'center' },
+  middle: { justifyContent: 'center' },
   page: { gap: spacing.lg, paddingTop: 88, paddingBottom: spacing.md },
   fields: { paddingHorizontal: spacing.page },
   footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },

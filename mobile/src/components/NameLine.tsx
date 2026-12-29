@@ -2,10 +2,10 @@ import type { FamilyMember, NameRefusal } from '@bluetape/core/contracts';
 import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './Text';
 import { useAddPerson } from '../api';
 import { nameTaken } from '../person';
-import { tallText } from '../text';
 import { colors, fonts, spacing } from '../theme';
 import { FormError } from './form';
 import { refusedBecause } from './LoginFields';
@@ -67,7 +67,7 @@ export function NameLine({
           {busy ? (
             <ActivityIndicator color={ink} />
           ) : (
-            <Text style={[styles.buttonText, { color: ink }, tallText(action, 17)]}>{action}</Text>
+            <Text style={[styles.buttonText, { color: ink }]}>{action}</Text>
           )}
         </Pressable>
       </View>

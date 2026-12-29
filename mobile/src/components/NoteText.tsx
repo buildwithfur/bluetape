@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { noteLines } from '../text';
 import { colors, fonts } from '../theme';
 import { LinkedWords } from './LinkedWords';
@@ -10,14 +11,17 @@ export function NoteText({ source }: { source: string }) {
       {noteLines(source).map((line, index) =>
         line.mark ? (
           <View key={index} style={styles.bullet}>
-            <Text style={[styles.text, line.kind === 'number' && styles.number]}>{line.mark}</Text>
-            <Text style={[styles.text, styles.fill]}>
+            <Text words={line.text} style={[styles.text, line.kind === 'number' && styles.number]}>
+              {line.mark}
+            </Text>
+            <Text words={line.text} style={[styles.text, styles.fill]}>
               <LinkedWords parts={line.parts} />
             </Text>
           </View>
         ) : (
           <Text
             key={index}
+            words={line.text}
             style={[
               styles.text,
               line.kind === 'heading' && styles.heading,

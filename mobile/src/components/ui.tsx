@@ -1,13 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { tallText } from '../text';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { LineIcon, type LineIconName } from './LineIcon';
 
@@ -89,8 +83,8 @@ export function LinkRow({
   const color = danger ? colors.errorText : colors.ink;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={styles.linkRow}>
-      <Text style={[styles.linkLabel, { color }, tallText(label, 17)]}>{label}</Text>
-      {value ? <Text style={[styles.linkValue, tallText(value, 15)]}>{value}</Text> : null}
+      <Text style={[styles.linkLabel, { color }]}>{label}</Text>
+      {value ? <Text style={styles.linkValue}>{value}</Text> : null}
       {plain ? null : <LineIcon name={icon} size={20} color={color} />}
     </Pressable>
   );

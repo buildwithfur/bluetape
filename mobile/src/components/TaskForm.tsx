@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text } from './Text';
 import type { FamilyMember } from '@bluetape/core/contracts';
 import type { Schedule } from '@bluetape/core/schedule';
 import { useSaveWork } from '../api';
@@ -16,7 +17,6 @@ import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../
 import { useDayView } from '../dayView';
 import { useLinkedText } from '../linkedText';
 import { useScheduleText } from '../schedule';
-import { tallText } from '../text';
 import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
 import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
@@ -196,7 +196,7 @@ export function TaskForm({
                         numberOfLines={1}
                         adjustsFontSizeToFit
                         minimumFontScale={0.8}
-                        style={[styles.personName, tallText(person.name, 14)]}
+                        style={styles.personName}
                       >
                         {person.name}
                       </Text>
@@ -217,7 +217,7 @@ export function TaskForm({
                     <View style={styles.plus}>
                       <LineIcon name="add" />
                     </View>
-                    <Text numberOfLines={1} style={[styles.personName, tallText(t('action.add'), 14)]}>
+                    <Text numberOfLines={1} style={styles.personName}>
                       {t('action.add')}
                     </Text>
                   </Pressable>
@@ -360,6 +360,7 @@ const styles = StyleSheet.create({
   },
   personSelected: { borderColor: colors.ink },
   personName: {
+    alignSelf: 'stretch',
     fontFamily: fonts.sansSemiBold,
     fontSize: 14,
     lineHeight: 19,

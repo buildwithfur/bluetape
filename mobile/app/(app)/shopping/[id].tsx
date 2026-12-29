@@ -3,7 +3,8 @@ import { groceryCount, grocerySize, MAX_GROCERY_COUNT } from '@bluetape/core/con
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   useAdjustGroceryCount,

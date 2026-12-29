@@ -10,9 +10,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { AppError } from '@bluetape/core/api';
 import {
   EFFORTS,

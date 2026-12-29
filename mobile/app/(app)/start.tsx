@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/components/Text';
 import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
 import { useAddWork, useFamily, useMembers, useSync } from '../../src/api';
 import { Drawing } from '../../src/components/Empty';
@@ -22,13 +23,12 @@ import { useDayView } from '../../src/dayView';
 import { JOB_DRAWINGS } from '../../src/drawings';
 import { JOB_IDS, JOBS, jobWork, type JobId } from '../../src/jobs';
 import { useScheduleText } from '../../src/schedule';
-import { tallText } from '../../src/text';
 import { colors, fonts, hairline, radius, spacing, type } from '../../src/theme';
 import { useShareInvite } from '../../src/useShareInvite';
 
 function Title({ text }: { text: string }) {
   return (
-    <Text accessibilityRole="header" style={[type.largeTitle, tallText(text, 36)]}>
+    <Text accessibilityRole="header" style={type.largeTitle}>
       {text}
     </Text>
   );
@@ -71,8 +71,8 @@ function PersonRow({
       <View style={styles.personRow}>
         <RollAvatar label={name} tape={tape} waiting={waiting} size={50} />
         <View style={ui.rowText}>
-          <Text style={[styles.name, tallText(name, 18)]}>{name}</Text>
-          <Text style={[type.meta, tallText(status, 14)]}>{status}</Text>
+          <Text style={styles.name}>{name}</Text>
+          <Text style={type.meta}>{status}</Text>
         </View>
         {waiting ? (
           <SmallButton
@@ -204,8 +204,8 @@ function JobCard({
     >
       <Drawing drawing={JOB_DRAWINGS[id]} size={52} />
       <View>
-        <Text style={[styles.job, tallText(title, 16)]}>{title}</Text>
-        <Text style={[type.meta, tallText(when, 14)]}>{when}</Text>
+        <Text style={styles.job}>{title}</Text>
+        <Text style={type.meta}>{when}</Text>
       </View>
       {tape ? (
         <View style={[styles.badge, { backgroundColor: tape.color }]}>

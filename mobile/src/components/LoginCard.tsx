@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { fonts, spacing } from '../theme';
 import { useCopy } from '../useCopy';
 import { Tape, TapeButton } from './Tape';

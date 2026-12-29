@@ -12,19 +12,20 @@
       "bundleIdentifier": "io.indiego.bluetape",
       "usesAppleSignIn": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Bluetape uses the camera to add photos to household notes.",
-        "NSPhotoLibraryUsageDescription": "Bluetape uses your photo library to add photos to household notes.",
+        "NSCameraUsageDescription": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
+        "NSPhotoLibraryUsageDescription": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "6"
+      "buildNumber": "8"
     },
     "android": {
       "package": "com.bluetape.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
         "backgroundColor": "#FFFFFF"
       },
-      "versionCode": 6,
+      "versionCode": 8,
       "blockedPermissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
@@ -46,8 +47,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Bluetape uses your photo library to add photos to household notes.",
-          "cameraPermission": "Bluetape uses the camera to add photos to household notes.",
+          "photosPermission": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
+          "cameraPermission": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
           "microphonePermission": false
         }
       ],
@@ -56,7 +57,7 @@
         {
           "image": "./assets/splash-icon.png",
           "backgroundColor": "#FFFFFF",
-          "imageWidth": 180
+          "imageWidth": 280
         }
       ],
       "@clerk/expo-native-components",

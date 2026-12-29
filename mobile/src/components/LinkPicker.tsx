@@ -1,10 +1,10 @@
 import { wikiTargetKey } from '@bluetape/core/wiki';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import type { FamilyTarget } from '../api';
 import type { LinkedText } from '../linkedText';
-import { tallText } from '../text';
 import { colors, fonts, spacing, type } from '../theme';
 import { LineIcon } from './LineIcon';
 import { ThingPicture } from './ThingPicture';
@@ -23,7 +23,7 @@ function Chip({
   return (
     <View style={[styles.chip, hint && styles.hint]}>
       <ThingPicture thing={thing} size={38} />
-      <Text numberOfLines={1} style={[styles.chipText, tallText(label, 16)]}>
+      <Text numberOfLines={1} style={styles.chipText}>
         {label}
       </Text>
       {children}
@@ -52,7 +52,7 @@ export function LinkPicker({ field }: { field: LinkedText }) {
             ]}
           >
             <ThingPicture thing={thing} size={64} />
-            <Text numberOfLines={2} style={[styles.title, tallText(thing.title, 19)]}>
+            <Text numberOfLines={2} style={styles.title}>
               {thing.title}
             </Text>
           </Pressable>

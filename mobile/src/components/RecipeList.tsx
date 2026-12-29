@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import type { Recipe } from '@bluetape/core/contracts';
 import { colors, hairline, radius, spacing, type } from '../theme';
 import { LineIcon } from './LineIcon';

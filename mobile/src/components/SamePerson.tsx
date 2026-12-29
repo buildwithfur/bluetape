@@ -1,9 +1,9 @@
 import type { FamilyMember } from '@bluetape/core/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { useMergePerson, useSettleMember } from '../api';
-import { tallText } from '../text';
 import { fonts, spacing, type } from '../theme';
 import { FormError } from './form';
 import { LineIcon } from './LineIcon';
@@ -45,10 +45,10 @@ export function SamePerson({
     <View style={styles.block}>
       <Tape color={color} size="label">
         <View style={styles.body} accessibilityLiveRegion="polite">
-          <Text style={[type.title, ink, tallText(question, 24)]}>{question}</Text>
+          <Text style={[type.title, ink]}>{question}</Text>
           {picked ? (
             <>
-              <Text style={[styles.detail, ink, tallText(t('family.moveWarning'), 16)]}>
+              <Text style={[styles.detail, ink]}>
                 {t('family.moveWarning')}
               </Text>
               <View style={styles.buttons}>
@@ -90,10 +90,10 @@ export function SamePerson({
                     >
                       <DashedAvatar label={person.name} color={on} ink={on} size={48} />
                       <View style={ui.rowText}>
-                        <Text style={[styles.name, ink, tallText(person.name, 18)]}>
+                        <Text style={[styles.name, ink]}>
                           {person.name}
                         </Text>
-                        <Text style={[styles.status, ink, tallText(status, 15)]}>{status}</Text>
+                        <Text style={[styles.status, ink]}>{status}</Text>
                       </View>
                       <LineIcon name="next" size={20} color={on} />
                     </Pressable>

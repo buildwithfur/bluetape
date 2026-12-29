@@ -1,10 +1,10 @@
 import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { useRemoveMember } from '../api';
 import { NOBODY } from '../dayView';
-import { tallText } from '../text';
 import { colors, type } from '../theme';
 import { FormError } from './form';
 import { RollAvatar, type Tape } from './people';
@@ -20,10 +20,10 @@ export function PersonHead({ member, tape }: { member: FamilyMember; tape: Tape 
     <View style={styles.head}>
       <RollAvatar label={displayName} tape={tape} waiting={waiting} size={64} />
       <View style={ui.rowText}>
-        <Text accessibilityRole="header" style={[type.largeTitle, tallText(displayName, 36)]}>
+        <Text accessibilityRole="header" style={type.largeTitle}>
           {displayName}
         </Text>
-        {waiting ? <Text style={[styles.status, tallText(status, 16)]}>{status}</Text> : null}
+        {waiting ? <Text style={styles.status}>{status}</Text> : null}
       </View>
     </View>
   );

@@ -2,9 +2,9 @@ import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { useAllWork, useRenamePerson } from '../api';
-import { tallText } from '../text';
 import { colors, hairline, spacing, type } from '../theme';
 import { FormError } from './form';
 import { FormScroll } from './FormScroll';
@@ -87,7 +87,7 @@ export function WaitingPerson({
       <View style={styles.bleed}>
         <Tape color={tape.color} size="label">
           <View style={styles.invite}>
-            <Text style={[type.title, { color: tape.on }, tallText(title, 24)]}>{title}</Text>
+            <Text style={[type.title, { color: tape.on }]}>{title}</Text>
             <InviteWays
               busy={link.busy}
               onLink={() => void link.send()}

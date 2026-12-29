@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
 import { useScheduleText } from '../schedule';
-import { noteSummary, tallText } from '../text';
+import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
 import { LitView, type Lit } from './Lit';
 import { NOBODY_TAPE, PLAIN_TAPE, type Person } from './people';
@@ -73,7 +74,7 @@ export function DayRow({
             {item.title}
           </Text>
           {detail ? (
-            <Text numberOfLines={1} style={[type.meta, tallText(detail, 15)]}>
+            <Text numberOfLines={1} style={type.meta}>
               {detail}
             </Text>
           ) : null}

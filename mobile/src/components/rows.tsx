@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Text } from './Text';
 import { colors, fonts, hairline, spacing } from '../theme';
-import { tallText } from '../text';
 import { Ask } from './form';
 import { LineIcon, type LineIconName } from './LineIcon';
 
@@ -27,9 +27,9 @@ export function ValueRow({
       onPress={onPress}
       style={styles.row}
     >
-      <Text style={[styles.label, tallText(label, 17)]}>{label}</Text>
+      <Text style={styles.label}>{label}</Text>
       <View style={styles.end}>
-        <Text style={[styles.value, tallText(value, 17)]}>{value}</Text>
+        <Text style={styles.value}>{value}</Text>
         {onPress ? <LineIcon name="next" size={20} /> : null}
       </View>
     </Pressable>
@@ -47,7 +47,7 @@ export function SwitchRow({
 }) {
   return (
     <View style={styles.row}>
-      <Text style={[styles.label, styles.fill, tallText(label, 17), styles.wrapping]}>{label}</Text>
+      <Text style={[styles.label, styles.fill, styles.wrapping]}>{label}</Text>
       <Switch
         accessibilityLabel={label}
         value={value}
@@ -78,7 +78,7 @@ export function ActionRow({
       onPress={onPress}
       style={[styles.row, danger && styles.last]}
     >
-      <Text style={[styles.label, danger && { color: colors.errorText }, tallText(label, 17)]}>{label}</Text>
+      <Text style={[styles.label, danger && { color: colors.errorText }]}>{label}</Text>
       {icon ? <LineIcon name={icon} size={20} /> : null}
     </Pressable>
   );
@@ -109,7 +109,7 @@ export function AskRow({
       onPress={() => setAsking(true)}
       style={[styles.row, last && styles.last]}
     >
-      <Text style={[styles.label, danger && { color: colors.errorText }, tallText(label, 17)]}>{label}</Text>
+      <Text style={[styles.label, danger && { color: colors.errorText }]}>{label}</Text>
     </Pressable>
   );
 }

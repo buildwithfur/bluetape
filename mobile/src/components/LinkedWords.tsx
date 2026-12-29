@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text } from './Text';
 import type { TextPart } from '../text';
 import { colors, fonts } from '../theme';
 

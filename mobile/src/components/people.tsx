@@ -1,5 +1,6 @@
 import type { FamilyMember } from '@bluetape/core/contracts';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import Svg, { Circle } from 'react-native-svg';
 import { byJoinDate } from '../day';
 import { colors, fonts } from '../theme';

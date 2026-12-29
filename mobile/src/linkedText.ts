@@ -86,10 +86,8 @@ export function useLinkedText(
 
   return {
     text,
-    cursor,
     changed: text !== first.text || links !== first.links,
     input,
-    replace,
     /** Empties the field, for the next thing to add. */
     clear: () => {
       replace('', 0);

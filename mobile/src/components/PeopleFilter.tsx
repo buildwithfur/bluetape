@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { Text } from './Text';
 import { EVERYONE, NOBODY } from '../dayView';
-import { tallText } from '../text';
 import { colors, fonts } from '../theme';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person, type Tape } from './people';
 
@@ -37,7 +37,7 @@ export function PersonTab({
       style={[styles.person, { width }, on && styles.on]}
     >
       <RollAvatar label={label} tape={tape} waiting={waiting} size={40} />
-      <Text numberOfLines={1} style={[styles.name, tallText(name, 14)]}>
+      <Text numberOfLines={1} style={styles.name}>
         {name}
       </Text>
     </Pressable>
@@ -104,5 +104,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   on: { backgroundColor: colors.border },
-  name: { fontFamily: fonts.sansSemiBold, fontSize: 14, lineHeight: 18, color: colors.ink },
+  // As wide as there is room for: marks can reach past the last letter.
+  name: {
+    alignSelf: 'stretch',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 14,
+    lineHeight: 18,
+    color: colors.ink,
+    textAlign: 'center',
+  },
 });

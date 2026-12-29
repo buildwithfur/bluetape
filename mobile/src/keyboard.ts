@@ -15,15 +15,18 @@ export const submitForMore = (text: string) => (text.trim() ? 'submit' : 'blurAn
 
 /** Whether the keyboard is up, for leaving out what there is no room for beside it. */
 export function useKeyboardUp(): boolean {
-  const [up, setUp] = useState(() => Keyboard.isVisible());
+  // Starts at false: a screen that opens while the keyboard is closing hears no more of it.
+  const [up, setUp] = useState(false);
   useEffect(() => {
+    const show = () => setUp(true);
+    const hide = () => setUp(false);
     const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setUp(true));
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setUp(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
+    const listeners = [
+      Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', show),
+      ...(ios ? [Keyboard.addListener('keyboardWillHide', hide)] : []),
+      Keyboard.addListener('keyboardDidHide', hide),
+    ];
+    return () => listeners.forEach((listener) => listener.remove());
   }, []);
   return up;
 }

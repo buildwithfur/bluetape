@@ -7,10 +7,10 @@ import {
   PanResponder,
   Pressable,
   StyleSheet,
-  Text,
   View,
   type PanResponderGestureState,
 } from 'react-native';
+import { Text } from './Text';
 import { colors, fonts } from '../theme';
 
 /** How far an open row has moved: the width of its Delete button. */

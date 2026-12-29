@@ -3,7 +3,8 @@ import type { SyncResponse } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiPermission } from '../../../src/aiPermission';
 import {
@@ -33,7 +34,6 @@ import { useNotesView } from '../../../src/notesView';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 import { closesKeyboard } from '../../../src/keyboard';
 import { couldBe } from '../../../src/person';
-import { tallText } from '../../../src/text';
 
 /** The family's name, which the owner can change in place. */
 function FamilyName({ id, name, isOwner }: { id: string; name: string; isOwner: boolean }) {
@@ -181,8 +181,8 @@ function FamilyContent({ data }: { data: SyncResponse }) {
                   size={48}
                 />
                 <View style={ui.rowText}>
-                  <Text style={[styles.name, tallText(name, 18)]}>{name}</Text>
-                  <Text style={[styles.role, tallText(about, 15)]}>{about}</Text>
+                  <Text style={styles.name}>{name}</Text>
+                  <Text style={styles.role}>{about}</Text>
                 </View>
                 {canOpen ? <LineIcon name="next" size={20} /> : null}
               </Pressable>
