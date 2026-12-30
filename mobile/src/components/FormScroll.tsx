@@ -33,6 +33,8 @@ export function FormScroll({
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const offset = useRef(0);
+  /** Where an unfinished scroll is going. The next one counts from there, not from halfway. */
+  const target = useRef<number | null>(null);
   const height = useRef(0);
   const contentHeight = useRef(0);
   const touchInField = useRef(0);
@@ -43,7 +45,7 @@ export function FormScroll({
     TextInput.State.currentlyFocusedInput()?.measureLayout(
       content.current,
       (_left, top, _width, fieldHeight) => {
-        const from = offset.current;
+        const from = target.current ?? offset.current;
         const end = from + height.current;
         const under = Math.min(UNDER, height.current - fieldHeight - CLEAR);
         const bottom = top + fieldHeight + under;
@@ -58,13 +60,20 @@ export function FormScroll({
           const line = top + touchInField.current + LINE;
           if (line > end) to = line - height.current;
         }
-        if (to !== from) scroll.current?.scrollTo({ y: Math.max(0, to), animated: true });
+        const lowest = Math.max(0, contentHeight.current - height.current);
+        to = Math.min(Math.max(0, to), lowest);
+        if (to === from) return;
+        target.current = to;
+        scroll.current?.scrollTo({ y: to, animated: true });
       },
     );
   }, []);
 
   useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', () => showField(null));
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      target.current = null;
+      showField(null);
+    });
     return () => shown.remove();
   }, [showField]);
 
@@ -77,6 +86,12 @@ export function FormScroll({
       scrollEventThrottle={16}
       onScroll={(event) => {
         offset.current = event.nativeEvent.contentOffset.y;
+        if (target.current !== null && Math.abs(offset.current - target.current) < 1) {
+          target.current = null;
+        }
+      }}
+      onScrollBeginDrag={() => {
+        target.current = null;
       }}
       onLayout={(event) => {
         const shrank = height.current - event.nativeEvent.layout.height;
