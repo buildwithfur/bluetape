@@ -71,6 +71,13 @@ class RingService : Service() {
       return
     }
 
+    if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) {
+      // Turned off after the alarm was set. It would ring with no screen and nothing to stop it.
+      close()
+      AlarmStore.remove(this, alarm.id)
+      Reports.add(this, alarm, AlarmEvent.FAILED)
+      return
+    }
     wakeLock = getSystemService(PowerManager::class.java)
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bluetape:alarm")
       .apply { acquire(RING_TIMEOUT_MS + 10_000) }

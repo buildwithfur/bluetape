@@ -3,6 +3,7 @@ package com.bluetape.familyalarm
 import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
@@ -204,6 +205,16 @@ class FamilyAlarmTest {
     is TextView -> listOf(view)
     is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
     else -> emptyList()
+  }
+
+  @Test
+  fun `stays quiet when notifications are off, as nothing could stop it`() {
+    AlarmScheduler.apply(context, alarm())
+    shadowOf(context.getSystemService(NotificationManager::class.java)).setNotificationsEnabled(false)
+    val ringing = ring()
+    assertNull(RingService.ringingId)
+    assertTrue(shadowOf(ringing.get()).isStoppedBySelf)
+    assertEquals(listOf("set", "failed"), reports)
   }
 
   @Test
