@@ -54,7 +54,13 @@ export function PeopleFilter({
             style={[styles.person, { width: (width - EDGE * 2) / ACROSS }, on && styles.on]}
           >
             <RollAvatar label={option.label} tape={option.tape} size={40} />
-            <Text numberOfLines={1} style={styles.name}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              maxFontSizeMultiplier={1.6}
+              style={styles.name}
+            >
               {option.name}
             </Text>
           </Pressable>

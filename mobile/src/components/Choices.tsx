@@ -51,7 +51,8 @@ export function Choices<T extends string>({
             onPress={() => onChange(option.value)}
             style={[styles.pill, styles.choice, selected && styles.pillSelected]}
           >
-            <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}>
+            <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -83,7 +84,10 @@ export function Segments<T extends string>({
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && { backgroundColor: colors.ink }]}
           >
-            <Text style={[styles.segmentText, selected && { color: colors.textOnAccent }]}>
+            <Text
+              maxFontSizeMultiplier={1.4}
+              style={[styles.segmentText, selected && { color: colors.textOnAccent }]}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -227,8 +231,21 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: colors.backgroundAlt,
   },
-  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  segmentText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    paddingVertical: spacing.xs,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+    textAlign: 'center',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // No `flex: 1` here: on a phone it shrinks a chip to its padding, without its word.
   chip: { flexShrink: 1, paddingHorizontal: 15 },

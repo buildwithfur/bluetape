@@ -16,10 +16,13 @@ function wordsOf(children: ReactNode): string {
 export function Text({
   style,
   words,
+  letter = false,
   ...props
 }: TextProps & {
   /** What it says, when a component inside holds the words. */
   words?: string;
+  /** A single letter in the middle of something, with nothing to cut it off. */
+  letter?: boolean;
 }) {
   const {
     fontSize,
@@ -28,7 +31,7 @@ export function Text({
     paddingVertical,
     padding,
   } = StyleSheet.flatten(style) ?? {};
-  const room = fontSize ? tallText(words ?? wordsOf(props.children), fontSize) : undefined;
+  const room = fontSize && !letter ? tallText(words ?? wordsOf(props.children), fontSize) : undefined;
   const top = paddingTop ?? paddingVertical ?? padding;
   return (
     <NativeText

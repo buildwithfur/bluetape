@@ -165,7 +165,8 @@ export function TaskForm({
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.8}
+                        minimumFontScale={0.6}
+                        maxFontSizeMultiplier={1.6}
                         style={styles.personName}
                       >
                         {person.name}
