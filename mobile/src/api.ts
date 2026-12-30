@@ -1,4 +1,5 @@
 import { useAuth } from '@clerk/expo';
+import type { ImageSource } from 'expo-image';
 import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AppError, createApiClient, type ApiClient } from '@bluetape/core/api';
 import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
@@ -12,6 +13,7 @@ import type {
 import type {
   AcceptInviteResult,
   AccountDeletionPreview,
+  AddPersonInput,
   CreateLoginInput,
   EnsureProfileInput,
   FamilyContents,
@@ -21,6 +23,7 @@ import type {
   FamilySummary,
   GroceryItem,
   InviteLookup,
+  InviteTokenResponse,
   Page,
   Profile,
   Recipe,
@@ -48,12 +51,12 @@ import {
 } from '@bluetape/core/contracts/translations';
 import type { Schedule } from '@bluetape/core/schedule';
 import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
-import { groceryCount, grocerySize } from '@bluetape/core/contracts/grocery';
+import { groceryCount, grocerySize, type NewGroceryItem } from '@bluetape/core/contracts/grocery';
+import type { PantryItem } from '@bluetape/core/contracts/pantry';
 import type { ItemPhoto, SaveItemPhotoInput } from '@bluetape/core/contracts/itemPhotos';
 import { todayInSingapore } from './dates';
 import { fieldKey } from './recipeLanguage';
 import { textKey, type FamilyText } from './familyText';
-import { shoppingName } from './shopping';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 import { runUnlessUndone, settleUndo } from './undo';
 
@@ -84,11 +87,51 @@ export async function getToken(): Promise<string | null> {
   return tokenGetter ? tokenGetter() : null;
 }
 
-export const apiClient: ApiClient = createApiClient({
-  baseUrl: apiBaseUrl || 'http://127.0.0.1:3000',
-  mode: 'bearer',
-  getToken: () => getToken(),
-});
+/** Where the app reads and saves: the server or, without an account, this phone. */
+export interface DataSource {
+  client: ApiClient;
+  /** Keeps a photo and gives its ID. */
+  saveImage: (uri: string) => Promise<string>;
+  /** What to show a photo from. Null when nobody is signed in to see it. */
+  imageSource: (fileId: string) => Promise<ImageSource | null>;
+}
+
+const server: DataSource = {
+  client: createApiClient({
+    baseUrl: apiBaseUrl || 'http://127.0.0.1:3000',
+    mode: 'bearer',
+    getToken: () => getToken(),
+  }),
+  saveImage: async (uri) => (await uploadImage(uri)).fileId,
+  // Family photos are private, so each needs the token.
+  imageSource: async (fileId) => {
+    const token = await getToken();
+    return token
+      ? {
+          uri: `${apiBaseUrl}/api/v1/files/${encodeURIComponent(fileId)}`,
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      : null;
+  },
+};
+
+let source = server;
+
+/** Null goes back to the server. */
+export function setDataSource(next: DataSource | null): void {
+  source = next ?? server;
+}
+
+export const saveImage = (uri: string) => source.saveImage(uri);
+export const imageSource = (fileId: string) => source.imageSource(fileId);
+
+export const apiClient: ApiClient = {
+  get: (path, options) => source.client.get(path, options),
+  post: (path, body, options) => source.client.post(path, body, options),
+  put: (path, body, options) => source.client.put(path, body, options),
+  patch: (path, body, options) => source.client.patch(path, body, options),
+  delete: (path, options) => source.client.delete(path, options),
+};
 
 /** Deletes one thing. If it is already gone, such as after a lost reply, that is done too. */
 async function remove(path: string): Promise<void> {
@@ -144,11 +187,6 @@ function useNotRemoved(listKey: string): string[] {
   return [...last].filter(([, status]) => status === 'error').map(([id]) => id);
 }
 
-/** Authenticated file URL; the binary is family-scoped by the API. */
-export function fileUrl(fileId: string): string {
-  return `${apiBaseUrl}/api/v1/files/${encodeURIComponent(fileId)}`;
-}
-
 /** Uploads raw image bytes to `POST /api/v1/files` (never a presigned URL). */
 export async function uploadImage(uri: string, contentType = 'image/jpeg'): Promise<UploadedFile> {
   const token = await getToken();
@@ -186,6 +224,7 @@ export const qk = {
   sync: (date: string, currentDate: string) => ['sync', date, currentDate] as const,
   itemPhotos: () => ['item-photos'] as const,
   shopping: (currentDate: string) => ['shopping', currentDate] as const,
+  pantry: () => ['pantry'] as const,
   notes: () => ['pages', 'item'] as const,
   page: (id: string) => ['page', id] as const,
   rules: () => ['pages', 'rule'] as const,
@@ -285,10 +324,10 @@ export function useInvite(token: string) {
   });
 }
 
-/** Joins, or opens the family for someone already in it. */
+/** Joins, or opens the family for someone already in it. Without a name, the profile's is used. */
 export const useJoinFamily = () =>
-  useOpenFamily((token: string) =>
-    apiClient.post<AcceptInviteResult>(`${invitePath(token)}/accept`, {}),
+  useOpenFamily(({ token, displayName }: { token: string; displayName?: string }) =>
+    apiClient.post<AcceptInviteResult>(`${invitePath(token)}/accept`, { displayName }),
   );
 
 export const useSwitchFamily = () =>
@@ -431,6 +470,43 @@ export const useSetMemberRole = (familyId: string) =>
 export const useRemoveMember = (familyId: string) =>
   useChangeFamily((userId: string) =>
     remove(familyPath(familyId, `/members/${encodeURIComponent(userId)}`)),
+  );
+
+const personPath = (familyId: string, userId: string, rest = '') =>
+  familyPath(familyId, `/people/${encodeURIComponent(userId)}${rest}`);
+
+/** Adds someone by name, before they join. */
+export const useAddPerson = (familyId: string) =>
+  useChangeFamily((input: AddPersonInput) =>
+    apiClient.post<FamilyMember>(familyPath(familyId, '/people'), input),
+  );
+
+export const useRenamePerson = (familyId: string, userId: string) =>
+  useChangeFamily((displayName: string) =>
+    apiClient.patch<FamilyMember>(personPath(familyId, userId), { displayName }),
+  );
+
+/** A new link for someone who hasn't joined. The ones before it work until they are replaced. */
+export const useInvitePerson = (familyId: string, userId: string) =>
+  useChangeFamily(({ replace }: { replace: boolean }) =>
+    apiClient.post<InviteTokenResponse>(personPath(familyId, userId, '/invite'), { replace }),
+  );
+
+/** The member is the person who was waited for, and takes over their place. */
+export const useMergePerson = (familyId: string, userId: string) =>
+  useChangeFamily((waitingUserId: string) =>
+    apiClient.post<FamilyMember>(
+      familyPath(familyId, `/members/${encodeURIComponent(userId)}/merge`),
+      { waitingUserId },
+    ),
+  );
+
+/** The member is none of the people waited for. */
+export const useSettleMember = (familyId: string, userId: string) =>
+  useChangeFamily((_: void) =>
+    apiClient.post<FamilyMember>(
+      familyPath(familyId, `/members/${encodeURIComponent(userId)}/settle`),
+    ),
   );
 
 export const useCreateLogin = (familyId: string) =>
@@ -794,6 +870,44 @@ export const useDropGroceryItem = () =>
 
 export const useGroceryNotDeleted = () => useNotRemoved('shopping');
 
+// ─── Pantry ────────────────────────────────────────────────────────────
+
+/** What the family keeps at home. */
+export function usePantry() {
+  return useQuery({
+    queryKey: qk.pantry(),
+    queryFn: ({ signal }) => apiClient.get<PantryItem[]>('/api/v1/pantry', { signal }),
+    select: useKeptRows<PantryItem>('pantry'),
+    staleTime: 0,
+  });
+}
+
+export function useAddToPantry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      // Taking the same thing out must not finish after this.
+      await settleUndo();
+      return apiClient.post<PantryItem>('/api/v1/pantry', { name });
+    },
+    onSuccess: (added) => {
+      queryClient.setQueryData<PantryItem[]>(
+        qk.pantry(),
+        (items) => items && [added, ...items.filter(({ id }) => id !== added.id)],
+      );
+      return queryClient.invalidateQueries({ queryKey: qk.pantry() });
+    },
+  });
+}
+
+/** Takes it out once the time to undo that is over. It is off the list from the start. */
+export const useDropFromPantry = () =>
+  useRemoveRow('pantry', ({ id, name }: { id: string; name: string }) =>
+    runUnlessUndone(name, () => remove(`/api/v1/pantry/${encodeURIComponent(id)}`)),
+  );
+
+export const usePantryNotDeleted = () => useNotRemoved('pantry');
+
 /** The family's own photos of things to buy, by `itemKey`. */
 export function useItemPhotos() {
   return useQuery({
@@ -865,15 +979,15 @@ export function useRemovePage() {
 
 // ─── Recipes ───────────────────────────────────────────────────────────
 
-/** Adds the lines that are not already waiting to be bought. Gives back the new ones. */
-export function useAddLinesToShopping() {
+/** Adds what is not already waiting to be bought. Gives back the new ones. */
+export function useAddToShopping() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (lines: string[]) => {
+    mutationFn: async (items: NewGroceryItem[]) => {
       // The server skips what is on the list, so a deleted item has to be gone first.
       await settleUndo();
       return apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', {
-        names: lines.map(shoppingName).filter(Boolean).slice(0, 300),
+        items: items.slice(0, 300),
       });
     },
     onSuccess: (added) => {

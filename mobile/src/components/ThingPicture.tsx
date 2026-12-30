@@ -3,6 +3,7 @@ import { StyleSheet, View, type StyleProp } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import type { FamilyTarget } from '../api';
 import { ITEM_ICONS } from '../itemIconDrawings';
+import { useLargeText } from '../largeText';
 import { usePictures, type Picture } from '../pictures';
 import { colors } from '../theme';
 import { LineIcon, type LineIconName } from './LineIcon';
@@ -53,6 +54,11 @@ export function PictureFrame({
       }
     />
   );
+}
+
+/** The picture in a list row. Very large words need its room. */
+export function RowPicture(props: { picture: Picture; style: StyleProp<ImageStyle> }) {
+  return useLargeText() ? null : <PictureFrame {...props} />;
 }
 
 /** The small picture of something that text links to. */

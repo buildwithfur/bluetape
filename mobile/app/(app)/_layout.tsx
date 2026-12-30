@@ -10,6 +10,8 @@ import { DayViewProvider } from '../../src/dayView';
 import { heldInvite } from '../../src/invite';
 import { NewLoginProvider } from '../../src/newLogin';
 import { NotesViewProvider } from '../../src/notesView';
+import { useOnPhone } from '../../src/onPhone/OnPhone';
+import { isBringingPostponed, usePhoneData } from '../../src/onPhone/store';
 import { RecipeLandingProvider } from '../../src/recipeLanding';
 import { colors } from '../../src/theme';
 
@@ -33,21 +35,27 @@ function Starting() {
   );
 }
 
-export default function AppLayout() {
+function App({ onPhone }: { onPhone: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const families = useFamilies();
   const pathname = usePathname();
+  const hasPhoneData = usePhoneData() !== null;
 
-  if (!isLoaded) return <Starting />;
-  if (!isSignedIn) return <Redirect href="/sign-in" />;
-  const held = heldInvite();
-  if (held) {
-    return <Redirect href={{ pathname: '/invite/[token]', params: { token: held } }} />;
-  }
-  if (families.isPending) return <Starting />;
-  // Someone without a family can still delete their account.
-  if (families.data?.length === 0 && pathname !== '/account/delete') {
-    return <Redirect href="/onboarding" />;
+  if (!onPhone) {
+    if (!isLoaded) return <Starting />;
+    if (!isSignedIn) return <Redirect href="/sign-in" />;
+    const held = heldInvite();
+    if (held) {
+      return <Redirect href={{ pathname: '/invite/[token]', params: { token: held } }} />;
+    }
+    if (families.isPending) return <Starting />;
+    // Someone without a family can still delete their account.
+    if (families.data?.length === 0 && pathname !== '/account/delete') {
+      return <Redirect href="/onboarding" />;
+    }
+    if (families.data?.length && hasPhoneData && !isBringingPostponed()) {
+      return <Redirect href="/bring" />;
+    }
   }
 
   return (
@@ -63,33 +71,39 @@ export default function AppLayout() {
                 }}
               >
                 <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="start" options={{ gestureEnabled: false }} />
                 <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="tasks/[id]" />
                 <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="tasks/index" />
-                <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="search" />
                 <Stack.Screen name="shopping/[id]" />
                 <Stack.Screen name="things/[id]" />
-                <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="family/index" />
-                <Stack.Screen name="family/[userId]" />
-                <Stack.Screen name="family/invite" />
-                <Stack.Screen name="family/login" />
-                <Stack.Screen name="family/password" />
-                <Stack.Screen name="family/delete" />
                 <Stack.Screen name="notes/[id]" />
                 <Stack.Screen name="notes/new" options={FORM} />
                 <Stack.Screen name="notes/edit" options={FORM} />
                 <Stack.Screen name="rules/new" options={FORM} />
-                <Stack.Screen name="recipes/[id]" />
-                <Stack.Screen name="recipes/edit" options={FORM} />
-                <Stack.Screen name="recipes/import/[id]" options={FORM} />
                 <Stack.Screen name="rules/[id]" />
-                <Stack.Screen name="account/delete" />
-                <Stack.Screen name="account/password" />
+                <Stack.Protected guard={onPhone}>
+                  <Stack.Screen name="account/index" />
+                </Stack.Protected>
+                <Stack.Protected guard={!onPhone}>
+                  <Stack.Screen name="start" options={{ gestureEnabled: false }} />
+                  <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
+                  <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
+                  <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
+                  <Stack.Screen name="family/index" />
+                  <Stack.Screen name="family/add" />
+                  <Stack.Screen name="family/[userId]" />
+                  <Stack.Screen name="family/invite" />
+                  <Stack.Screen name="family/login" />
+                  <Stack.Screen name="family/password" />
+                  <Stack.Screen name="family/delete" />
+                  <Stack.Screen name="recipes/[id]" />
+                  <Stack.Screen name="recipes/edit" options={FORM} />
+                  <Stack.Screen name="recipes/import/[id]" options={FORM} />
+                  <Stack.Screen name="account/delete" />
+                  <Stack.Screen name="account/password" />
+                </Stack.Protected>
               </Stack>
             </NewLoginProvider>
           </RecipeLandingProvider>
@@ -97,4 +111,10 @@ export default function AppLayout() {
       </DayViewProvider>
     </AiPermissionProvider>
   );
+}
+
+/** Starts over when someone signs in or out, so that nothing on show is from before. */
+export default function AppLayout() {
+  const onPhone = useOnPhone();
+  return <App key={onPhone ? 'phone' : 'family'} onPhone={onPhone} />;
 }

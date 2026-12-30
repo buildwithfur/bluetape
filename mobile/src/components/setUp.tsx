@@ -17,6 +17,7 @@ import type { useSetUp } from '../useSetUp';
 import { AgeSwitch } from './AgeSwitch';
 import { Group } from './Choices';
 import { FormError } from './form';
+import { tapeAt, type Tape as PersonTape } from './people';
 import { FormScroll } from './FormScroll';
 import { Tape } from './Tape';
 
@@ -51,12 +52,12 @@ export function StepBar({ step, children }: { step: number; children?: ReactNode
 }
 
 /** The large strip a screen opens with. */
-export function TitleTape({ title }: { title: string }) {
+export function TitleTape({ title, tape = tapeAt(0) }: { title: string; tape?: PersonTape }) {
   return (
-    <Tape color={colors.tapeBlue} size="label">
+    <Tape color={tape.color} size="label">
       <Text
         accessibilityRole="header"
-        style={[styles.title, styles.titleRoom]}
+        style={[styles.title, { color: tape.on }, styles.titleRoom]}
       >
         {title}
       </Text>
@@ -164,7 +165,6 @@ const styles = StyleSheet.create({
     ...type.largeTitle,
     fontSize: 34,
     lineHeight: 40,
-    color: colors.textOnAccent,
   },
   input: {
     minHeight: 54,

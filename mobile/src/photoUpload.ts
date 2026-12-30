@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
-import { uploadImage } from './api';
+import { saveImage } from './api';
 
 export interface UploadedPhoto {
   photoId: string;
@@ -35,8 +35,8 @@ export function usePhotoUpload(onDone: (photo: UploadedPhoto) => void | Promise<
     setFailed(false);
     try {
       const [full, small] = await Promise.all([resizeTo(asset, 1600), resizeTo(asset, 400)]);
-      const [file, thumbnail] = await Promise.all([uploadImage(full), uploadImage(small)]);
-      await onDone({ photoId: file.fileId, thumbnailPhotoId: thumbnail.fileId });
+      const [photoId, thumbnailPhotoId] = await Promise.all([saveImage(full), saveImage(small)]);
+      await onDone({ photoId, thumbnailPhotoId });
     } catch {
       setFailed(true);
     }

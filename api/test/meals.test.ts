@@ -733,6 +733,21 @@ describe('ingredients to the shopping list', () => {
     expect(names(await addAll(['Fish'], seed.outsiderId))).toEqual(['Fish']);
   });
 
+  it('keeps how many and what size, and skips only the same size', async () => {
+    const add = async (items: object[]) =>
+      bodyOf<GroceryItem[]>(
+        await request(app, 'POST', '/grocery-items/batch', seed.memberId, { items }),
+      );
+    const fish = { name: 'Fish', size: '400 g' };
+    expect(await add([fish, { name: 'Eggs', count: 6 }])).toMatchObject([
+      { name: 'Fish', count: 1, quantity: '400 g' },
+      { name: 'Eggs', count: 6, quantity: null },
+    ]);
+    expect(await add([fish, { name: 'Fish' }, { ...fish, size: '1 kg' }])).toMatchObject([
+      { name: 'Fish', quantity: '1 kg' },
+    ]);
+  });
+
   it('adds one of each when two people add at once', async () => {
     const both = await Promise.all([
       addAll(['Fish', 'Ginger'], seed.memberId),

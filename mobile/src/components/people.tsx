@@ -1,6 +1,7 @@
 import type { FamilyMember } from '@bluetape/core/contracts';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
+import Svg, { Circle } from 'react-native-svg';
 import { byJoinDate } from '../day';
 import { colors, fonts } from '../theme';
 
@@ -35,7 +36,12 @@ export interface Person {
   you: boolean;
   role: FamilyMember['role'];
   tape: Tape;
+  /** Added by name, and not here yet. */
+  waiting: boolean;
 }
+
+/** The tape of whoever stands at this place in the family, by when they joined. */
+export const tapeAt = (place: number): Tape => TAPES[place % TAPES.length] ?? PLAIN_TAPE;
 
 export function toPeople(members: FamilyMember[]): Person[] {
   return byJoinDate(members).map((member, index) => ({
@@ -43,7 +49,8 @@ export function toPeople(members: FamilyMember[]): Person[] {
     name: member.displayName,
     you: member.you,
     role: member.role,
-    tape: TAPES[index % TAPES.length] ?? PLAIN_TAPE,
+    tape: tapeAt(index),
+    waiting: member.waiting,
   }));
 }
 
@@ -53,8 +60,67 @@ export const othersFirst = (people: Person[]): Person[] => [
   ...people.filter((person) => person.you),
 ];
 
+/** A dash and the gap after it, in line widths. */
+const DASH = 1.9;
+const GAP = 1.2;
+
+/** A person who hasn't joined: only the outline of their roll. */
+export function DashedAvatar({
+  label,
+  color,
+  ink = colors.ink,
+  size,
+}: {
+  label: string;
+  color: string;
+  ink?: string;
+  size: number;
+}) {
+  const line = Math.max(2, size * 0.06);
+  const radius = (size - line) / 2;
+  const around = 2 * Math.PI * radius;
+  // A whole number of dashes, so that the ends meet.
+  const dash = around / Math.round(around / (line * (DASH + GAP)));
+  return (
+    <View accessible={false} style={[styles.dashed, { width: size, height: size }]}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={line}
+          strokeDasharray={[(dash * DASH) / (DASH + GAP), (dash * GAP) / (DASH + GAP)]}
+        />
+      </Svg>
+      <Initial label={label} size={size} color={ink} />
+    </View>
+  );
+}
+
+/** The first letter of a name, or the whole of a number. */
+function Initial({ label, size, color }: { label: string; size: number; color: string }) {
+  return (
+    <Text allowFontScaling={false} letter style={[styles.initial, { color, fontSize: Math.round(size * 0.38) }]}>
+      {/^\s*(\d+|\S)/.exec(label)?.[1]?.toUpperCase() ?? '?'}
+    </Text>
+  );
+}
+
 /** A person drawn as a roll of their own tape. */
-export function RollAvatar({ label, tape, size }: { label: string; tape: Tape; size: number }) {
+export function RollAvatar({
+  label,
+  tape,
+  size,
+  waiting = false,
+}: {
+  label: string;
+  tape: Tape;
+  size: number;
+  waiting?: boolean;
+}) {
+  if (waiting) return <DashedAvatar label={label} color={tape.color} size={size} />;
   const band = Math.round(size * 0.16);
   return (
     <View
@@ -65,9 +131,7 @@ export function RollAvatar({ label, tape, size }: { label: string; tape: Tape; s
       ]}
     >
       <View style={[styles.core, { borderRadius: size / 2, borderWidth: size > 36 ? 2 : 1 }]}>
-        <Text allowFontScaling={false} letter style={[styles.initial, { fontSize: Math.round(size * 0.38) }]}>
-          {label.trim().charAt(0).toUpperCase() || '?'}
-        </Text>
+        <Initial label={label} size={size} color={colors.ink} />
       </View>
     </View>
   );
@@ -76,5 +140,6 @@ export function RollAvatar({ label, tape, size }: { label: string; tape: Tape; s
 const styles = StyleSheet.create({
   roll: { backgroundColor: colors.background },
   core: { flex: 1, borderColor: colors.kraft, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontFamily: fonts.sansBold, color: colors.ink, includeFontPadding: false },
+  dashed: { alignItems: 'center', justifyContent: 'center' },
+  initial: { fontFamily: fonts.sansBold, includeFontPadding: false },
 });

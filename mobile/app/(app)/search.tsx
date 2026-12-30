@@ -109,7 +109,12 @@ export default function SearchScreen() {
         title={item.title}
         detail={[who, when].filter(Boolean).join(', ')}
         picture={
-          <RollAvatar label={person?.name ?? '?'} tape={person?.tape ?? NOBODY_TAPE} size={THUMB} />
+          <RollAvatar
+            label={person?.name ?? '?'}
+            tape={person?.tape ?? NOBODY_TAPE}
+            waiting={person?.waiting}
+            size={THUMB}
+          />
         }
         onOpen={() =>
           router.push({ pathname: '/tasks/[id]', params: { id: item.id, kind: item.kind } })

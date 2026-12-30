@@ -30,6 +30,7 @@ import {
   todayInSingapore,
 } from '../../../src/dates';
 import { clockParts, dayItems, scheduleDays, workKey, type WorkKind } from '../../../src/day';
+import { useOnPhone } from '../../../src/onPhone/OnPhone';
 import { useReadTask } from '../../../src/reading';
 import { noteMessage, shareText } from '../../../src/share';
 import { useScheduleText } from '../../../src/schedule';
@@ -63,6 +64,7 @@ export default function TaskScreen() {
 function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse; day: string }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const onPhone = useOnPhone();
   const { task, createdBy } = work;
   const { item, language } = useReadTask(work.item);
   const { id, kind } = item;
@@ -95,15 +97,15 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
   const canTick = kind === 'task' || Boolean(onDay);
 
   const details = [
-    nameOf(item.assigneeId) ?? t('task.nobody'),
+    onPhone ? null : (nameOf(item.assigneeId) ?? t('task.nobody')),
     item.schedule && !weekdays ? scheduleText(item.schedule) : null,
     item.dueDate ? dayAndDate(item.dueDate, i18n.language) : null,
     item.time ? spoken(item.time) : t('today.anyTime'),
   ]
     .filter(Boolean)
     .join(' · ');
-  const addedBy = [
-    nameOf(createdBy),
+  const added = [
+    onPhone ? null : nameOf(createdBy),
     task ? shortDate(todayInSingapore(new Date(task.createdAt)), i18n.language) : null,
   ]
     .filter(Boolean)
@@ -129,7 +131,14 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.head}>
-          <RollAvatar label={person?.name ?? '?'} tape={person?.tape ?? NOBODY_TAPE} size={52} />
+          {onPhone ? null : (
+            <RollAvatar
+              label={person?.name ?? '?'}
+              tape={person?.tape ?? NOBODY_TAPE}
+              waiting={person?.waiting}
+              size={52}
+            />
+          )}
           <View style={ui.rowText}>
             <Text accessibilityRole="header" style={styles.title}>
               {item.title}
@@ -162,7 +171,9 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
               }}
             />
           ) : null}
-          {addedBy ? <ValueRow label={t('task.addedBy')} value={addedBy} /> : null}
+          {added ? (
+            <ValueRow label={t(onPhone ? 'task.added' : 'task.addedBy')} value={added} />
+          ) : null}
           <ActionRow label={t('action.share')} icon="share" onPress={() => shareText(item.title, noteMessage(item.note ?? ''))} />
           {canDelete ? (
             <DeleteRow

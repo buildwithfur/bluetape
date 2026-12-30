@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import {
+  addPersonSchema,
   createLoginSchema,
+  mergePersonSchema,
+  personInviteSchema,
+  renamePersonSchema,
   resetPasswordSchema,
   setMemberRoleSchema,
 } from '@bluetape/core/contracts';
@@ -15,6 +19,13 @@ import {
   setMemberRole,
 } from '../services/families.js';
 import { createLogin, resetPassword } from '../services/logins.js';
+import {
+  addPerson,
+  invitePerson,
+  mergePerson,
+  renamePerson,
+  settleMember,
+} from '../services/people.js';
 
 /** Member management, mounted at `/api/v1/families`. */
 export function createMemberRoutes(db: Database, clerk?: ClerkLogins): Hono<AppEnv> {
@@ -56,6 +67,38 @@ export function createMemberRoutes(db: Database, clerk?: ClerkLogins): Hono<AppE
       c.req.param('userId'),
     );
     return c.body(null, 204);
+  });
+
+  routes.post('/:id/people', async (c) => {
+    const callerUserId = requireUserId(c);
+    const input = await parseJsonBody(c, addPersonSchema);
+    return c.json(await addPerson(db, c.req.param('id'), callerUserId, input), 201);
+  });
+
+  routes.patch('/:id/people/:userId', async (c) => {
+    const callerUserId = requireUserId(c);
+    const { displayName } = await parseJsonBody(c, renamePersonSchema);
+    const { id, userId } = c.req.param();
+    return c.json(await renamePerson(db, id, callerUserId, userId, displayName));
+  });
+
+  routes.post('/:id/people/:userId/invite', async (c) => {
+    const callerUserId = requireUserId(c);
+    const { replace } = await parseJsonBody(c, personInviteSchema);
+    const { id, userId } = c.req.param();
+    return c.json(await invitePerson(db, id, callerUserId, userId, replace), 201);
+  });
+
+  routes.post('/:id/members/:userId/merge', async (c) => {
+    const callerUserId = requireUserId(c);
+    const { waitingUserId } = await parseJsonBody(c, mergePersonSchema);
+    const { id, userId } = c.req.param();
+    return c.json(await mergePerson(db, id, callerUserId, userId, waitingUserId));
+  });
+
+  routes.post('/:id/members/:userId/settle', async (c) => {
+    const { id, userId } = c.req.param();
+    return c.json(await settleMember(db, id, requireUserId(c), userId));
   });
 
   routes.post('/:id/logins', async (c) => {

@@ -15,6 +15,7 @@ import {
   wikiTargetKey,
   type WikiTargetRecord,
 } from '@bluetape/core/contracts/pages';
+import { slugifyTitle } from '@bluetape/core/wiki';
 import type { FamilyRoleWithOwner } from '../auth/context.js';
 import type { Database } from '../db/client.js';
 import { links, pages, recipes } from '../db/schema.js';
@@ -57,19 +58,6 @@ async function requireActiveFamily(
     role: member.role,
     locale: profile.locale,
   };
-}
-
-/** Lowercase words of any script joined by single hyphens. */
-export function slugifyTitle(title: string): string {
-  return title
-    .normalize('NFC')
-    .toLowerCase()
-    .trim()
-    // Marks too: Burmese vowels are marks, not letters.
-    .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }
 
 function isUniqueViolation(error: unknown): boolean {

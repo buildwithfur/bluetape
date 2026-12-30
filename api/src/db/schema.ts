@@ -85,6 +85,13 @@ export const familyMembers = pgTable(
     invitedBy: text('invited_by').references(() => users.id, {
       onDelete: 'set null',
     }),
+    /**
+     * Added by name and not here yet. `user_id` is then a `users` row that
+     * nobody can sign in as, and joining hands this row to the real person.
+     */
+    waiting: boolean('waiting').notNull().default(false),
+    /** It is known that this member is none of the people waiting. */
+    settled: boolean('settled').notNull().default(false),
   },
   (table) => [
     uniqueIndex('family_members_family_user_unique').on(
@@ -96,7 +103,30 @@ export const familyMembers = pgTable(
       'family_members_role_check',
       sql`${table.role} in ('admin', 'user')`,
     ),
+    check(
+      'family_members_waiting_check',
+      sql`not ${table.waiting} or ${table.role} = 'user'`,
+    ),
   ],
+);
+
+/**
+ * Links that let one waiting person in. Only a hash is kept, so showing a link
+ * again makes another one; each of a person's links works until one is used.
+ */
+export const personInvites = pgTable(
+  'person_invites',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    memberId: text('member_id')
+      .notNull()
+      .references(() => familyMembers.id, { onDelete: 'cascade' }),
+    createdAt: ms('created_at').notNull(),
+  },
+  (table) => [index('person_invites_member_id_idx').on(table.memberId)],
 );
 
 // ─── Files (R2 object metadata) ─────────────────────────────────────
@@ -554,6 +584,26 @@ export const itemPhotos = pgTable(
       onDelete: 'set null',
     }),
     updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.familyId, table.item] })],
+);
+
+/**
+ * What a family changed about what it keeps at home. Without a row, the things in
+ * `STARTER_PANTRY` are at home and nothing else is.
+ */
+export const pantryItems = pgTable(
+  'pantry_items',
+  {
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    /** `itemKey` of the name. */
+    item: text('item').notNull(),
+    name: text('name').notNull(),
+    nameLocale: text('name_locale'),
+    atHome: boolean('at_home').notNull(),
     updatedAt: ms('updated_at').notNull(),
   },
   (table) => [primaryKey({ columns: [table.familyId, table.item] })],

@@ -50,6 +50,12 @@ export const familyMemberSchema = z.object({
   canResetPassword: z.boolean(),
   isOwner: z.boolean(),
   you: z.boolean(),
+  /** Added by name and not here yet: can be given work, but cannot sign in. */
+  waiting: z.boolean(),
+  /** A waiting person who has been sent a link. */
+  invited: z.boolean(),
+  /** Known to be none of the people waiting. */
+  settled: z.boolean(),
 });
 
 export type FamilyMember = z.infer<typeof familyMemberSchema>;
@@ -58,6 +64,10 @@ export const inviteLookupSchema = z.object({
   familyId: idSchema,
   name: z.string().min(1),
   isMember: z.boolean(),
+  /** The name the family gave this person; null for the family's own link. */
+  displayName: z.string().nullable(),
+  /** Where they stand in the family, which gives them their colour. */
+  place: z.number().int().nullable(),
 });
 
 export type InviteLookup = z.infer<typeof inviteLookupSchema>;
@@ -75,6 +85,9 @@ export const acceptInviteResultSchema = z.object({
 });
 
 export type AcceptInviteResult = z.infer<typeof acceptInviteResultSchema>;
+
+/** Why a name was refused, in the error's `details.reason`. */
+export type NameRefusal = 'nameTaken';
 
 // ─── Request bodies ─────────────────────────────────────────────────
 
@@ -101,6 +114,28 @@ export const acceptInviteSchema = z.object({
 });
 
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;
+
+const personNameSchema = z.string().trim().min(1).max(100);
+
+export const addPersonSchema = z.object({
+  /** Made once per person, so sending it again gives the same person. */
+  requestId: z.uuid(),
+  displayName: personNameSchema,
+});
+
+export type AddPersonInput = z.infer<typeof addPersonSchema>;
+
+export const renamePersonSchema = z.object({ displayName: personNameSchema });
+
+export type RenamePersonInput = z.infer<typeof renamePersonSchema>;
+
+export const personInviteSchema = z.object({
+  /** Stops the links this person was sent before. */
+  replace: z.boolean().default(false),
+});
+
+/** The member turns out to be this waiting person. */
+export const mergePersonSchema = z.object({ waitingUserId: idSchema });
 
 /** How much goes when a family is deleted. */
 export const familyContentsSchema = z.object({

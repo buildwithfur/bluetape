@@ -34,6 +34,7 @@ import { isSupportedLocale, languageOptions, type SupportedLocale } from '../../
 import { useNotesView } from '../../../src/notesView';
 import { colors, fonts, spacing, type } from '../../../src/theme';
 import { closesKeyboard } from '../../../src/keyboard';
+import { couldBe } from '../../../src/person';
 
 /** The family's name, which the owner can change in place. */
 function FamilyName({ id, name, isOwner }: { id: string; name: string; isOwner: boolean }) {
@@ -108,6 +109,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
   const [languageOpen, setLanguageOpen] = useState(false);
 
   const isOwner = data.role === 'owner';
+  const runsFamily = data.role !== 'user';
   const locale = isSupportedLocale(i18n.language) ? i18n.language : 'en';
   const others = families.data?.filter(({ id }) => id !== data.family.id) ?? [];
   const myTasks = work.data?.filter((item) => item.assigneeId === data.profile.userId).length ?? 0;
@@ -147,7 +149,22 @@ function FamilyContent({ data }: { data: SyncResponse }) {
         ) : (
           toPeople(members.data).map((person) => {
             const member = members.data.find(({ userId }) => userId === person.userId);
-            const canOpen = !person.you && (isOwner || member?.canResetPassword);
+            const tasks = work.data?.filter((item) => item.assigneeId === person.userId).length;
+            const canOpen =
+              !person.you &&
+              member !== undefined &&
+              (isOwner ||
+                member.canResetPassword ||
+                (runsFamily && person.waiting) ||
+                couldBe(member, members.data, data.role).length > 0);
+            const name = person.you ? t('family.you') : person.name;
+            const about = (
+              person.waiting
+                ? [t('family.notJoined'), tasks ? t('today.tasks', { count: tasks }) : null]
+                : [t(`family.role.${person.role}`), member?.username ? `@${member.username}` : null]
+            )
+              .filter(Boolean)
+              .join(' · ');
             return (
               <Pressable
                 key={person.userId}
@@ -158,21 +175,26 @@ function FamilyContent({ data }: { data: SyncResponse }) {
                 }
                 style={[ui.row, styles.member]}
               >
-                <RollAvatar label={person.name} tape={person.tape} size={48} />
+                <RollAvatar
+                  label={person.name}
+                  tape={person.tape}
+                  waiting={person.waiting}
+                  size={48}
+                />
                 <View style={ui.rowText}>
-                  <Text style={styles.name}>{person.you ? t('family.you') : person.name}</Text>
-                  <Text style={styles.role}>
-                    {t(`family.role.${person.role}`)}
-                    {member?.username ? ` · @${member.username}` : ''}
-                  </Text>
+                  <Text style={styles.name}>{name}</Text>
+                  <Text style={styles.role}>{about}</Text>
                 </View>
                 {canOpen ? <LineIcon name="next" size={20} /> : null}
               </Pressable>
             );
           })
         )}
+        {runsFamily ? (
+          <LinkRow label={t('family.add')} onPress={() => router.push('/family/add')} />
+        ) : null}
         {family.data?.inviteToken ? (
-          <LinkRow label={t('family.invite')} onPress={() => router.push('/family/invite')} />
+          <LinkRow label={t('family.inviteLink')} onPress={() => router.push('/family/invite')} />
         ) : null}
         {others.map((other) => (
           <LinkRow

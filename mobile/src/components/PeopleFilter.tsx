@@ -2,12 +2,45 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { EVERYONE, NOBODY } from '../dayView';
 import { colors, fonts } from '../theme';
-import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person, type Tape } from './people';
 import { PersonName } from './PersonName';
 
 const EDGE = 14;
 /** Five fit across the screen; more scroll. */
 const ACROSS = 5;
+
+/** One of the people to choose from above a list. */
+export function PersonTab({
+  name,
+  label = name,
+  tape,
+  waiting,
+  on,
+  width,
+  onPress,
+}: {
+  name: string;
+  /** What the initial is taken from. */
+  label?: string;
+  tape: Tape;
+  waiting?: boolean;
+  on: boolean;
+  width: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.person, { width }, on && styles.on]}
+    >
+      <RollAvatar label={label} tape={tape} waiting={waiting} size={40} />
+      <PersonName name={name} style={styles.name} />
+    </Pressable>
+  );
+}
 
 export function PeopleFilter({
   people,
@@ -24,15 +57,16 @@ export function PeopleFilter({
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const options = [
-    { id: EVERYONE, name: t('today.everyone'), label: String(people.length), tape: PLAIN_TAPE },
+    { id: EVERYONE, name: t('today.everyone'), label: String(people.length), tape: PLAIN_TAPE, waiting: false },
     ...people.map((person) => ({
       id: person.userId,
       name: person.you ? t('person.me') : person.name,
       label: person.name,
       tape: person.tape,
+      waiting: person.waiting,
     })),
     ...(nobody
-      ? [{ id: NOBODY, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE }]
+      ? [{ id: NOBODY, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE, waiting: false }]
       : []),
   ];
   return (
@@ -42,22 +76,15 @@ export function PeopleFilter({
       style={styles.row}
       contentContainerStyle={styles.content}
     >
-      {options.map((option) => {
-        const on = option.id === selected;
-        return (
-          <Pressable
-            key={option.id}
-            accessibilityRole="button"
-            accessibilityLabel={option.name}
-            accessibilityState={{ selected: on }}
-            onPress={() => onSelect(option.id)}
-            style={[styles.person, { width: (width - EDGE * 2) / ACROSS }, on && styles.on]}
-          >
-            <RollAvatar label={option.label} tape={option.tape} size={40} />
-            <PersonName name={option.name} style={styles.name} />
-          </Pressable>
-        );
-      })}
+      {options.map(({ id, ...option }) => (
+        <PersonTab
+          key={id}
+          {...option}
+          on={id === selected}
+          width={(width - EDGE * 2) / ACROSS}
+          onPress={() => onSelect(id)}
+        />
+      ))}
     </ScrollView>
   );
 }

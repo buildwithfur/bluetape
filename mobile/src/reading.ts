@@ -6,6 +6,7 @@ import { useAiPermission } from './aiPermission';
 import { useSync, useWords } from './api';
 import type { WorkItem } from './day';
 import { inOtherLanguage, inWords, textsOf, type FamilyRow } from './familyText';
+import { useOnPhone } from './onPhone/OnPhone';
 import type { LanguageChoice } from './recipeLanguage';
 import { plainText } from './text';
 
@@ -15,8 +16,10 @@ const NO_WORDS: ReadonlyMap<string, string> = new Map();
 
 function useReading<T extends FamilyRow>(rows: T[]) {
   const reader = useTranslation().i18n.language;
+  // Without an account there is no AI to translate with.
+  const onPhone = useOnPhone();
   const words = useWords(
-    rows.flatMap(textsOf).filter((text) => inOtherLanguage(text, reader)),
+    onPhone ? [] : rows.flatMap(textsOf).filter((text) => inOtherLanguage(text, reader)),
     reader,
   );
   return (row: T) => inWords(row, words ?? NO_WORDS);
@@ -30,7 +33,9 @@ export function useReadDay(items: WorkItem[]) {
   const reader = useTranslation().i18n.language;
   const { answered } = useAiPermission();
   const read = useReadWork(items);
+  const onPhone = useOnPhone();
   const offer =
+    !onPhone &&
     answered === false &&
     items.some((row, index) =>
       isUntranslated({ kind: 'work', row }, { kind: 'work', row: read[index]! }, reader),
@@ -96,6 +101,7 @@ function useReadOne<T extends FamilyRow>(row: T): { read: T; language: ReadingLa
   const reader = useTranslation().i18n.language;
   const { withAi } = useAiPermission();
   const allowed = useSync().data?.profile.aiConsent;
+  const onPhone = useOnPhone();
   const [original, setOriginal] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const read = useReading([row])(row);
@@ -109,7 +115,7 @@ function useReadOne<T extends FamilyRow>(row: T): { read: T; language: ReadingLa
           { locale: reader, kind: 'translated' },
         ];
   // Someone else may already have had some of it translated.
-  const canAsk = allowed === false && isUntranslated(row, read, reader);
+  const canAsk = !onPhone && allowed === false && isUntranslated(row, read, reader);
 
   return {
     read: original ? row : read,

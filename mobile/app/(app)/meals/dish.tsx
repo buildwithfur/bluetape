@@ -5,8 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Recipe } from '@bluetape/core/contracts';
 import { calendarDateSchema } from '@bluetape/core/contracts/today';
-import { MEAL_LIMITS, mealSchema } from '@bluetape/core/contracts/meals';
+import { MEAL_LIMITS, MEALS, mealSchema, type Meal } from '@bluetape/core/contracts/meals';
 import { useLinkRecipe, useRecipes, useSaveDishes } from '../../../src/api';
+import { Choices } from '../../../src/components/Choices';
 import { Field, FormError, ModalHeader, PillButton } from '../../../src/components/form';
 import { RecipeList } from '../../../src/components/RecipeList';
 import { matchRecipes } from '../../../src/meals';
@@ -37,7 +38,8 @@ export default function DishScreen() {
   const busy = save.isPending || link.isPending;
 
   const date = calendarDateSchema.safeParse(params.date).data;
-  const meal = mealSchema.safeParse(params.meal).data;
+  const asked = mealSchema.safeParse(params.meal).data;
+  const [meal, setMeal] = useState<Meal>(asked ?? 'dinner');
 
   const choose = async (recipe: Recipe | null) => {
     if (busy) return;
@@ -49,8 +51,8 @@ export default function DishScreen() {
     setError(null);
     try {
       if (dishId && recipe) await link.mutateAsync({ dishId, recipeId: recipe.id });
-      else if (date && meal) {
-        const what = recipe?.id ?? name;
+      else if (date) {
+        const what = `${meal} ${recipe?.id ?? name}`;
         if (attempt.current.what !== what) attempt.current = { what, id: Crypto.randomUUID() };
         await save.mutateAsync({
           dishes: [{ id: attempt.current.id, date, meal, name, recipeId: recipe?.id ?? null }],
@@ -70,11 +72,20 @@ export default function DishScreen() {
         title={
           dishId
             ? t('meals.findRecipe')
-            : t('meals.addTo', { meal: t(`meals.${meal ?? 'dinner'}`) })
+            : asked
+              ? t('meals.addTo', { meal: t(`meals.${asked}`) })
+              : t('meals.add')
         }
         onClose={() => router.back()}
       />
       <View style={styles.field}>
+        {dishId || asked ? null : (
+          <Choices
+            options={MEALS.map((value) => ({ value, label: t(`meals.${value}`) }))}
+            value={meal}
+            onChange={setMeal}
+          />
+        )}
         <Field
           label={t('meals.dish')}
           value={text}
