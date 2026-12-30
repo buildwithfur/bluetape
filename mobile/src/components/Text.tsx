@@ -1,12 +1,10 @@
 import { Children, createContext, isValidElement, useContext, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text as NativeText, type TextProps } from 'react-native';
+import { growth } from '../largeText';
 import { tallText } from '../text';
 
 /** Text in a line of text grows with that line. */
 const InText = createContext(false);
-
-/** Text grows to twice its size at most, and what is large already grows less. */
-const growth = (fontSize: number) => Math.min(2, Math.max(1.3, 32 / fontSize));
 
 function wordsOf(children: ReactNode): string {
   return Children.toArray(children)

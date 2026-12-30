@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 import {
   Pressable,
   StyleSheet,
-  TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
+import { TextInput } from './TextInput';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { newPassword } from '../password';
 import { colors, fonts, spacing } from '../theme';

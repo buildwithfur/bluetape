@@ -2,13 +2,13 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   StyleSheet,
-  TextInput,
   useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
+import { TextInput } from './TextInput';
 import { Text } from './Text';
 import Svg, { Polygon } from 'react-native-svg';
 import { useKeyboardUp } from '../keyboard';
