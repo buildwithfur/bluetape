@@ -1,0 +1,120 @@
+import * as Notifications from 'expo-notifications';
+import { useRouter } from 'expo-router';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppState, Linking, Platform } from 'react-native';
+import { remindersOf } from './alarm';
+import { useSync } from './api';
+import { dayItems } from './day';
+import { askAlarms, askFullScreen } from './familyAlarm';
+import { NOTICE_CHANNEL, readPermissions, registerPhone, type PhonePermissions } from './phone';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+type Ask = 'notifications' | 'alarms' | 'fullScreen';
+
+interface Alarms {
+  /** What this phone allows. Null until that is known. */
+  permissions: PhonePermissions | null;
+  /** Asks for one of them, in the app or in Settings. */
+  ask: (what: Ask) => Promise<void>;
+}
+
+const AlarmsContext = createContext<Alarms | null>(null);
+
+export function useAlarms(): Alarms {
+  const alarms = useContext(AlarmsContext);
+  if (!alarms) throw new Error('useAlarms needs an AlarmsProvider');
+  return alarms;
+}
+
+/** Whether something that would ring or show here can't. */
+export const isBlocked = ({ supported, alarms, notifications }: PhonePermissions) =>
+  !notifications || (supported && !alarms);
+
+async function askFor(what: Ask): Promise<void> {
+  if (what === 'alarms') return askAlarms();
+  if (what === 'fullScreen') return askFullScreen();
+  const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (granted) return;
+  if (canAskAgain) await Notifications.requestPermissionsAsync();
+  else await Linking.openSettings();
+}
+
+/** Keeps this phone's alarms the same as the server's, and opens notifications. */
+export function AlarmsProvider({ children }: { children: ReactNode }) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const sync = useSync();
+  const [permissions, setPermissions] = useState<PhonePermissions | null>(null);
+
+  const refresh = useCallback(async () => {
+    const now = await readPermissions();
+    setPermissions(now);
+    await registerPhone(now);
+    // Without a connection the phone keeps what it has. Opening the app tries again.
+  }, []);
+
+  const reminders = sync.data
+    ? remindersOf(dayItems(sync.data), sync.data.profile.userId)
+    : undefined;
+  useEffect(() => {
+    void refresh().catch(() => undefined);
+  }, [refresh, reminders, i18n.language]);
+
+  useEffect(() => {
+    const again = () => void refresh().catch(() => undefined);
+    const state = AppState.addEventListener('change', (next) => {
+      if (next === 'active') again();
+    });
+    const token = Notifications.addPushTokenListener(again);
+    return () => {
+      state.remove();
+      token.remove();
+    };
+  }, [refresh]);
+
+  const channel = t('alarm.reminder');
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    void Notifications.setNotificationChannelAsync(NOTICE_CHANNEL, {
+      name: channel,
+      importance: Notifications.AndroidImportance.HIGH,
+    }).catch(() => undefined);
+  }, [channel]);
+
+  const opened = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const link = opened?.notification.request.content.data?.link;
+    if (typeof link !== 'string' || !link.startsWith('/')) return;
+    Notifications.clearLastNotificationResponse();
+    router.push(link);
+  }, [opened, router]);
+
+  const value = useMemo<Alarms>(
+    () => ({
+      permissions,
+      ask: async (what) => {
+        await askFor(what).catch(() => undefined);
+        await refresh().catch(() => undefined);
+      },
+    }),
+    [permissions, refresh],
+  );
+  return <AlarmsContext value={value}>{children}</AlarmsContext>;
+}

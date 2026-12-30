@@ -27,6 +27,12 @@ const SHAPES = {
       <Path d="M12 7.5v5.5M12 16.5v.01" />
     </>
   ),
+  alarm: (
+    <>
+      <Circle cx={12} cy={13} r={7} />
+      <Path d="M12 9v4l2.5 2M4 5l3-2M20 5l-3-2" />
+    </>
+  ),
   open: <Path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" />,
   share: <Path d="M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9h14v-9h-2" />,
   copy: <Path d="M9 9h11v11H9zM15 9V4H4v11h5" />,
