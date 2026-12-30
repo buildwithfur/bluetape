@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAddToShopping, usePantry, useShopping } from '../api';
+import { useLargeText } from '../largeText';
 import { usePictures } from '../pictures';
 import { shoppingChoices, type Choice, type SavedLine } from '../shoppingChoices';
 import { colors, fonts, hairline, radius, spacing, type } from '../theme';
 import { FormError, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { Text } from './Text';
-import { PictureFrame } from './ThingPicture';
+import { RowPicture } from './ThingPicture';
 import { StateView } from './ui';
 
 function ChoiceRow({
@@ -46,9 +47,11 @@ function ChoiceRow({
           <LineIcon name="check" size={18} color={colors.textOnAccent} weight={3} />
         ) : null}
       </View>
-      <PictureFrame picture={picture} style={styles.picture} />
-      <Text style={[styles.name, listed && { color: colors.textSecondary }]}>{name}</Text>
-      {about ? <Text style={styles.amount}>{about}</Text> : null}
+      <RowPicture picture={picture} style={styles.picture} />
+      <View style={styles.words}>
+        <Text style={[styles.name, listed && { color: colors.textSecondary }]}>{name}</Text>
+        {about ? <Text style={styles.amount}>{about}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -70,6 +73,8 @@ export function AddToShopping({
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  // Very large words leave little room, so the title scrolls away with the list.
+  const large = useLargeText();
   const shopping = useShopping();
   const pantry = usePantry();
   const add = useAddToShopping();
@@ -95,6 +100,11 @@ export function AddToShopping({
         />
       ));
   const home = rows(true);
+  const title = (
+    <Text accessibilityRole="header" style={styles.title}>
+      {t('shopping.addThing')}
+    </Text>
+  );
 
   const addPicked = () =>
     add.mutate(
@@ -111,13 +121,12 @@ export function AddToShopping({
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel={t('action.close')} style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheet, { maxHeight: height - insets.top - 40 }]}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {t('shopping.addThing')}
-        </Text>
+        {large ? null : <View style={styles.fixedTitle}>{title}</View>}
         {shopping.isPending || pantry.isPending ? (
           <StateView kind="loading" />
         ) : (
           <ScrollView style={styles.list} contentContainerStyle={styles.rows}>
+            {large ? title : null}
             {rows(false)}
             {home.length > 0 ? (
               <Text accessibilityRole="header" style={styles.home}>
@@ -162,7 +171,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.md,
     backgroundColor: colors.background,
   },
-  title: { ...type.title, paddingHorizontal: spacing.page, paddingBottom: spacing.sm },
+  title: { ...type.title, paddingBottom: spacing.sm },
+  fixedTitle: { paddingHorizontal: spacing.page },
   list: { flexShrink: 1 },
   rows: { paddingHorizontal: spacing.page, paddingBottom: spacing.md },
   row: {
@@ -184,15 +194,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   picture: { width: 44, height: 44, borderRadius: 10 },
-  name: {
+  // The amount goes under a name that needs the whole line.
+  words: {
     flex: 1,
     minWidth: 0,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: 12,
+  },
+  name: {
+    maxWidth: '100%',
     fontFamily: fonts.sansSemiBold,
     fontSize: 17,
     lineHeight: 23,
     color: colors.ink,
   },
-  amount: { ...type.body, maxWidth: '40%', color: colors.textSecondary, textAlign: 'right' },
+  amount: { ...type.body, maxWidth: '100%', color: colors.textSecondary },
   home: { ...type.section, paddingTop: spacing.page, paddingBottom: spacing.xs },
   footer: {
     gap: spacing.sm,
@@ -201,7 +220,8 @@ const styles = StyleSheet.create({
     borderTopWidth: hairline,
     borderTopColor: colors.border,
   },
-  buttons: { flexDirection: 'row', gap: 10 },
-  cancel: { flex: 1 },
-  add: { flex: 1.6 },
+  // Each is as wide as its words need. They stand on two lines when one is too short.
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  cancel: { flexGrow: 1 },
+  add: { flexGrow: 3 },
 });

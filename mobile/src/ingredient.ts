@@ -92,24 +92,77 @@ export function readThing(line: string): Thing {
   return { key: itemKey(part), name: capital(part), amount };
 }
 
-const LEFT_NUMBER = /^(\d+(?:\.\d+)?)\s?(.*)$/;
+const GLYPHS: Record<string, string> = {
+  '½': '1/2',
+  '⅓': '1/3',
+  '⅔': '2/3',
+  '¼': '1/4',
+  '¾': '3/4',
+  '⅛': '1/8',
+};
+
+// "3", "0.5", "1/2" or "1 1/2", and what follows.
+const LEFT_NUMBER = /^(?:(\d+)\s)?(\d+)\/(\d+)\s?(.*)$|^(\d+)(?:\.(\d+))?\s?(.*)$/;
+
+/** A number as a fraction, so that thirds add up. */
+interface Fraction {
+  top: number;
+  bottom: number;
+}
+
+const divisor = (a: number, b: number): number => (b === 0 ? a : divisor(b, a % b));
+
+function plus(a: Fraction, b: Fraction): Fraction {
+  const top = a.top * b.bottom + b.top * a.bottom;
+  const bottom = a.bottom * b.bottom;
+  const shared = divisor(top, bottom);
+  return { top: top / shared, bottom: bottom / shared };
+}
+
+/** "1 1/2", or "1.5" when nothing was written as a fraction. */
+function written({ top, bottom }: Fraction, asFraction: boolean): string {
+  if (!asFraction) return String(Math.round((top / bottom) * 100) / 100);
+  const whole = Math.floor(top / bottom);
+  const rest = top % bottom;
+  return [whole > 0 ? whole : null, rest > 0 ? `${rest}/${bottom}` : null]
+    .filter((part) => part !== null)
+    .join(' ');
+}
+
+/** Null for "2-3 cloves", "1 x 400 g" and whatever else isn't one number. */
+function readAmount(text: string): { number: Fraction; asFraction: boolean; rest: string } | null {
+  const plain = text.replace(/\s*([½⅓⅔¼¾⅛])/g, (_, glyph: string) => ` ${GLYPHS[glyph]}`).trim();
+  const [, whole = '0', top, bottom, afterFraction, integer, decimals = '', afterNumber] =
+    LEFT_NUMBER.exec(plain) ?? [];
+  const rest = afterFraction ?? afterNumber;
+  if (rest === undefined || /^[/–x×-]|\d/.test(rest)) return null;
+  if (!top || !bottom) {
+    const scale = 10 ** decimals.length;
+    return { number: { top: Number(integer + decimals), bottom: scale }, asFraction: false, rest };
+  }
+  if (Number(bottom) === 0) return null;
+  const number = { top: Number(whole) * Number(bottom) + Number(top), bottom: Number(bottom) };
+  return { number, asFraction: true, rest };
+}
 
 /** Amounts of the same thing from several dishes, added up as far as they are alike. */
 export function addUp(amounts: string[]): string | null {
-  const sums: Array<{ total: number | null; text: string; rest: string }> = [];
+  const sums: Array<{ text: string; read: ReturnType<typeof readAmount> }> = [];
   for (const text of amounts) {
-    const [, number, rest = ''] = LEFT_NUMBER.exec(text) ?? [];
-    // "1/2 tsp", "2-3 cloves" and "1 x 400 g" stay as they are.
-    const total = number && !/^[/½⅓⅔¼¾⅛–x×-]|\d/.test(rest) ? Number(number) : null;
+    const read = readAmount(text);
     const same = sums.find(
-      (sum) => sum.total !== null && sum.rest.toLowerCase() === rest.toLowerCase(),
+      (sum) => read && sum.read && sum.read.rest.toLowerCase() === read.rest.toLowerCase(),
     );
-    if (total === null || same?.total == null) {
-      sums.push({ total, text, rest });
+    if (!read || !same?.read) {
+      sums.push({ text, read });
       continue;
     }
-    same.total = Math.round((same.total + total) * 100) / 100;
-    same.text = text.replace(number!, String(same.total));
+    const asFraction = read.asFraction || same.read.asFraction;
+    const number = plus(same.read.number, read.number);
+    same.read = { number, asFraction, rest: read.rest };
+    // Keeps "400g" and "400 g" as they are written.
+    const gap = !asFraction && /^[\d.]+[^\d.\s]/.test(text) ? '' : ' ';
+    same.text = `${written(number, asFraction)}${gap}${read.rest}`.trim();
   }
   return sums.map(({ text }) => text).join(' + ') || null;
 }

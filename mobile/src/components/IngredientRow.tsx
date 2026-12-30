@@ -7,7 +7,7 @@ import { linkHref } from '../links';
 import { usePictures } from '../pictures';
 import { plainText } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
-import { PictureFrame } from './ThingPicture';
+import { RowPicture } from './ThingPicture';
 import { ui } from './ui';
 
 /** One ingredient: its picture, what the reader calls it, how it was saved, and how much. */
@@ -33,7 +33,7 @@ export function IngredientRow({
         onPress={() => item && router.push(linkHref({ id: item.id, type: COMMON_ITEM }))}
         style={styles.thing}
       >
-        <PictureFrame picture={picture} style={styles.picture} />
+        <RowPicture picture={picture} style={styles.picture} />
         <View style={ui.rowText}>
           <Text style={styles.name}>{name}</Text>
           {original ? (
