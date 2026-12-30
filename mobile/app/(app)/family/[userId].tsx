@@ -2,27 +2,28 @@ import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '../../../src/components/Text';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet } from 'react-native';
 import {
   useAllWork,
   useMembers,
-  useRemoveMember,
   useSetMemberRole,
   useSync,
 } from '../../../src/api';
 import { Choices, Group } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError } from '../../../src/components/form';
+import { KeyboardScreen } from '../../../src/components/KeyboardScreen';
 import { LoginCard } from '../../../src/components/LoginCard';
-import { RollAvatar, toPeople } from '../../../src/components/people';
-import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
-import { StateView, ui } from '../../../src/components/ui';
+import { toPeople } from '../../../src/components/people';
+import { PersonHead, RemoveRow } from '../../../src/components/PersonHead';
+import { Rows, ValueRow } from '../../../src/components/rows';
+import { SamePerson } from '../../../src/components/SamePerson';
+import { StateView } from '../../../src/components/ui';
+import { WaitingPerson } from '../../../src/components/WaitingPerson';
 import { shortDate, todayInSingapore } from '../../../src/dates';
-import { NOBODY } from '../../../src/dayView';
 import { useNewLogin } from '../../../src/newLogin';
-import { spacing, type } from '../../../src/theme';
+import { couldBe } from '../../../src/person';
+import { spacing } from '../../../src/theme';
 
 function Member({
   member,
@@ -37,34 +38,20 @@ function Member({
   const router = useRouter();
   const work = useAllWork(data.role);
   const setRole = useSetMemberRole(data.family.id);
-  const remove = useRemoveMember(data.family.id);
-  const { userId, displayName, username } = member;
+  const { userId, username } = member;
   const isOwner = data.role === 'owner';
   const { login, forget } = useNewLogin();
   useEffect(() => forget, [forget]);
-  const tape = toPeople(members).find((person) => person.userId === userId)!.tape;
-  const tasks = work.data?.filter((item) => item.assigneeId === userId).length;
+  const people = toPeople(members);
+  const tape = people.find((person) => person.userId === userId)!.tape;
+  const candidates = couldBe(member, members, data.role).map((row) => row.userId);
+  const tasksOf = (id: string) => work.data?.filter((item) => item.assigneeId === id).length;
+  const tasks = tasksOf(userId);
   const role = setRole.isPending ? setRole.variables.role : member.role;
-
-  const removeNow = async () => {
-    try {
-      await remove.mutateAsync(userId);
-      // Their work is what needs looking after next.
-      if (tasks) router.replace({ pathname: '/tasks', params: { who: NOBODY } });
-      else router.back();
-    } catch {
-      // The failure shows under the question.
-    }
-  };
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.head}>
-        <RollAvatar label={displayName} tape={tape} size={64} />
-        <Text accessibilityRole="header" style={[type.largeTitle, ui.rowText]}>
-          {displayName}
-        </Text>
-      </View>
+      <PersonHead member={member} tape={tape} />
       {login?.userId === userId && username ? (
         <LoginCard
           family={data.family.name}
@@ -72,6 +59,13 @@ function Member({
           on={tape.on}
           username={username}
           password={login.password}
+        />
+      ) : null}
+      {candidates.length > 0 ? (
+        <SamePerson
+          member={member}
+          waiting={people.filter((person) => candidates.includes(person.userId))}
+          tasksOf={tasksOf}
         />
       ) : null}
       {isOwner ? (
@@ -106,23 +100,13 @@ function Member({
             onPress={() => router.push({ pathname: '/family/password', params: { userId } })}
           />
         ) : null}
-        {isOwner ? (
-          <AskRow
-            label={t('family.remove')}
-            question={t('family.removeConfirm', { name: displayName, family: data.family.name })}
-            detail={tasks ? t('family.tasksConfirm', { count: tasks }) : undefined}
-            confirm={t('action.remove')}
-            busy={remove.isPending}
-            onConfirm={() => void removeNow()}
-          />
-        ) : null}
+        {isOwner ? <RemoveRow member={member} data={data} tasks={tasks} /> : null}
       </Rows>
-      <FormError message={remove.isError ? t('family.removeFailed') : null} />
     </ScrollView>
   );
 }
 
-/** One person, for the owner, or for an admin who can reset their password. */
+/** One person, for those who can do something for them. */
 export default function MemberScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const sync = useSync();
@@ -130,21 +114,24 @@ export default function MemberScreen() {
   const member = members.data?.find((row) => row.userId === userId);
 
   return (
-    <SafeAreaView edges={['top']} style={ui.screen}>
+    <KeyboardScreen>
       <DetailBar />
       {sync.data && member ? (
-        <Member member={member} members={members.data!} data={sync.data} />
+        member.waiting ? (
+          <WaitingPerson member={member} members={members.data!} data={sync.data} />
+        ) : (
+          <Member member={member} members={members.data!} data={sync.data} />
+        )
       ) : (
         <StateView
           kind={sync.isError || members.isError ? 'error' : 'loading'}
           onRetry={() => void Promise.all([sync.refetch(), members.refetch()])}
         />
       )}
-    </SafeAreaView>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: 22, paddingHorizontal: spacing.page, paddingBottom: spacing.lg },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
 });

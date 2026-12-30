@@ -75,6 +75,7 @@ export default function AppLayout() {
                 <Stack.Screen name="things/[id]" />
                 <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
                 <Stack.Screen name="family/index" />
+                <Stack.Screen name="family/add" />
                 <Stack.Screen name="family/[userId]" />
                 <Stack.Screen name="family/invite" />
                 <Stack.Screen name="family/login" />

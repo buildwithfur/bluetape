@@ -1,4 +1,5 @@
 import { AppError } from '@bluetape/core/api';
+import type { InviteLookup } from '@bluetape/core/contracts';
 import { useAuth } from '@clerk/expo';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -7,6 +8,7 @@ import { Keyboard, StyleSheet, View } from 'react-native';
 import { useFamilies, useInvite, useJoinFamily } from '../../src/api';
 import { PillButton } from '../../src/components/form';
 import { KeyboardScreen } from '../../src/components/KeyboardScreen';
+import { NOBODY_TAPE, tapeAt } from '../../src/components/people';
 import { NameField, SetUpPage, TitleTape } from '../../src/components/setUp';
 import { StateView } from '../../src/components/ui';
 import { holdInvite, inviteProblem } from '../../src/invite';
@@ -22,17 +24,20 @@ export default function InviteScreen() {
   const invite = useInvite(token);
   const families = useFamilies();
   const join = useJoinFamily();
-  const setUp = useSetUp();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // The invite itself is looked up without knowing who asks.
   const isMember = Boolean(families.data?.some(({ id }) => id === invite.data?.familyId));
   // Kept while joining, which loads everything again.
-  const [shown, setShown] = useState<{ name: string; isMember: boolean } | null>(null);
+  const [shown, setShown] = useState<{ invite: InviteLookup; isMember: boolean } | null>(null);
   if (invite.data && families.data && !busy) {
-    const { name } = invite.data;
-    if (shown?.name !== name || shown.isMember !== isMember) setShown({ name, isMember });
+    if (shown?.invite !== invite.data || shown.isMember !== isMember) {
+      setShown({ invite: invite.data, isMember });
+    }
   }
+  // Someone already here keeps the name they have.
+  const given = shown && !shown.isMember ? shown.invite.displayName : null;
+  const setUp = useSetUp(given);
 
   useEffect(() => {
     if (isLoaded) holdInvite(isSignedIn ? null : token);
@@ -47,13 +52,40 @@ export default function InviteScreen() {
     setFailed(false);
     try {
       await setUp.save();
-      await join.mutateAsync(token);
+      await join.mutateAsync({ token, displayName: given === null ? undefined : setUp.name.trim() });
       router.replace('/');
     } catch {
       setFailed(true);
       setBusy(false);
     }
   };
+
+  const problem = invite.isError
+    ? inviteProblem(invite.error instanceof AppError ? invite.error : null)
+    : null;
+  if (problem === 'gone' && !shown) {
+    return (
+      <KeyboardScreen>
+        <View style={[styles.fill, styles.middle]}>
+          <TitleTape title={t('invite.failed.gone')} tape={NOBODY_TAPE} />
+        </View>
+        <View style={styles.footer}>
+          {families.data?.length === 0 ? (
+            <PillButton
+              tone="accent"
+              label={t('invite.useAnother')}
+              onPress={() => router.replace({ pathname: '/onboarding', params: { link: '' } })}
+            />
+          ) : null}
+          <PillButton
+            tone="outline"
+            label={t('action.notNow')}
+            onPress={() => router.replace('/')}
+          />
+        </View>
+      </KeyboardScreen>
+    );
+  }
 
   const ready = shown && setUp.asks;
   const loadFailed = invite.isError || families.isError || setUp.profile.isError;
@@ -88,8 +120,9 @@ export default function InviteScreen() {
           <>
             <TitleTape
               title={t(shown.isMember ? 'invite.openTitle' : 'invite.joinTitle', {
-                family: shown.name,
+                family: shown.invite.name,
               })}
+              tape={shown.invite.place === null ? undefined : tapeAt(shown.invite.place)}
             />
             <View style={styles.fields}>
               <NameField setUp={setUp} />
@@ -98,13 +131,7 @@ export default function InviteScreen() {
         ) : (
           <StateView
             kind={loadFailed ? 'error' : 'loading'}
-            message={
-              invite.isError
-                ? t(
-                    `invite.failed.${inviteProblem(invite.error instanceof AppError ? invite.error : null)}`,
-                  )
-                : undefined
-            }
+            message={problem ? t(`invite.failed.${problem}`) : undefined}
             onRetry={() =>
               void Promise.all([invite.refetch(), families.refetch(), setUp.profile.refetch()])
             }
@@ -116,7 +143,9 @@ export default function InviteScreen() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   middle: { justifyContent: 'center' },
   page: { gap: spacing.lg, paddingTop: 88, paddingBottom: spacing.md },
   fields: { paddingHorizontal: spacing.page },
+  footer: { gap: 10, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 });

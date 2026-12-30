@@ -24,6 +24,8 @@ export const createLoginSchema = z.object({
   password: passwordSchema,
   /** The age the maker confirmed. An app that asked about another age is refused. */
   confirmedAge: z.literal(MIN_LOGIN_AGE),
+  /** The waiting person this login is for, whose place it takes. */
+  waitingUserId: z.string().min(1).optional(),
 });
 
 export type CreateLoginInput = z.input<typeof createLoginSchema>;

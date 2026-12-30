@@ -122,7 +122,7 @@ export function PersonSection({
             {name}
           </Text>
           <Text maxFontSizeMultiplier={1.4} style={[styles.aside, { color: tape.on }]}>
-            {aside}
+            {person?.waiting ? `${t('family.notJoined')} · ${aside}` : aside}
           </Text>
         </Tape>
       </Pressable>

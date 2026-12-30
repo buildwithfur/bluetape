@@ -3,8 +3,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProfile, useSetUpProfile } from './api';
 
-/** What someone new still has to give before anything else: a name, and a yes to the age rule. */
-export function useSetUp() {
+/**
+ * What someone new still has to give before anything else: a name, and a yes to the age rule.
+ * `given` is what the family that invites them calls them, which they can change.
+ */
+export function useSetUp(given: string | null = null) {
   const { i18n } = useTranslation();
   const { user } = useUser();
   const profile = useProfile();
@@ -18,21 +21,22 @@ export function useSetUp() {
     setAsks({ name: profile.data === null, age: !profile.data?.ageConfirmed });
   }
 
-  const name = typed ?? profile.data?.displayName ?? user?.firstName ?? '';
+  const asksName = Boolean(asks?.name) || given !== null;
+  const name = typed ?? given ?? profile.data?.displayName ?? user?.firstName ?? '';
 
   return {
     profile,
-    asks,
+    asks: asks && { ...asks, name: asksName },
     name,
     setName: setTyped,
     agreed,
     setAgreed,
-    nameMissing: checked && Boolean(asks?.name) && !name.trim(),
+    nameMissing: checked && asksName && !name.trim(),
     ageMissing: checked && Boolean(asks?.age) && !agreed,
     /** Shows what is missing. True when nothing is. */
     check: () => {
       setChecked(true);
-      return asks !== null && (!asks.name || name.trim() !== '') && (!asks.age || agreed);
+      return asks !== null && (!asksName || name.trim() !== '') && (!asks.age || agreed);
     },
     save: async () => {
       if (profile.data?.ageConfirmed) return;

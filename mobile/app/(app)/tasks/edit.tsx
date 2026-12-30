@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useMembers, useSync, useWorkItem } from '../../../src/api';
-import { othersFirst, toPeople } from '../../../src/components/people';
 import { TaskForm } from '../../../src/components/TaskForm';
 import { StateView, ui } from '../../../src/components/ui';
 import { todayInSingapore } from '../../../src/dates';
@@ -27,8 +26,9 @@ export default function EditTaskScreen() {
   return (
     <TaskForm
       item={work.data.item}
-      people={othersFirst(toPeople(members.data))}
-      canRepeat={sync.data.role !== 'user'}
+      familyId={sync.data.family.id}
+      members={members.data}
+      runsFamily={sync.data.role !== 'user'}
       day={todayInSingapore()}
       assigneeId={work.data.item.assigneeId}
     />

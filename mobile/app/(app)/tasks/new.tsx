@@ -28,8 +28,9 @@ export default function NewTaskScreen() {
   const own = sync.data.role === 'user' ? sync.data.profile.userId : undefined;
   return (
     <TaskForm
-      people={people}
-      canRepeat={sync.data.role !== 'user'}
+      familyId={sync.data.family.id}
+      members={members.data}
+      runsFamily={sync.data.role !== 'user'}
       day={day && day > today ? day : today}
       assigneeId={shown?.userId ?? own ?? people[0]?.userId ?? null}
     />
