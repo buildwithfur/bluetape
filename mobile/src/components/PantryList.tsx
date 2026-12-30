@@ -25,7 +25,7 @@ import { Empty } from './Empty';
 import { ShoppingToggle } from './ShoppingToggle';
 import { SwipeToDelete } from './SwipeToDelete';
 import { Text } from './Text';
-import { PictureFrame } from './ThingPicture';
+import { RowPicture } from './ThingPicture';
 import { StateView, ui } from './ui';
 
 /** Something at home. It has run out while it is on the shopping list. */
@@ -87,7 +87,7 @@ function PantryRow({
             onAccessibilityAction={() => drop.mutate({ id: item.id, name })}
             style={styles.thing}
           >
-            <PictureFrame picture={picture} style={styles.picture} />
+            <RowPicture picture={picture} style={styles.picture} />
             <View style={ui.rowText}>
               <Text style={ui.rowTitle}>{name}</Text>
               {on ? (

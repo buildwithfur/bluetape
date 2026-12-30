@@ -32,7 +32,7 @@ import { LitView, type Lit } from '../../../src/components/Lit';
 import { PantryList } from '../../../src/components/PantryList';
 import { ActionRow } from '../../../src/components/rows';
 import { SwipeToDelete } from '../../../src/components/SwipeToDelete';
-import { PictureFrame } from '../../../src/components/ThingPicture';
+import { RowPicture } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { ITEM_ICONS } from '../../../src/itemIconDrawings';
@@ -128,7 +128,7 @@ function ItemRow({
             onAccessibilityAction={drop}
             style={styles.thing}
           >
-            <PictureFrame picture={picture} style={[styles.picture, bought && styles.faded]} />
+            <RowPicture picture={picture} style={[styles.picture, bought && styles.faded]} />
             <View style={ui.rowText}>
               <Text style={[ui.rowTitle, bought && ui.done]}>{name}</Text>
               {about ? <Text style={type.meta}>{about}</Text> : null}
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     minWidth: 44,
-    height: 44,
+    minHeight: 44,
     marginRight: -4,
     paddingHorizontal: 8,
     borderRadius: 22,

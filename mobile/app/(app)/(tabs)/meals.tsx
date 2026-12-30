@@ -29,6 +29,7 @@ import { DishPhoto } from '../../../src/components/RecipeList';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
 import { addDays, shortDate, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
 import { dishesAt, type Slot } from '../../../src/meals';
+import { useLargeText } from '../../../src/largeText';
 import { useRecipeLanding } from '../../../src/recipeLanding';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard } from '../../../src/keyboard';
@@ -165,6 +166,7 @@ function WeekView({
 }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
+  const large = useLargeText();
 
   return week.map((date) => {
     const day = weekdayName(date, i18n.language);
@@ -193,8 +195,8 @@ function WeekView({
         {MEALS.map((meal) => {
           const planned = dishesAt(dishes, { date, meal });
           return planned.length === 0 ? null : (
-            <View key={meal} style={styles.weekMeal}>
-              <Text style={styles.weekMealName}>{t(`meals.${meal}`)}</Text>
+            <View key={meal} style={large ? styles.weekMealLarge : styles.weekMeal}>
+              <Text style={large ? type.meta : styles.weekMealName}>{t(`meals.${meal}`)}</Text>
               <View style={styles.dishText}>
                 {planned.map(({ id, name, recipe }) => (
                   <Pressable
@@ -286,7 +288,9 @@ export default function MealsScreen() {
           .filter((dish) => dish.date >= today)
           .flatMap((dish) => dish.ingredients.map((text) => ({ text, locale: null })))
       : [];
-  const room = barRoom + (lines.length > 0 ? SHOP_ROOM : 0);
+  // Very large words need the room that a pinned button takes.
+  const pinned = !useLargeText();
+  const room = barRoom + (lines.length > 0 && pinned ? SHOP_ROOM : 0);
   const { list, content: page, bringIntoView } = useBringIntoView(room);
 
   const me = sync.data ? { userId: sync.data.profile.userId, role: sync.data.role } : null;
@@ -351,6 +355,11 @@ export default function MealsScreen() {
     );
   };
 
+  const shopButton =
+    lines.length > 0 ? (
+      <PillButton label={t('shopping.addThing')} onPress={() => setAdding(true)} />
+    ) : null;
+
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
       <PageHeader
@@ -411,11 +420,12 @@ export default function MealsScreen() {
               }}
             />
           )}
+          {shopButton && !pinned ? <View style={styles.shopBelow}>{shopButton}</View> : null}
         </View>
       </ScrollView>
-      {lines.length > 0 ? (
+      {shopButton && pinned ? (
         <View style={[styles.shop, { bottom: barGap + BAR + 10 }]}>
-          <PillButton label={t('shopping.addThing')} onPress={() => setAdding(true)} />
+          {shopButton}
         </View>
       ) : null}
       {adding ? (
@@ -439,7 +449,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.xs,
   },
-  weekLabel: { fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  weekLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+  },
   content: { paddingHorizontal: spacing.page },
   recipes: { gap: 18, paddingTop: spacing.md },
   actions: { flexDirection: 'row', gap: spacing.sm },
@@ -461,7 +478,9 @@ const styles = StyleSheet.create({
     columnGap: spacing.sm,
   },
   weekMeal: { flexDirection: 'row', gap: 12, paddingBottom: spacing.sm },
+  weekMealLarge: { paddingBottom: spacing.sm },
   weekMealName: { ...type.meta, width: 76, paddingTop: 12 },
   weekDish: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  shopBelow: { paddingTop: spacing.page },
   shop: { position: 'absolute', left: 12, right: 12 },
 });
