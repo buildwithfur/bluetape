@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
+import { useLargeText } from '../largeText';
 import { useScheduleText } from '../schedule';
 import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
@@ -76,12 +77,15 @@ export function DayRow({
 }) {
   const detail = useDetail(day)(item);
   const toggle = useToggle(item, onToggle);
+  const large = useLargeText();
 
   return (
     <LitView lit={lit} style={styles.row}>
       <CheckCircle {...toggle} />
-      <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.open}>
-        <View style={ui.rowText}>
+      <Pressable accessibilityRole="button" onPress={() => onOpen(item)}
+        style={[styles.open, large && styles.stacked]}
+      >
+        <View style={large ? null : ui.rowText}>
           <Text style={[ui.rowTitle, item.done && ui.done]}>
             {item.title}
           </Text>
@@ -123,10 +127,16 @@ export function PersonSection({
         onPress={onFold}
       >
         <Tape color={tape.color} size="label">
-          <Text numberOfLines={1} style={[styles.person, { color: tape.on }]}>
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.5}
+            style={[styles.person, { color: tape.on }]}
+          >
             {name}
           </Text>
-          <Text style={[styles.aside, { color: tape.on }]}>{aside}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.aside, { color: tape.on }]}>
+            {aside}
+          </Text>
         </Tape>
       </Pressable>
       {folded ? null : children}
@@ -156,18 +166,21 @@ export function TapeStrip({
   const detail = useDetail(day)(item);
   const toggle = useToggle(item, onToggle);
   const tape = person?.tape ?? PLAIN_TAPE;
+  const large = useLargeText();
   const { i18n } = useTranslation();
   const time = clockParts(item.time ?? '00:00', i18n.language);
   const text = { color: tape.on };
   return (
     <LitView lit={lit} style={[styles.strip, item.done && styles.stripDone]}>
       <Tape color={tape.color} size={next ? 'strip' : 'short'}>
-        <Pressable accessibilityRole="button" onPress={() => onOpen(item)} style={styles.stripOpen}>
-          <Text style={[styles.stripTime, text]}>
+        <Pressable accessibilityRole="button" onPress={() => onOpen(item)}
+          style={[styles.stripOpen, large && styles.stacked]}
+        >
+          <Text style={[styles.stripTime, large && styles.stripTimeAlone, text]}>
             {time.clock}
             <Text style={styles.stripHalf}>{time.half}</Text>
           </Text>
-          <View style={ui.rowText}>
+          <View style={large ? null : ui.rowText}>
             <Text style={[styles.stripTitle, text, item.done && styles.struck]}>
               {item.title}
             </Text>
@@ -205,12 +218,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  /** The time on a line of its own. */
+  stacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 0 },
   person: { flex: 1, fontFamily: fonts.display, fontSize: 21, lineHeight: 27 },
   aside: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
   strip: { paddingVertical: 4 },
   stripDone: { opacity: 0.55 },
   stripOpen: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   stripTime: { width: 80, fontFamily: fonts.display, fontSize: 26, lineHeight: 30, letterSpacing: -0.5 },
+  stripTimeAlone: { width: 'auto' },
   stripHalf: { fontFamily: fonts.sansSemiBold, fontSize: 14, letterSpacing: 0 },
   stripTitle: { fontFamily: fonts.sansBold, fontSize: 18, lineHeight: 22 },
   stripDetail: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 19 },

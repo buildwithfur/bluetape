@@ -24,6 +24,7 @@ import { FormError, ModalHeader, PillButton } from './form';
 import { LineIcon } from './LineIcon';
 import { LinkPicker } from './LinkPicker';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { PersonName } from './PersonName';
 import { Rows, SwitchRow, ValueRow } from './rows';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
@@ -178,14 +179,7 @@ export function TaskForm({
                       ]}
                     >
                       <RollAvatar label={person.label} tape={person.tape} size={42} />
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.8}
-                        style={styles.personName}
-                      >
-                        {person.name}
-                      </Text>
+                      <PersonName name={person.name} shrink style={styles.personName} />
                     </Pressable>
                   );
                 })}
@@ -327,8 +321,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 2,
     borderColor: colors.border,
+    // From the top, so that the rolls line up when some names are taller.
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 2,
     paddingVertical: 6,

@@ -175,6 +175,7 @@ export function SmallButton({
     >
       {icon}
       <Text
+        maxFontSizeMultiplier={1.5}
         style={[
           styles.smallText,
           tone === 'accent' && { color: colors.textOnAccent },

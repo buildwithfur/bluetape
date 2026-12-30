@@ -71,7 +71,7 @@ export function RollAvatar({ label, tape, size }: { label: string; tape: Tape; s
       ]}
     >
       <View style={[styles.core, { borderRadius: size / 2, borderWidth: size > 36 ? 2 : 1 }]}>
-        <Text allowFontScaling={false} style={[styles.initial, { fontSize: Math.round(size * 0.38) }]}>
+        <Text allowFontScaling={false} letter style={[styles.initial, { fontSize: Math.round(size * 0.38) }]}>
           {label.trim().charAt(0).toUpperCase() || '?'}
         </Text>
       </View>

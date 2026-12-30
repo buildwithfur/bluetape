@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { clockParts, shiftTime } from '../day';
 import { sampleDay, weekdayInitial, weekdayName, WEEKDAYS } from '../dates';
+import { useLargeText } from '../largeText';
 import { colors, fonts, radius, spacing } from '../theme';
 import type { LineIconName } from './LineIcon';
 import { LineIcon } from './LineIcon';
@@ -30,7 +31,7 @@ export function Group({
   );
 }
 
-/** One of a few, side by side. */
+/** One of a few, side by side, or on more lines when the text is very large. */
 export function Choices<T extends string>({
   options,
   value,
@@ -40,8 +41,9 @@ export function Choices<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  const large = useLargeText();
   return (
-    <View style={styles.choices}>
+    <View style={large ? styles.chips : styles.choices}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -50,7 +52,7 @@ export function Choices<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.pill, styles.choice, selected && styles.pillSelected]}
+            style={[styles.pill, large ? styles.chip : styles.choice, selected && styles.pillSelected]}
           >
             <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}>
               {option.label}
@@ -84,7 +86,10 @@ export function Segments<T extends string>({
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && { backgroundColor: colors.ink }]}
           >
-            <Text style={[styles.segmentText, selected && { color: colors.textOnAccent }]}>
+            <Text
+              maxFontSizeMultiplier={1.4}
+              style={[styles.segmentText, selected && { color: colors.textOnAccent }]}
+            >
               {option.label}
             </Text>
           </Pressable>
@@ -170,7 +175,7 @@ export function TimeSteps({ time, onChange }: { time: string; onChange: (time: s
       onLess={() => onChange(shiftTime(time, -15))}
       onMore={() => onChange(shiftTime(time, 15))}
     >
-      <Text accessibilityLiveRegion="polite" style={styles.time}>
+      <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={styles.time}>
         {clock}
         <Text style={styles.half}>{half}</Text>
       </Text>
@@ -255,8 +260,21 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     backgroundColor: colors.backgroundAlt,
   },
-  segment: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  segmentText: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    paddingVertical: spacing.xs,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+    textAlign: 'center',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   // No `flex: 1` here: on a phone it shrinks a chip to its padding, without its word.
   chip: { flexShrink: 1, paddingHorizontal: 15 },

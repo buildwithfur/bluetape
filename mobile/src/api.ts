@@ -495,7 +495,9 @@ export function useSetAiConsent() {
         aiConsent,
         ...(aiConsent ? { aiConsentVersion: AI_CONSENT_VERSION } : {}),
       }),
-    onSuccess: ({ aiConsent }) => {
+    onSuccess: async ({ aiConsent }) => {
+      // An answer from before the change would put the old one back.
+      await queryClient.cancelQueries({ queryKey: ['sync'] });
       patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent } }));
     },
   });

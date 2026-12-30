@@ -1,14 +1,23 @@
 import { useTranslation } from 'react-i18next';
+import { useWindowDimensions } from 'react-native';
 import type { ReadingLanguage } from '../reading';
 import { SmallButton } from './form';
 import { LanguageButton, LanguageMenuOver } from './LanguageMenu';
 import { LineIcon } from './LineIcon';
+import { RoundButton } from './ui';
+
+/** Below this width the offer to translate leaves no room for Edit. */
+const NARROW = 360;
 
 /** The globe at the top of a task or note: the language on screen, or the offer to translate. */
 export function ReadingButton({ language }: { language: ReadingLanguage }) {
   const { t } = useTranslation();
+  const { width, fontScale } = useWindowDimensions();
   const { locale, choices, menuOpen, setMenuOpen, translate } = language;
   if (translate) {
+    if (width / fontScale < NARROW) {
+      return <RoundButton icon="globe" label={t('reading.translate')} onPress={translate} />;
+    }
     return (
       <SmallButton
         label={t('reading.translate')}
