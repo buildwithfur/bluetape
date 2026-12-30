@@ -1,11 +1,11 @@
 import type { StyleProp, TextStyle } from 'react-native';
 import { useLargeText } from '../largeText';
-import { tallText } from '../text';
+import { breakable, tallText } from '../text';
 import { Text } from './Text';
 
 /**
  * A name under someone's roll. Burmese takes a second line: iPhones cut it off
- * where they would make other names smaller.
+ * where they would make other names smaller, and don't see where it can break.
  */
 export function PersonName({
   name,
@@ -26,7 +26,7 @@ export function PersonName({
       maxFontSizeMultiplier={1.6}
       style={style}
     >
-      {name}
+      {breakable(name)}
     </Text>
   );
 }

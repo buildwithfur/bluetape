@@ -144,7 +144,14 @@ const styles = StyleSheet.create({
   weekNumber: { fontFamily: fonts.display, fontSize: 20, lineHeight: 23 },
   monthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  month: { fontFamily: fonts.display, fontSize: 19, lineHeight: 25, color: colors.ink },
+  month: {
+    flexShrink: 1,
+    fontFamily: fonts.display,
+    fontSize: 19,
+    lineHeight: 25,
+    color: colors.ink,
+    textAlign: 'center',
+  },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   // Just under a seventh: at some widths seven exact sevenths round up and push Sunday to the next row.
   cell: { width: '14.28%', height: 40, alignItems: 'center', justifyContent: 'center' },

@@ -25,12 +25,14 @@ export const authErrorCode = (error: unknown): string | undefined => errorDetail
 
 /**
  * Turns a Clerk error into text for the person signing in. Common cases are
- * translated; anything else keeps Clerk's own explanation, such as why a new
- * password was refused.
+ * translated. What is wrong with something typed, such as why a new password
+ * was refused, keeps Clerk's own explanation; the rest is written for developers.
  */
 export function authErrorMessage(error: unknown, t: TFunction): string {
-  const detail = errorDetail(error);
-  const key = detail?.code ? MESSAGE_KEYS[detail.code] : undefined;
+  const { code, longMessage, message } = errorDetail(error) ?? {};
+  const key = code ? MESSAGE_KEYS[code] : undefined;
   if (key) return t(key);
-  return detail?.longMessage ?? detail?.message ?? t('login.error');
+  if (code?.startsWith('form_')) return longMessage ?? message ?? t('login.error');
+  console.warn('Sign-in failed', code, longMessage ?? message);
+  return t('login.failed');
 }

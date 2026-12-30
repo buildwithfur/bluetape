@@ -175,7 +175,7 @@ export function TimeSteps({ time, onChange }: { time: string; onChange: (time: s
       onLess={() => onChange(shiftTime(time, -15))}
       onMore={() => onChange(shiftTime(time, 15))}
     >
-      <Text accessibilityLiveRegion="polite" maxFontSizeMultiplier={1.3} style={styles.time}>
+      <Text accessibilityLiveRegion="polite" style={styles.time}>
         {clock}
         <Text style={styles.half}>{half}</Text>
       </Text>
