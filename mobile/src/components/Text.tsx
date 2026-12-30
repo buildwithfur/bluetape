@@ -1,5 +1,5 @@
 import { Children, isValidElement, type ReactNode } from 'react';
-import { StyleSheet, Text as NativeText, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text as NativeText, type TextProps } from 'react-native';
 import { tallText } from '../text';
 
 function wordsOf(children: ReactNode): string {
@@ -21,7 +21,7 @@ export function Text({
 }: TextProps & {
   /** What it says, when a component inside holds the words. */
   words?: string;
-  /** A single letter in the middle of something, with nothing to cut it off. */
+  /** A single letter in the middle of something. The added room pushes it down on Android only. */
   letter?: boolean;
 }) {
   const {
@@ -31,7 +31,8 @@ export function Text({
     paddingVertical,
     padding,
   } = StyleSheet.flatten(style) ?? {};
-  const room = fontSize && !letter ? tallText(words ?? wordsOf(props.children), fontSize) : undefined;
+  const asIs = letter && Platform.OS === 'android';
+  const room = fontSize && !asIs ? tallText(words ?? wordsOf(props.children), fontSize) : undefined;
   const top = paddingTop ?? paddingVertical ?? padding;
   return (
     <NativeText
