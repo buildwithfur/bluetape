@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { sampleDay, weekdayInitial, weekdayName, WEEKDAYS } from '../dates';
+import { useLargeText } from '../largeText';
 import { colors, fonts, radius, spacing } from '../theme';
 import type { LineIconName } from './LineIcon';
 import { LineIcon } from './LineIcon';
@@ -29,7 +30,7 @@ export function Group({
   );
 }
 
-/** One of a few, side by side. */
+/** One of a few, side by side, or on more lines when the text is very large. */
 export function Choices<T extends string>({
   options,
   value,
@@ -39,8 +40,9 @@ export function Choices<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  const large = useLargeText();
   return (
-    <View style={styles.choices}>
+    <View style={large ? styles.chips : styles.choices}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -49,10 +51,9 @@ export function Choices<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.pill, styles.choice, selected && styles.pillSelected]}
+            style={[styles.pill, large ? styles.chip : styles.choice, selected && styles.pillSelected]}
           >
-            <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}
-            >
+            <Text style={[styles.choiceText, selected && { color: colors.textOnAccent }]}>
               {option.label}
             </Text>
           </Pressable>
