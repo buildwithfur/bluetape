@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import type { Recipe } from '@bluetape/core/contracts';
 import { colors, fonts, radius, spacing, type } from '../theme';
+import { useLargeText } from '../largeText';
 import { LineIcon } from './LineIcon';
 import { LitView, type Lit } from './Lit';
 import { RecipePhoto } from './RecipePhoto';
@@ -26,12 +27,13 @@ function Photo({ recipe, height, plain }: { recipe: Recipe; height: number; plai
 /** The saved recipe planned for tonight. */
 export function TonightCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => void }) {
   const { t } = useTranslation();
+  const large = useLargeText();
   return (
     <Pressable accessibilityRole="button" onPress={onOpen} style={styles.tonight}>
       <Photo recipe={recipe} height={140} plain={colors.tapeYellow} />
       <View style={styles.tonightText}>
         <View style={styles.fill}>
-          <Text numberOfLines={2} style={type.title}>
+          <Text numberOfLines={large ? undefined : 2} style={type.title}>
             {recipe.title}
           </Text>
           <Text style={styles.when}>{t('meals.tonight')}</Text>
@@ -42,7 +44,7 @@ export function TonightCard({ recipe, onOpen }: { recipe: Recipe; onOpen: () => 
   );
 }
 
-/** Saved recipes, two to a row. */
+/** Saved recipes, two to a row, or one when the text is very large. */
 export function RecipeGrid({
   recipes,
   litFor,
@@ -53,16 +55,17 @@ export function RecipeGrid({
   onOpen: (recipe: Recipe) => void;
 }) {
   const { t } = useTranslation();
+  const large = useLargeText();
   return (
     <View style={styles.grid}>
       {recipes.map((recipe) => (
-        <LitView key={recipe.id} lit={litFor(recipe)} style={styles.cell}>
+        <LitView key={recipe.id} lit={litFor(recipe)} style={[styles.cell, large && { width: '100%' }]}>
           <Pressable accessibilityRole="button" onPress={() => onOpen(recipe)} style={styles.card}>
             <View style={styles.photo}>
               <Photo recipe={recipe} height={150} plain={colors.backgroundAlt} />
             </View>
             <View>
-              <Text numberOfLines={3} style={styles.name}>
+              <Text numberOfLines={large ? undefined : 3} style={styles.name}>
                 {recipe.title}
               </Text>
               <Text style={type.meta}>

@@ -207,7 +207,7 @@ honey | madu | ပျားရည် |
 salt | garam | ဆား |
 cooking oil | minyak goreng | ဟင်းချက်ဆီ | oil, vegetable oil, minyak
 olive oil | minyak zaitun | သံလွင်ဆီ |
-sesame oil | minyak wijen | နှမ်းဆီ |
+sesame oil | minyak wijen | နှမ်းဆီ | sesame seed oil
 light soy sauce | kecap asin | ပဲငံပြာရည်အကြည် | soy sauce, soya sauce
 dark soy sauce | kecap asin hitam | ပဲငံပြာရည်အနောက် |
 sweet soy sauce | kecap manis | ပဲငံပြာရည်အချို |

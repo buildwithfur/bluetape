@@ -1,17 +1,16 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  ActivityIndicator,
   Keyboard,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
-import { TextInput } from '../../../src/components/TextInput';
 import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
@@ -27,23 +26,25 @@ import {
   useToggleGroceryBought,
 } from '../../../src/api';
 import { useBarRoom } from '../../../src/bar';
+import { AddItem } from '../../../src/components/AddItem';
+import { Segments } from '../../../src/components/Choices';
 import { DrawingButton, DrawingButtons, Empty } from '../../../src/components/Empty';
-import { LineIcon } from '../../../src/components/LineIcon';
-import { LinkPicker } from '../../../src/components/LinkPicker';
 import { LitView, type Lit } from '../../../src/components/Lit';
+import { PantryList } from '../../../src/components/PantryList';
 import { ActionRow } from '../../../src/components/rows';
 import { SwipeToDelete } from '../../../src/components/SwipeToDelete';
-import { PictureFrame } from '../../../src/components/ThingPicture';
+import { RowPicture } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { ITEM_ICONS } from '../../../src/itemIconDrawings';
+import { useLargeText } from '../../../src/largeText';
 import { useLinkedText } from '../../../src/linkedText';
 import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
 import { inListOrder, mayDelete } from '../../../src/shopping';
 import { useUndoable } from '../../../src/undo';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
-import { closesKeyboard, submitForMore } from '../../../src/keyboard';
+import { closesKeyboard } from '../../../src/keyboard';
 
 /** Offered while the list is short. */
 const QUICK = [
@@ -55,6 +56,9 @@ const QUICK = [
 
 /** The Undo bar and the space above it. */
 const UNDO_ROOM = 68;
+
+/** An iPhone SE is 375 wide. */
+const NARROW = 380;
 
 function ItemRow({
   read: { item, name, original },
@@ -93,6 +97,18 @@ function ItemRow({
   const drop = () => onDelete({ id: item.id, name, bought });
   const count = groceryCount(item);
   const about = [original, grocerySize(item)].filter(Boolean).join(' · ');
+  // Beside the name it would break long words on a narrow phone, or when they are very large.
+  const narrow = useWindowDimensions().width < NARROW;
+  const below = useLargeText() || narrow;
+  const stepper = (
+    <Stepper
+      value={count}
+      name={name}
+      min={1}
+      max={MAX_GROCERY_COUNT}
+      onChange={(delta) => adjust.mutate({ id: item.id, delta })}
+    />
+  );
   const failure = notDeleted
     ? t('shopping.deleteFailed')
     : toggleBought.isError || adjust.isError
@@ -128,7 +144,7 @@ function ItemRow({
             onAccessibilityAction={drop}
             style={styles.thing}
           >
-            <PictureFrame picture={picture} style={[styles.picture, bought && styles.faded]} />
+            <RowPicture picture={picture} style={[styles.picture, bought && styles.faded]} />
             <View style={ui.rowText}>
               <Text style={[ui.rowTitle, bought && ui.done]}>{name}</Text>
               {about ? <Text style={type.meta}>{about}</Text> : null}
@@ -149,16 +165,11 @@ function ItemRow({
             >
               <Text style={styles.count}>{count}</Text>
             </Pressable>
-          ) : (
-            <Stepper
-              value={count}
-              name={name}
-              min={1}
-              max={MAX_GROCERY_COUNT}
-              onChange={(delta) => adjust.mutate({ id: item.id, delta })}
-            />
+          ) : below ? null : (
+            stepper
           )}
         </View>
+        {counting && !bought && below ? <View style={styles.countBelow}>{stepper}</View> : null}
         {failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
             {failure}
@@ -184,7 +195,15 @@ export default function ShoppingScreen() {
   const undoable = useUndoable().length > 0;
   const pictures = usePictures();
   const [countingId, setCountingId] = useState<string | null>(null);
-  const [litId, setLitId] = useState<string | null>(null);
+  const [tab, setTab] = useState<'buy' | 'home'>('buy');
+  // Ids of what dishes just added, from the screen that did it.
+  const { added } = useLocalSearchParams<{ added?: string }>();
+  const [litIds, setLitIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!added) return;
+    setTab('buy');
+    setLitIds(added.split(','));
+  }, [added]);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -199,7 +218,7 @@ export default function ShoppingScreen() {
     try {
       const added = await addItem.mutateAsync({ name, count: 1 });
       draft.clear();
-      setLitId(added.id);
+      setLitIds([added.id]);
     } catch {
       // The failure shows under the field, with the text still there.
     }
@@ -210,7 +229,7 @@ export default function ShoppingScreen() {
     ({ name }) => !listed.has(itemKey(name)),
   );
   const addQuick = (name: string) =>
-    addItem.mutate({ name, count: 1 }, { onSuccess: (added) => setLitId(added.id) });
+    addItem.mutate({ name, count: 1 }, { onSuccess: (added) => setLitIds([added.id]) });
   const quickItems = (
     <DrawingButtons>
       {quick.map(({ id, icon, name }) => (
@@ -232,62 +251,14 @@ export default function ShoppingScreen() {
     setRefreshing(false);
   };
 
-  return (
-    <SafeAreaView edges={['top']} style={ui.screen}>
-      <PageHeader
-        title={t('nav.shopping')}
-        right={
-          shopping.data ? (
-            <Text style={styles.toBuy}>{t('shopping.toBuy', { count: toBuy })}</Text>
-          ) : null
-        }
+  const toBuyList = (
+    <>
+      <AddItem
+        field={draft}
+        busy={addItem.isPending}
+        failed={addItem.isError}
+        onAdd={() => void add()}
       />
-      <View style={styles.add}>
-        <TextInput
-          {...draft.input}
-          onSubmitEditing={() => void add()}
-          submitBehavior={submitForMore(draft.text)}
-          placeholder={t('shopping.addItem')}
-          placeholderTextColor={colors.textSecondary}
-          accessibilityLabel={t('shopping.addItem')}
-          returnKeyType="done"
-          style={[ui.input, styles.input]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('action.add')}
-          onPress={() => void add()}
-          accessibilityState={{ disabled: !draft.text.trim() }}
-          style={({ pressed }) => [
-            styles.addButton,
-            // One blue + at a time: the bar has its own.
-            !draft.text.trim() && !addItem.isPending && { backgroundColor: colors.backgroundAlt },
-            pressed && draft.text.trim() && { backgroundColor: colors.accentHover },
-          ]}
-        >
-          {addItem.isPending ? (
-            <ActivityIndicator color={colors.textOnAccent} />
-          ) : (
-            <LineIcon
-              name="add"
-              size={24}
-              color={draft.text.trim() ? colors.textOnAccent : colors.ink}
-              weight={2.5}
-            />
-          )}
-        </Pressable>
-      </View>
-      {draft.asking || draft.linked.length > 0 || draft.matches.length > 0 ? (
-        <View style={styles.suggestions}>
-          <LinkPicker field={draft} />
-        </View>
-      ) : null}
-      {addItem.isError ? (
-        <Text accessibilityRole="alert" style={ui.error}>
-          {t('shopping.addFailed')}
-        </Text>
-      ) : null}
-
       {draft.asking ? null : (
         <ScrollView
           ref={list}
@@ -344,11 +315,11 @@ export default function ShoppingScreen() {
                   }
                   onSwiping={setSwiping}
                   lit={
-                    item.id === litId
+                    litIds.includes(item.id)
                       ? {
                           color: colors.accentGlow,
                           onShow: () => list.current?.scrollTo({ y: 0, animated: true }),
-                          onEnd: () => setLitId(null),
+                          onEnd: () => setLitIds((ids) => ids.filter((id) => id !== item.id)),
                         }
                       : undefined
                   }
@@ -375,24 +346,27 @@ export default function ShoppingScreen() {
           )}
         </ScrollView>
       )}
+    </>
+  );
+
+  return (
+    <SafeAreaView edges={['top']} style={ui.screen}>
+      <PageHeader title={t('nav.shopping')} />
+      <Segments
+        options={[
+          { value: 'buy', label: `${t('shopping.tabBuy')} ${toBuy}` },
+          { value: 'home', label: t('shopping.atHome') },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'home' ? <PantryList room={room + (undoable ? UNDO_ROOM : 0)} /> : toBuyList}
       <UndoBar />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  toBuy: { ...type.body, color: colors.textSecondary },
-  add: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.page },
-  suggestions: { paddingTop: spacing.sm, paddingHorizontal: spacing.page },
-  input: { flex: 1, minWidth: 0 },
-  addButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent,
-  },
   list: { paddingTop: 10 },
   quick: { paddingVertical: spacing.lg, paddingHorizontal: spacing.page },
   clear: { paddingHorizontal: spacing.page },
@@ -424,7 +398,7 @@ const styles = StyleSheet.create({
   },
   bubble: {
     minWidth: 44,
-    height: 44,
+    minHeight: 44,
     marginRight: -4,
     paddingHorizontal: 8,
     borderRadius: 22,
@@ -432,6 +406,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.backgroundAlt,
   },
+  countBelow: { alignItems: 'flex-end', paddingHorizontal: spacing.page, paddingBottom: 12 },
   countBought: { minWidth: 44, marginRight: -4, color: colors.textSecondary },
   count: {
     textAlign: 'center',

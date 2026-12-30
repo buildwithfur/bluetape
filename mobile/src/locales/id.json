@@ -79,7 +79,6 @@
   "login.newPassword": "Kata sandi baru",
   "auth.resetIdentifierRequired": "Masukkan nama pengguna atau email Anda.",
   "auth.accountNotFound": "Tidak ada akun dengan nama pengguna atau email itu",
-  "shopping.toBuy": "{{count}} harus dibeli",
   "shopping.empty": "Tidak ada belanjaan",
   "shopping.increaseQuantity": "Tambah jumlah",
   "shopping.decreaseQuantity": "Kurangi jumlah",
@@ -112,7 +111,6 @@
   "recipe.language.family": "Keluarga",
   "recipe.language.translated": "Terjemahan",
   "recipe.language.failed": "Tidak semua baris bisa diterjemahkan",
-  "recipe.addToCart": "Tambahkan ke daftar belanja",
   "person.me": "Saya",
   "today.done": "Selesai",
   "today.tasks_one": "{{count}} tugas",
@@ -331,7 +329,6 @@
   "recipe.removeImportConfirm": "Hapus impor ini?",
   "recipe.addLine": "Tambahkan ke Belanja: {{name}}",
   "recipe.removeLine": "Hapus dari Belanja: {{name}}",
-  "recipe.addAll": "Tambahkan semua ke Belanja",
   "recipe.seeShopping": "Lihat daftar belanja",
   "login.new": "Nama pengguna baru",
   "login.make": "Buat nama pengguna",
@@ -403,5 +400,10 @@
   "shopping.quick.eggs": "Telur",
   "shopping.quick.milk": "Susu",
   "shopping.quick.rice": "Beras",
-  "shopping.quick.fruit": "Buah"
+  "shopping.quick.fruit": "Buah",
+  "shopping.tabBuy": "Harus dibeli",
+  "shopping.atHome": "Di rumah",
+  "shopping.listed": "Sudah di daftar",
+  "shopping.addCount": "Tambah {{count}}",
+  "shopping.pantryEmpty": "Tidak ada barang"
 }

@@ -79,7 +79,6 @@
   "login.newPassword": "New password",
   "auth.resetIdentifierRequired": "Enter your username or email.",
   "auth.accountNotFound": "No account with that username or email",
-  "shopping.toBuy": "{{count}} to buy",
   "shopping.empty": "Nothing to buy",
   "shopping.increaseQuantity": "Increase quantity",
   "shopping.decreaseQuantity": "Decrease quantity",
@@ -112,7 +111,6 @@
   "recipe.language.family": "Family",
   "recipe.language.translated": "Translated",
   "recipe.language.failed": "Couldn’t translate every line",
-  "recipe.addToCart": "Add to shopping list",
   "person.me": "Me",
   "today.done": "Done",
   "today.tasks_one": "{{count}} task",
@@ -331,7 +329,6 @@
   "recipe.removeImportConfirm": "Remove this import?",
   "recipe.addLine": "Add to Shopping: {{name}}",
   "recipe.removeLine": "Remove from Shopping: {{name}}",
-  "recipe.addAll": "Add all to Shopping",
   "recipe.seeShopping": "See shopping list",
   "login.new": "New username",
   "login.make": "Create a username",
@@ -403,5 +400,10 @@
   "shopping.quick.eggs": "Eggs",
   "shopping.quick.milk": "Milk",
   "shopping.quick.rice": "Rice",
-  "shopping.quick.fruit": "Fruit"
+  "shopping.quick.fruit": "Fruit",
+  "shopping.tabBuy": "To buy",
+  "shopping.atHome": "At home",
+  "shopping.listed": "On the list",
+  "shopping.addCount": "Add {{count}}",
+  "shopping.pantryEmpty": "Nothing at home"
 }

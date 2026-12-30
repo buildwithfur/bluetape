@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { LineState } from '../recipeShopping';
 import { colors } from '../theme';
 import { LineIcon } from './LineIcon';
 
-/** Puts one ingredient on the shopping list, or takes it off. */
+/** Whether something is on the shopping list. `fixed` is on it, but not yours to take off. */
+export type LineState = 'off' | 'on' | 'fixed';
+
+/** Puts one thing on the shopping list, or takes it off. */
 export function ShoppingToggle({
   name,
   state,

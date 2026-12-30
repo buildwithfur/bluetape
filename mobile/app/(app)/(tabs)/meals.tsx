@@ -14,7 +14,8 @@ import {
   useResetPlan,
   useSync,
 } from '../../../src/api';
-import { useBarRoom } from '../../../src/bar';
+import { BAR, useBarGap, useBarRoom } from '../../../src/bar';
+import { AddToShopping } from '../../../src/components/AddToShopping';
 import { WeekStrip } from '../../../src/components/Calendar';
 import { Segments } from '../../../src/components/Choices';
 import { Empty } from '../../../src/components/Empty';
@@ -25,14 +26,16 @@ import { toPeople, type Person } from '../../../src/components/people';
 import { RecipeGrid, TonightCard } from '../../../src/components/RecipeGrid';
 import { RecipeImports } from '../../../src/components/RecipeImports';
 import { DishPhoto } from '../../../src/components/RecipeList';
-import { RecipePhoto } from '../../../src/components/RecipePhoto';
 import { PageHeader, RoundButton, StateView, ui } from '../../../src/components/ui';
-import { addDays, shortDate, shortWeekday, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
-import { dishesAt, ingredientList, type Slot } from '../../../src/meals';
+import { addDays, shortDate, todayInSingapore, weekdayName, weekOf } from '../../../src/dates';
+import { dishesAt, type Slot } from '../../../src/meals';
+import { useLargeText } from '../../../src/largeText';
 import { useRecipeLanding } from '../../../src/recipeLanding';
-import { useRecipeShopping } from '../../../src/recipeShopping';
-import { colors, fonts, hairline, radius, spacing, type } from '../../../src/theme';
+import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
 import { closesKeyboard } from '../../../src/keyboard';
+
+/** The room that the pinned Add to Shopping button takes. */
+const SHOP_ROOM = 66;
 
 const VIEWS = ['day', 'week', 'recipes'] as const;
 type View_ = (typeof VIEWS)[number];
@@ -149,28 +152,7 @@ function DayView({
   );
 }
 
-function IngredientsCard({ lines }: { lines: string[] }) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const shopping = useRecipeShopping(lines);
-  return (
-    <View style={styles.card}>
-      <Text accessibilityRole="header" style={type.section}>
-        {t('recipe.ingredients')}
-      </Text>
-      <Text style={type.body}>{lines.join(', ')}</Text>
-      <PillButton
-        label={t(shopping.allOn ? 'recipe.seeShopping' : 'recipe.addToCart')}
-        busy={shopping.addingAll}
-        onPress={shopping.allOn ? () => router.navigate('/shopping') : shopping.addAll}
-      />
-      <FormError
-        message={shopping.failed && !shopping.allOn ? t('recipe.addToCartFailed') : null}
-      />
-    </View>
-  );
-}
-
+/** Every day of the week with its meals. A meal can have any number of dishes. */
 function WeekView({
   week,
   dishes,
@@ -183,63 +165,59 @@ function WeekView({
   onOpenDay: (date: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  // Food for days already gone needs no shopping.
-  const lines = ingredientList(dishes.filter((dish) => dish.date >= today));
+  const router = useRouter();
+  const large = useLargeText();
 
-  return (
-    <>
-      <View style={styles.gridRow}>
-        <View style={styles.gridDay} />
-        {MEALS.map((meal) => (
-          <Text key={meal} numberOfLines={1} adjustsFontSizeToFit style={styles.gridHead}>
-            {t(`meals.${meal}`)}
-          </Text>
-        ))}
-      </View>
-      {week.map((date) => (
-        <View key={date} style={styles.gridRow}>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[styles.gridDay, date === today && { color: colors.accent }]}
+  return week.map((date) => {
+    const day = weekdayName(date, i18n.language);
+    return (
+      <View key={date} style={styles.day}>
+        <View style={styles.meal}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onOpenDay(date)}
+            style={styles.dayHead}
           >
-            {shortWeekday(date, i18n.language)}
-          </Text>
-          {MEALS.map((meal) => {
-            const planned = dishesAt(dishes, { date, meal });
-            const pictured = planned.find(
-              ({ recipe }) => recipe?.imageFileId || recipe?.imageUrl,
-            )?.recipe;
-            const names = planned.map((dish) => dish.name).join(', ');
-            return (
-              <Pressable
-                key={meal}
-                accessibilityRole="button"
-                accessibilityLabel={`${weekdayName(date, i18n.language)}, ${t(`meals.${meal}`)}: ${names || t('meals.empty')}`}
-                onPress={() => onOpenDay(date)}
-                style={styles.cell}
-              >
-                <RecipePhoto
-                  fileId={pictured?.imageFileId}
-                  url={pictured?.imageUrl}
-                  style={styles.tilePhoto}
-                  fallback={
-                    <View style={[styles.tile, planned.length === 0 && styles.tileEmpty]}>
-                      <Text numberOfLines={3} style={styles.tileText}>
-                        {planned[0]?.name}
-                      </Text>
-                    </View>
-                  }
-                />
-              </Pressable>
-            );
-          })}
+            <Text style={[type.section, date === today && { color: colors.accent }]}>{day}</Text>
+            <Text style={type.meta}>
+              {date === today ? t('nav.today') : shortDate(date, i18n.language)}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('meals.add')}: ${day}`}
+            onPress={() => router.push({ pathname: '/meals/dish', params: { date } })}
+            style={styles.icon}
+          >
+            <LineIcon name="add" size={24} color={colors.accent} />
+          </Pressable>
         </View>
-      ))}
-      {dishes.length === 0 ? <Text style={styles.nothing}>{t('meals.none')}</Text> : null}
-      {lines.length > 0 ? <IngredientsCard key={week[0]} lines={lines} /> : null}
-    </>
-  );
+        {MEALS.map((meal) => {
+          const planned = dishesAt(dishes, { date, meal });
+          return planned.length === 0 ? null : (
+            <View key={meal} style={large ? styles.weekMealLarge : styles.weekMeal}>
+              <Text style={large ? type.meta : styles.weekMealName}>{t(`meals.${meal}`)}</Text>
+              <View style={styles.dishText}>
+                {planned.map(({ id, name, recipe }) => (
+                  <Pressable
+                    key={id}
+                    accessibilityRole="button"
+                    onPress={() =>
+                      recipe ? router.push(`/recipes/${recipe.id}`) : onOpenDay(date)
+                    }
+                    style={styles.weekDish}
+                  >
+                    <DishPhoto fileId={recipe?.imageFileId} url={recipe?.imageUrl} size={40} />
+                    <Text style={[styles.dishName, styles.dishText]}>{name}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
+  });
 }
 
 function RecipesView({
@@ -288,7 +266,8 @@ export default function MealsScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const today = todayInSingapore();
-  const room = useBarRoom();
+  const barRoom = useBarRoom();
+  const barGap = useBarGap();
   const [view, setView] = useState<View_>('day');
   const [date, setDate] = useState(today);
   const [refreshing, setRefreshing] = useState(false);
@@ -301,6 +280,17 @@ export default function MealsScreen() {
   const reset = useResetPlan();
   const members = useMembers(sync.data?.family.id);
   const people = toPeople(members.data ?? []);
+  const [adding, setAdding] = useState(false);
+  // Food for days already gone needs no shopping.
+  const lines =
+    view === 'week'
+      ? (dishes.data ?? [])
+          .filter((dish) => dish.date >= today)
+          .flatMap((dish) => dish.ingredients.map((text) => ({ text, locale: null })))
+      : [];
+  // Very large words need the room that a pinned button takes.
+  const pinned = !useLargeText();
+  const room = barRoom + (lines.length > 0 && pinned ? SHOP_ROOM : 0);
   const { list, content: page, bringIntoView } = useBringIntoView(room);
 
   const me = sync.data ? { userId: sync.data.profile.userId, role: sync.data.role } : null;
@@ -365,6 +355,11 @@ export default function MealsScreen() {
     );
   };
 
+  const shopButton =
+    lines.length > 0 ? (
+      <PillButton label={t('shopping.addThing')} onPress={() => setAdding(true)} />
+    ) : null;
+
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
       <PageHeader
@@ -425,8 +420,21 @@ export default function MealsScreen() {
               }}
             />
           )}
+          {shopButton && !pinned ? <View style={styles.shopBelow}>{shopButton}</View> : null}
         </View>
       </ScrollView>
+      {shopButton && pinned ? (
+        <View style={[styles.shop, { bottom: barGap + BAR + 10 }]}>
+          {shopButton}
+        </View>
+      ) : null}
+      {adding ? (
+        <AddToShopping
+          lines={lines}
+          onClose={() => setAdding(false)}
+          onAdded={(added) => router.navigate({ pathname: '/shopping', params: { added } })}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -441,7 +449,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.xs,
   },
-  weekLabel: { fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 22, color: colors.ink },
+  weekLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 16,
+    lineHeight: 22,
+    color: colors.ink,
+  },
   content: { paddingHorizontal: spacing.page },
   recipes: { gap: 18, paddingTop: spacing.md },
   actions: { flexDirection: 'row', gap: spacing.sm },
@@ -452,42 +467,20 @@ const styles = StyleSheet.create({
   dishText: { flex: 1, minWidth: 0 },
   dishName: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 22, color: colors.ink },
 
-  gridRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  gridDay: { width: 42, fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: colors.ink },
-  gridHead: { ...type.meta, flex: 1, fontSize: 13, textAlign: 'center' },
-  cell: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
-  tile: {
-    alignSelf: 'stretch',
-    height: 48,
-    paddingHorizontal: 4,
-    borderRadius: 12,
-    borderWidth: hairline,
-    borderColor: colors.backgroundAlt,
-    backgroundColor: colors.backgroundAlt,
+  day: { paddingVertical: 4, borderBottomWidth: hairline, borderBottomColor: colors.border },
+  dayHead: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'center',
+    alignContent: 'center',
+    columnGap: spacing.sm,
   },
-  tilePhoto: { width: 48, height: 48, borderRadius: 13 },
-  tileEmpty: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.outline,
-    backgroundColor: colors.background,
-  },
-  tileText: {
-    fontFamily: fonts.sansSemiBold,
-    fontSize: 11,
-    lineHeight: 14,
-    color: colors.ink,
-    textAlign: 'center',
-  },
-  nothing: { ...type.body, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.lg },
-  card: {
-    gap: 10,
-    marginTop: spacing.page,
-    paddingHorizontal: 18,
-    paddingVertical: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.tapeYellow,
-  },
+  weekMeal: { flexDirection: 'row', gap: 12, paddingBottom: spacing.sm },
+  weekMealLarge: { paddingBottom: spacing.sm },
+  weekMealName: { ...type.meta, width: 76, paddingTop: 12 },
+  weekDish: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  shopBelow: { paddingTop: spacing.page },
+  shop: { position: 'absolute', left: 12, right: 12 },
 });

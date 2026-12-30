@@ -5,24 +5,19 @@ import { Text } from './Text';
 import { commonIngredient, readIngredient, type ReadLine } from '../ingredient';
 import { linkHref } from '../links';
 import { usePictures } from '../pictures';
-import type { LineState } from '../recipeShopping';
 import { plainText } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
-import { ShoppingToggle } from './ShoppingToggle';
-import { PictureFrame } from './ThingPicture';
+import { RowPicture } from './ThingPicture';
 import { ui } from './ui';
 
 /** One ingredient: its picture, what the reader calls it, how it was saved, and how much. */
 export function IngredientRow({
   line: { name, amount, original },
   saved,
-  shopping,
 }: {
   line: ReadLine;
   /** The line as it is stored, links included. */
   saved: string;
-  /** Left out when the line has no counterpart among the saved ones. */
-  shopping?: { state: LineState; onPress: () => void };
 }) {
   const router = useRouter();
   const { ofName } = usePictures();
@@ -38,7 +33,7 @@ export function IngredientRow({
         onPress={() => item && router.push(linkHref({ id: item.id, type: COMMON_ITEM }))}
         style={styles.thing}
       >
-        <PictureFrame picture={picture} style={styles.picture} />
+        <RowPicture picture={picture} style={styles.picture} />
         <View style={ui.rowText}>
           <Text style={styles.name}>{name}</Text>
           {original ? (
@@ -47,7 +42,6 @@ export function IngredientRow({
         </View>
         {amount ? <Text style={styles.amount}>{amount}</Text> : null}
       </Pressable>
-      {shopping ? <ShoppingToggle name={name} {...shopping} /> : null}
     </View>
   );
 }

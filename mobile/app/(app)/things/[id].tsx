@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAddLinesToShopping, useShopping } from '../../../src/api';
+import { useAddToShopping, useShopping } from '../../../src/api';
 import { BigThing } from '../../../src/components/BigThing';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError, PillButton } from '../../../src/components/form';
@@ -16,7 +16,7 @@ function CommonThing({ item }: { item: CommonItem }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const shopping = useShopping();
-  const add = useAddLinesToShopping();
+  const add = useAddToShopping();
 
   const name = commonTitle(item, i18n.language);
   const english = commonTitle(item, 'en');
@@ -40,7 +40,7 @@ function CommonThing({ item }: { item: CommonItem }) {
           tone="outline"
           label={t(listed ? 'recipe.seeShopping' : 'shopping.addThing')}
           busy={add.isPending}
-          onPress={() => (listed ? router.dismissTo('/shopping') : add.mutate([name]))}
+          onPress={() => (listed ? router.dismissTo('/shopping') : add.mutate([{ name }]))}
         />
       </View>
     </>
