@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,6 +58,9 @@ const QUICK = [
 /** The Undo bar and the space above it. */
 const UNDO_ROOM = 68;
 
+/** An iPhone SE is 375 wide. */
+const NARROW = 380;
+
 function ItemRow({
   read: { item, name, original },
   picture,
@@ -94,8 +98,9 @@ function ItemRow({
   const drop = () => onDelete({ id: item.id, name, bought });
   const count = groceryCount(item);
   const about = [original, grocerySize(item)].filter(Boolean).join(' · ');
-  // Beside very large words it would leave no room for the name.
-  const large = useLargeText();
+  // Beside the name it would break long words on a narrow phone, or when they are very large.
+  const narrow = useWindowDimensions().width < NARROW;
+  const below = useLargeText() || narrow;
   const stepper = (
     <Stepper
       value={count}
@@ -161,11 +166,11 @@ function ItemRow({
             >
               <Text style={styles.count}>{count}</Text>
             </Pressable>
-          ) : large ? null : (
+          ) : below ? null : (
             stepper
           )}
         </View>
-        {counting && !bought && large ? <View style={styles.countBelow}>{stepper}</View> : null}
+        {counting && !bought && below ? <View style={styles.countBelow}>{stepper}</View> : null}
         {failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
             {failure}
