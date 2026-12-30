@@ -9,9 +9,13 @@ import { idSchema } from './common.js';
 /**
  * Which AI permission screen a person said yes to. Raise it when what is sent,
  * or who receives it, changes: earlier answers stop counting and people are
- * asked again. 1 named Google and DeepInfra; 2 lets OpenRouter choose.
+ * asked again. 1 named Google and DeepInfra; 2 lets OpenRouter choose; 3 adds the
+ * voice for live talk.
  */
-export const AI_CONSENT_VERSION = 2;
+export const AI_CONSENT_VERSION = 3;
+
+/** The oldest screen whose yes still covers text. Only the voice needs a newer one. */
+export const TEXT_CONSENT_VERSION = 2;
 
 export const profileSchema = z.object({
   id: idSchema,
@@ -23,6 +27,8 @@ export const profileSchema = z.object({
   autoTranslateEnabled: z.boolean(),
   /** Whether text they use AI on may go to an outside AI provider. */
   aiConsent: z.boolean(),
+  /** Whether their voice may go there too. */
+  voiceConsent: z.boolean(),
   /** Whether they, or whoever made their login, confirmed the age rule. */
   ageConfirmed: z.boolean(),
   username: z.string().nullable(),

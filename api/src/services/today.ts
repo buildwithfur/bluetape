@@ -32,6 +32,7 @@ import {
   type ProfileRow,
 } from './permissions.js';
 import { toProfile } from './profile.js';
+import type { Talks } from '../talk/talks.js';
 
 export interface ActiveFamily {
   profile: ProfileRow;
@@ -158,6 +159,7 @@ export async function getSync(
   db: Database,
   userId: string,
   query: SyncQuery,
+  talks?: Talks,
 ): Promise<SyncResponse> {
   const { profile, familyId, member } = await requireActiveFamily(db, userId);
 
@@ -310,6 +312,7 @@ export async function getSync(
     })),
     pinnedRules: pinnedRules.map(toPageDto),
     shopping,
+    talk: talks?.invitationFor(familyId, userId) ?? null,
   };
 }
 

@@ -45,12 +45,14 @@ export default function AiPermissionScreen() {
           {t('ai.sent')}
         </Text>
         <Fact title={t('ai.translation')} text={t('ai.consentTranslation')} />
+        <Fact title={t('talk.title')} text={t('ai.consentVoice')} />
         <Fact title={t('ai.mealPlans')} text={t('ai.consentMealPlans')} />
         <Fact title={t('ai.recipeImport')} text={t('ai.consentRecipeImport')} />
         <Text accessibilityRole="header" style={styles.section}>
           {t('ai.receivers')}
         </Text>
         <Fact title="OpenRouter" text={t('ai.consentReceivers')} />
+        <Fact title="ElevenLabs" text={t('ai.consentElevenLabs')} />
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}

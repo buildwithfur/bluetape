@@ -5,6 +5,7 @@ import { envValue } from './openrouter.js';
 /** Each holds user IDs separated by commas, or `everyone`. Unset is off. */
 const VARIABLES: Record<Feature, string> = {
   mealPlans: 'FEATURE_MEAL_PLANS',
+  liveTalk: 'FEATURE_LIVE_TALK',
 };
 
 function isOn(feature: Feature, userId: string): boolean {

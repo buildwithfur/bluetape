@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
+import { AI_CONSENT_VERSION, TEXT_CONSENT_VERSION } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
 import { families, familyMembers, userProfiles, users } from '../db/schema.js';
 import type { FamilyRole, FamilyRoleWithOwner } from '../auth/context.js';
@@ -49,15 +49,26 @@ export async function requireProfile(
 
 export type AiConsent = Pick<ProfileRow, 'aiConsentAt' | 'aiConsentVersion'>;
 
-/** Whether the person allowed AI on the permission screen as it is now. */
-export function allowsAi({ aiConsentAt, aiConsentVersion }: AiConsent): boolean {
-  return aiConsentAt !== null && aiConsentVersion === AI_CONSENT_VERSION;
-}
+const allowed = ({ aiConsentAt, aiConsentVersion }: AiConsent, since: number): boolean =>
+  aiConsentAt !== null && aiConsentVersion !== null && aiConsentVersion >= since;
+
+/** Whether the person allowed AI on a permission screen that still holds. */
+export const allowsAi = (consent: AiConsent): boolean => allowed(consent, TEXT_CONSENT_VERSION);
+
+/** Whether that screen also named their voice. */
+export const allowsVoice = (consent: AiConsent): boolean => allowed(consent, AI_CONSENT_VERSION);
 
 /** Call this before any person's text goes to an outside AI provider. */
 export function requireAiConsent(profile: AiConsent): void {
   if (!allowsAi(profile)) {
     throw new AppError(403, 'ai_consent_required', 'AI is not allowed for this account');
+  }
+}
+
+/** Call this before anyone's voice goes to an outside AI provider. */
+export function requireVoiceConsent(profile: AiConsent): void {
+  if (!allowsVoice(profile)) {
+    throw new AppError(403, 'ai_consent_required', 'Voice is not allowed for this account');
   }
 }
 

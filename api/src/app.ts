@@ -37,7 +37,11 @@ import { createSearchRoutes } from './routes/search.js';
 import { createWikiRoutes } from './routes/wiki.js';
 import { createSyncRoutes, createTodayRoutes } from './routes/today.js';
 import { createTranslationRoutes } from './routes/translations.js';
+import { createTalkRoutes } from './routes/talks.js';
 import type { R2Storage } from './storage/r2.js';
+import { openScribe } from './talk/listener.js';
+import { Talks } from './talk/talks.js';
+import { translateLive } from './talk/translate.js';
 import { APP_VERSION } from './version.js';
 
 /** Resolves when the database answers; rejects when it does not. */
@@ -48,6 +52,9 @@ const MEAL_PLAN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
 
 /** An import can download a video and pay for several AI calls. */
 const RECIPE_IMPORT_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
+
+/** Listening is paid for by the minute. */
+const TALK_LIMIT = { max: 30, windowMs: 60 * 60 * 1000 };
 
 /** Making logins could otherwise be used to look for taken usernames. */
 const LOGIN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
@@ -75,6 +82,8 @@ export interface AppOptions {
    * serves the SPA from the same origin; when omitted the app is API-only.
    */
   webRoot?: string;
+  /** The live talks; tests bring their own speech service. */
+  talks?: Talks;
   version?: string;
 }
 
@@ -152,6 +161,7 @@ export function createApp({
   clerkLogins,
   clerkWebhookSigningSecret,
   webRoot,
+  talks = new Talks({ openListener: openScribe, translate: translateLive }),
   version = APP_VERSION,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
@@ -222,7 +232,7 @@ export function createApp({
   app.route('/api/v1/families', createMemberRoutes(db, clerkLogins));
   app.route('/api/v1/invites', createInviteRoutes(db));
   app.route('/api/v1', createApiKeyRoutes(db));
-  app.route('/api/v1', createSyncRoutes(db));
+  app.route('/api/v1', createSyncRoutes(db, talks));
   app.route('/api/v1/today', createTodayRoutes(db));
   app.route('/api/v1/pages', createPageRoutes(db));
   app.route('/api/v1/routines', createRoutineRoutes(db));
@@ -243,6 +253,8 @@ export function createApp({
   );
   app.route('/api/v1', createRecipeRoutes(db));
   app.route('/api/v1/translations', createTranslationRoutes(db));
+  app.on('POST', '/api/v1/talks', limitPerUser(TALK_LIMIT));
+  app.route('/api/v1/talks', createTalkRoutes(db, talks));
   if (fileStorage) {
     app.route('/api/v1/files', createFileRoutes(db, { storage: fileStorage }));
     app.route(

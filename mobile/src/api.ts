@@ -492,10 +492,10 @@ export function useSetAiConsent() {
         aiConsent,
         ...(aiConsent ? { aiConsentVersion: AI_CONSENT_VERSION } : {}),
       }),
-    onSuccess: async ({ aiConsent }) => {
+    onSuccess: async ({ aiConsent, voiceConsent }) => {
       // An answer from before the change would put the old one back.
       await queryClient.cancelQueries({ queryKey: ['sync'] });
-      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent } }));
+      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent, voiceConsent } }));
     },
   });
 }

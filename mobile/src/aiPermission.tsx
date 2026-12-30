@@ -15,6 +15,8 @@ import { useSync } from './api';
 interface AiPermission {
   /** Runs `action` now if the person allows AI, or once they do. "Not now" drops it. */
   withAi: (action: () => void) => void;
+  /** The same for something that sends their voice. */
+  withVoice: (action: () => void) => void;
   /** Whether the person has said yes or no to the screen as it is now. Null until that is known. */
   answered: boolean | null;
   /** The answer on the permission screen. A yes runs what was waiting for it. */
@@ -28,6 +30,7 @@ export function AiPermissionProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const profile = useSync().data?.profile;
   const allows = profile?.aiConsent === true;
+  const allowsVoice = profile?.voiceConsent === true;
   const [remembered, setRemembered] = useState<boolean | null>(null);
   const waiting = useRef<(() => void) | null>(null);
   const key = profile && `bluetape.aiAnswered.${AI_CONSENT_VERSION}.${profile.userId}`;
@@ -42,13 +45,15 @@ export function AiPermissionProvider({ children }: { children: ReactNode }) {
     };
   }, [key]);
 
-  const value = useMemo<AiPermission>(
-    () => ({
-      withAi: (action) => {
-        if (allows) return action();
-        waiting.current = action;
-        router.push('/ai');
-      },
+  const value = useMemo<AiPermission>(() => {
+    const once = (allowed: boolean) => (action: () => void) => {
+      if (allowed) return action();
+      waiting.current = action;
+      router.push('/ai');
+    };
+    return {
+      withAi: once(allows),
+      withVoice: once(allowsVoice),
       answered: allows || remembered,
       answer: (yes) => {
         if (yes) waiting.current?.();
@@ -56,9 +61,8 @@ export function AiPermissionProvider({ children }: { children: ReactNode }) {
         setRemembered(true);
         if (key) void SecureStore.setItemAsync(key, 'true').catch(() => undefined);
       },
-    }),
-    [allows, key, remembered, router],
-  );
+    };
+  }, [allows, allowsVoice, key, remembered, router]);
   return <AiPermissionContext.Provider value={value}>{children}</AiPermissionContext.Provider>;
 }
 

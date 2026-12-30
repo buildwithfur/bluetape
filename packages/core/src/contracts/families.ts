@@ -46,6 +46,8 @@ export const familyMemberSchema = z.object({
   joinedAt: unixMsSchema,
   invitedBy: idSchema.nullable(),
   username: z.string().nullable(),
+  /** The language they read in. */
+  locale: z.string(),
   /** Whether the caller may give this person a new password. */
   canResetPassword: z.boolean(),
   isOwner: z.boolean(),

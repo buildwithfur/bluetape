@@ -21,12 +21,13 @@ import {
 } from '../../../src/components/people';
 import { EmptyDay } from '../../../src/components/EmptyDay';
 import { PeopleFilter } from '../../../src/components/PeopleFilter';
-import { RuleTape } from '../../../src/components/Tape';
+import { RuleTape, Tape } from '../../../src/components/Tape';
 import { SectionLabel, StateView, ui } from '../../../src/components/ui';
 import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
 import { noteLines, plainText } from '../../../src/text';
+import { canTalkTo } from '../../../src/talk';
 import { useReadDay, useReadPages } from '../../../src/reading';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
@@ -37,10 +38,12 @@ interface ListProps {
   litFor: (item: WorkItem) => Lit | undefined;
   onToggle: (item: WorkItem) => void;
   onOpen: (item: WorkItem) => void;
+  /** Gives the way to talk live to someone, if there is one. */
+  talkTo: (person: Person | null) => (() => void) | undefined;
 }
 
 /** The day under each person's tape. */
-function FamilyDay({ items, people, day, litFor, onToggle, onOpen }: ListProps) {
+function FamilyDay({ items, people, day, litFor, onToggle, onOpen, talkTo }: ListProps) {
   const { t } = useTranslation();
   const { lit } = useDayView();
   const [folded, setFolded] = useState<string[]>([]);
@@ -73,6 +76,7 @@ function FamilyDay({ items, people, day, litFor, onToggle, onOpen }: ListProps) 
             person={person}
             aside={aside(work)}
             folded={isFolded}
+            onTalk={talkTo(person)}
             onFold={() =>
               setFolded(isFolded ? folded.filter((other) => other !== id) : [...folded, id])
             }
@@ -157,7 +161,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   // Owners and admins run the household; everyone else starts on their own day.
   const own = base.role === 'user';
   const { items: all, offer } = useReadDay(sync.data ? dayItems(sync.data) : []);
-  const { withAi } = useAiPermission();
+  const { withAi, withVoice } = useAiPermission();
   const rules = useReadPages(sync.data?.pinnedRules ?? []);
   const nobodys = (item: WorkItem) =>
     !people.some((person) => person.userId === item.assigneeId);
@@ -204,6 +208,16 @@ function DayScreen({ base }: { base: SyncResponse }) {
     await sync.refetch();
     setRefreshing(false);
   };
+
+  const talkTo = (person: Person | null) =>
+    person && canTalkTo(base, person)
+      ? () =>
+          withVoice(() =>
+            router.push({ pathname: '/talk/speak', params: { userId: person.userId } }),
+          )
+      : undefined;
+  const talk = sync.data?.talk;
+  const talker = people.find((person) => person.userId === talk?.speaker.userId);
 
   const Day = ownDay ? OwnDay : FamilyDay;
   const dayName = weekdayName(day, i18n.language);
@@ -307,6 +321,25 @@ function DayScreen({ base }: { base: SyncResponse }) {
             />
           ) : (
             <>
+              {talk ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/talk/read', params: { id: talk.id } })}
+                  style={styles.talk}
+                >
+                  <Tape color={(talker?.tape ?? PLAIN_TAPE).color}>
+                    <LineIcon name="microphone" color={(talker?.tape ?? PLAIN_TAPE).on} />
+                    <View style={ui.rowText}>
+                      <Text style={[styles.talker, { color: (talker?.tape ?? PLAIN_TAPE).on }]}>
+                        {talk.speaker.name}
+                      </Text>
+                      <Text style={[styles.talkKind, { color: (talker?.tape ?? PLAIN_TAPE).on }]}>
+                        {t('talk.title')}
+                      </Text>
+                    </View>
+                  </Tape>
+                </Pressable>
+              ) : null}
               {offer ? (
                 <Pressable
                   accessibilityRole="button"
@@ -349,6 +382,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
                   people={people}
                   day={day}
                   litFor={litFor}
+                  talkTo={talkTo}
                   onToggle={({ kind, id }) => toggleWork.mutate({ kind, id, day })}
                   onOpen={({ kind, id }) =>
                     router.push({ pathname: '/tasks/[id]', params: { id, kind, day } })
@@ -426,4 +460,7 @@ const styles = StyleSheet.create({
   },
   offerText: { ...type.button, flex: 1, color: colors.ink },
   rule: { marginBottom: 12 },
+  talk: { marginBottom: 12 },
+  talker: { fontFamily: fonts.display, fontSize: 21, lineHeight: 27 },
+  talkKind: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
 });

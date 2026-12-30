@@ -27,7 +27,6 @@
       },
       "versionCode": 8,
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
@@ -49,7 +48,14 @@
         {
           "photosPermission": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
           "cameraPermission": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
-          "microphonePermission": false
+          "microphonePermission": "Bluetape uses the microphone to translate what you say for someone in your family."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bluetape uses the microphone to translate what you say for someone in your family.",
+          "enableBackgroundPlayback": false
         }
       ],
       [

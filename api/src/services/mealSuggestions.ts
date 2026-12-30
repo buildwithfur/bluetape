@@ -17,7 +17,7 @@ import {
   ProviderError,
   withFallback,
   type Complete,
-  type CompletionRequest,
+  type JsonRequest,
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
 import { brokenDietEntries } from './dietCheck.js';
@@ -127,7 +127,7 @@ export const mealsRequest = (
   locale: string,
   input: { diet: string[]; [field: string]: unknown },
   model = mealsModel(),
-): CompletionRequest => ({
+): JsonRequest => ({
   model,
   reasoningEffort: 'low',
   temperature: 0.8,
