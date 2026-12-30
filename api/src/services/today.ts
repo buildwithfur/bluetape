@@ -77,6 +77,7 @@ export function toRoutineDto(row: typeof routines.$inferSelect): Routine {
     createdBy: row.createdBy,
     assigneeId: row.assigneeId,
     timeOfDay: row.timeOfDay,
+    reminder: row.reminder as Task['reminder'],
   };
 }
 
@@ -92,6 +93,7 @@ export function toTaskDto(row: typeof tasks.$inferSelect): Task {
     dueDate: row.dueDate,
     assigneeId: row.assigneeId,
     timeOfDay: row.timeOfDay,
+    reminder: row.reminder as Task['reminder'],
     createdBy: row.createdBy,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
@@ -139,7 +141,7 @@ export function toGroceryItemDto(
 }
 
 /** The columns are plain text and integers; the contract narrows them. */
-function scheduleOf(row: typeof routines.$inferSelect): Schedule {
+export function scheduleOf(row: typeof routines.$inferSelect): Schedule {
   return {
     frequency: row.frequency as Routine['frequency'],
     daysOfWeek: row.daysOfWeek,

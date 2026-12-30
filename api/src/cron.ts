@@ -1,4 +1,5 @@
 import type { Database } from './db/client.js';
+import { runAlarms } from './services/alarmDelivery.js';
 import {
   sweepRecipeJobs as sweepRecipeJobsImpl,
   type SweepRecipeJobsOptions,
@@ -39,6 +40,9 @@ export function processPendingTranslations(
 ): Promise<ProcessTranslationResult> {
   return processPendingTranslationsImpl(db, options, deps);
 }
+
+/** The alarm clock needs its own, faster tick. */
+export { runAlarms };
 
 export interface CronRunResult {
   recipes: SweepRecipeJobsResult;

@@ -16,6 +16,7 @@ import {
   requireMember,
   requireProfile,
 } from './permissions.js';
+import { reminderColumns } from './reminders.js';
 import { toTaskDto } from './today.js';
 
 type TaskRow = typeof tasks.$inferSelect;
@@ -95,7 +96,7 @@ export async function addTask(
   familyId: string,
   input: CreateTaskInput,
 ): Promise<Task> {
-  await requireMember(db, familyId, userId);
+  const { role } = await requireMember(db, familyId, userId);
   const profile = await requireProfile(db, userId);
 
   const title = input.title.trim();
@@ -103,7 +104,15 @@ export async function addTask(
     throw new AppError(400, 'bad_request', 'Task title cannot be empty');
   }
   await requireAssignee(db, familyId, input.assigneeId);
+  if (input.reminder === 'urgent' && role === 'user' && input.assigneeId !== userId) {
+    throw new AppError(403, 'forbidden', 'Only a family admin can ring in quiet hours');
+  }
 
+  const when = {
+    dueDate: input.dueDate ?? null,
+    assigneeId: input.assigneeId ?? null,
+    timeOfDay: input.timeOfDay ?? null,
+  };
   const [created] = await db
     .insert(tasks)
     .values({
@@ -113,9 +122,8 @@ export async function addTask(
       titleLocale: profile.locale,
       ...noteColumns(input.note, profile.locale),
       status: 'pending',
-      dueDate: input.dueDate ?? null,
-      assigneeId: input.assigneeId ?? null,
-      timeOfDay: input.timeOfDay ?? null,
+      ...when,
+      ...reminderColumns(userId, input.reminder ?? null, when),
       createdBy: userId,
       completedAt: null,
       createdAt: Date.now(),
@@ -156,7 +164,7 @@ export async function updateTaskDetails(
   taskId: string,
   input: UpdateTaskDetailsInput,
 ): Promise<Task> {
-  await loadTask(db, familyId, taskId);
+  const existing = await loadTask(db, familyId, taskId);
   await requireAdmin(db, familyId, userId);
   const profile = await requireProfile(db, userId);
 
@@ -182,6 +190,15 @@ export async function updateTaskDetails(
   if (input.timeOfDay !== undefined) {
     patch.timeOfDay = input.timeOfDay;
   }
+  Object.assign(
+    patch,
+    reminderColumns(
+      userId,
+      input.reminder === undefined ? (existing.reminder as Task['reminder']) : input.reminder,
+      { ...existing, ...patch },
+      existing,
+    ),
+  );
 
   const [updated] = await db
     .update(tasks)

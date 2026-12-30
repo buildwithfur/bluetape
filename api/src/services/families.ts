@@ -8,6 +8,7 @@ import type {
   FamilyMember,
   FamilySummary,
   InviteLookup,
+  UpdateMemberInput,
 } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
 import {
@@ -22,17 +23,18 @@ import {
   tasks,
   userProfiles,
 } from '../db/schema.js';
-import type { FamilyRole } from '../auth/context.js';
 import { AppError } from '../lib/errors.js';
+import { whoCanRing } from './phones.js';
 import { deletePhotos, type PhotoStorage } from './files.js';
 import {
   assertFamily,
   getMembership,
   getProfile,
+  requireAdmin,
   requireMember,
   requireOwner,
   requireProfile,
-  canResetPassword,
+  looksAfter,
   roleFor,
   type MemberContext,
   type ProfileRow,
@@ -463,9 +465,12 @@ export async function listMembers(
     .from(familyMembers)
     .leftJoin(userProfiles, eq(userProfiles.userId, familyMembers.userId))
     .where(eq(familyMembers.familyId, familyId));
+  const ringing = await whoCanRing(db, rows.map(({ membership }) => membership.userId));
 
   return rows
-    .map(({ membership, profile }) => toMember(caller, membership, profile))
+    .map(({ membership, profile }) =>
+      toMember(caller, membership, profile, ringing.has(membership.userId)),
+    )
     .sort((a, b) =>
       a.isOwner === b.isOwner ? a.joinedAt - b.joinedAt : a.isOwner ? -1 : 1,
     );
@@ -475,6 +480,7 @@ export function toMember(
   { family, userId, role: callerRole }: MemberContext,
   membership: MembershipRow,
   profile: ProfileRow | null,
+  canRing: boolean,
 ): FamilyMember {
   const role = roleFor(family, membership, membership.userId);
   const isOwner = role === 'owner';
@@ -488,31 +494,44 @@ export function toMember(
     invitedBy: membership.invitedBy,
     username: profile?.username ?? null,
     canResetPassword:
-      profile?.loginFamilyId === family.id && canResetPassword(callerRole, role),
+      profile?.loginFamilyId === family.id && looksAfter(callerRole, role),
+    alwaysRings: membership.alwaysRings,
+    canSetAlwaysRings: membership.userId !== userId && looksAfter(callerRole, role),
+    canRing,
     isOwner,
     you: membership.userId === userId,
   };
 }
 
-export async function setMemberRole(
+/** The owner sets roles. Who always rings is up to whoever looks after them. */
+export async function updateMember(
   db: Database,
   familyId: string,
   callerUserId: string,
   targetUserId: string,
-  role: FamilyRole,
+  { role, alwaysRings }: UpdateMemberInput,
 ): Promise<FamilyMember> {
-  const caller = await requireOwner(db, familyId, callerUserId);
-  if (caller.family.ownerUserId === targetUserId) {
+  const caller =
+    role === undefined
+      ? await requireAdmin(db, familyId, callerUserId)
+      : await requireOwner(db, familyId, callerUserId);
+  if (role !== undefined && caller.family.ownerUserId === targetUserId) {
     throw new AppError(409, 'conflict', "Cannot change the owner's role");
   }
 
   const membership = await loadMembership(db, familyId, targetUserId);
+  const targetRole = roleFor(caller.family, membership, targetUserId);
+  if (alwaysRings !== undefined && !looksAfter(caller.role, targetRole)) {
+    throw new AppError(403, 'forbidden', "Not allowed to change this person's alarms");
+  }
+
   const [updated] = await db
     .update(familyMembers)
-    .set({ role })
+    .set({ role, alwaysRings })
     .where(eq(familyMembers.id, membership.id))
     .returning();
-  return toMember(caller, updated, await getProfile(db, targetUserId));
+  const canRing = (await whoCanRing(db, [targetUserId])).has(targetUserId);
+  return toMember(caller, updated, await getProfile(db, targetUserId), canRing);
 }
 
 export async function removeMember(

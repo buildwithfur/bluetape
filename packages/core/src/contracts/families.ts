@@ -48,6 +48,12 @@ export const familyMemberSchema = z.object({
   username: z.string().nullable(),
   /** Whether the caller may give this person a new password. */
   canResetPassword: z.boolean(),
+  /** Their quiet hours don't count, and alarms ring again until done. */
+  alwaysRings: z.boolean(),
+  /** Whether the caller may change `alwaysRings`. */
+  canSetAlwaysRings: z.boolean(),
+  /** Whether a phone of theirs may ring. */
+  canRing: z.boolean(),
   isOwner: z.boolean(),
   you: z.boolean(),
 });
@@ -90,11 +96,17 @@ export const renameFamilySchema = createFamilySchema;
 
 export type RenameFamilyInput = z.infer<typeof renameFamilySchema>;
 
-export const setMemberRoleSchema = z.object({
-  role: familyRoleSchema,
-});
+export const updateMemberSchema = z
+  .object({
+    role: familyRoleSchema.optional(),
+    alwaysRings: z.boolean().optional(),
+  })
+  .refine(
+    ({ role, alwaysRings }) => role !== undefined || alwaysRings !== undefined,
+    'At least one field is required',
+  );
 
-export type SetMemberRoleInput = z.infer<typeof setMemberRoleSchema>;
+export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
 
 export const acceptInviteSchema = z.object({
   displayName: z.string().trim().min(1).max(100).optional(),

@@ -44,6 +44,16 @@ const envSchema = z
     // Recipe worker callback auth; wired when the worker routes land (L5).
     RECIPE_WORKER_SECRET: optional(z.string().min(1)),
     ALLOWED_ORIGINS: optional(z.string()),
+
+    // Family alarms. Android phones are reached with the Firebase key (JSON),
+    // iPhones with an Apple push key (.p8). Without them phones pick alarms up
+    // only when the app is opened.
+    FIREBASE_SERVICE_ACCOUNT: optional(z.string().min(1)),
+    APNS_KEY: optional(z.string().min(1)),
+    APNS_KEY_ID: optional(z.string().min(1)),
+    APNS_TEAM_ID: optional(z.string().min(1)),
+    APNS_TOPIC: z.string().min(1).default('io.indiego.bluetape'),
+    APNS_ORIGIN: optional(z.string().url()),
   })
   .superRefine((env, ctx) => {
     const configured = R2_KEYS.filter((key) => env[key] !== undefined);
