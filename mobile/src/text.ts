@@ -97,3 +97,14 @@ export function tallText(
     ? { lineHeight: Math.round(fontSize * 1.5), paddingTop: Math.round(fontSize * 0.4) }
     : undefined;
 }
+
+/**
+ * Burmese has no spaces, so this marks with a hidden one where each syllable starts: at a letter
+ * that isn't stacked under another, and doesn't close the syllable before it.
+ */
+export function breakable(text: string): string {
+  return text.replace(
+    /(?<!^|\s)(?<!\u1039)([\u1000-\u1021])(?![\u103a\u1039]|\u1037\u103a)/g,
+    '\u200b$1',
+  );
+}
