@@ -23,6 +23,7 @@
   "login.submit": "Sign in",
   "login.createAccount": "Create account",
   "login.error": "Check the details and try again.",
+  "login.failed": "That didn’t work. Try again.",
   "login.passwordRequirements": "Password must be at least {{count}} characters.",
   "login.tooManyAttempts": "Too many attempts. Wait a little and try again.",
   "login.verifyEmailTitle": "Verify your email",
