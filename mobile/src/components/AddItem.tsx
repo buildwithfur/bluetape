@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { submitForMore } from '../keyboard';
 import type { LinkedText } from '../linkedText';
 import { colors, spacing } from '../theme';
 import { LineIcon } from './LineIcon';
 import { LinkPicker } from './LinkPicker';
 import { Text } from './Text';
+import { TextInput } from './TextInput';
 import { ui } from './ui';
 
 /** The field and button that add one thing to a list. */
