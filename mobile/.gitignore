@@ -8,5 +8,8 @@ dist
 *.mobileprovision
 *.orig.*
 web-build
-ios
-android
+/ios
+/android
+google-services.json
+GoogleService-Info.plist
+modules/*/android/build

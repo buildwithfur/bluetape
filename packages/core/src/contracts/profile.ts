@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from './common.js';
+import { timeOfDaySchema } from './time.js';
 
 /**
  * App-level user settings. Roles are per-family and live in `family_members`,
@@ -12,6 +13,21 @@ import { idSchema } from './common.js';
  * asked again. 1 named Google and DeepInfra; 2 lets OpenRouter choose.
  */
 export const AI_CONSENT_VERSION = 2;
+
+/**
+ * When alarms from others arrive as an ordinary notification. An end before the
+ * start runs past midnight, and belongs to the day it starts on.
+ */
+export const quietHoursSchema = z
+  .object({
+    start: timeOfDaySchema,
+    end: timeOfDaySchema,
+    /** 0 = Sunday. */
+    days: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  })
+  .refine(({ start, end }) => start !== end, 'Quiet hours need a start and an end');
+
+export type QuietHours = z.infer<typeof quietHoursSchema>;
 
 export const profileSchema = z.object({
   id: idSchema,
@@ -26,6 +42,8 @@ export const profileSchema = z.object({
   /** Whether they, or whoever made their login, confirmed the age rule. */
   ageConfirmed: z.boolean(),
   username: z.string().nullable(),
+  /** Null means none. */
+  quietHours: quietHoursSchema.nullable(),
 });
 
 export type Profile = z.infer<typeof profileSchema>;
@@ -60,6 +78,7 @@ export const updateProfileSchema = z
     locale: localeSchema.optional(),
     timezone: timezoneSchema.optional(),
     aiConsent: z.boolean().optional(),
+    quietHours: quietHoursSchema.nullable().optional(),
     /** The screen a yes was given on. Apps from before it was sent showed the first. */
     aiConsentVersion: z.number().int().min(1).optional(),
   })

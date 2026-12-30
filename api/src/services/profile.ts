@@ -28,6 +28,7 @@ export function toProfile(row: ProfileRow): Profile {
     aiConsent: allowsAi(row),
     ageConfirmed: row.ageConfirmedAt !== null,
     username: row.username,
+    quietHours: row.quietHours,
   };
 }
 
@@ -149,6 +150,9 @@ export async function updateProfile(
     patch.timezone = input.timezone.trim();
   }
 
+  if (input.quietHours !== undefined) {
+    patch.quietHours = input.quietHours;
+  }
   if (input.aiConsent !== undefined) {
     const version = input.aiConsent ? (input.aiConsentVersion ?? 1) : null;
     patch.aiConsentVersion = version;

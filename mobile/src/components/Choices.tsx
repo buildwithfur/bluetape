@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
+import { clockParts, shiftTime } from '../day';
 import { sampleDay, weekdayInitial, weekdayName, WEEKDAYS } from '../dates';
 import { useLargeText } from '../largeText';
 import { colors, fonts, radius, spacing } from '../theme';
@@ -163,6 +164,25 @@ export function StepRow({
   );
 }
 
+/** A time of day, moved by a quarter of an hour at a time. */
+export function TimeSteps({ time, onChange }: { time: string; onChange: (time: string) => void }) {
+  const { t, i18n } = useTranslation();
+  const { clock, half } = clockParts(time, i18n.language);
+  return (
+    <StepRow
+      less={t('task.earlier')}
+      more={t('task.later')}
+      onLess={() => onChange(shiftTime(time, -15))}
+      onMore={() => onChange(shiftTime(time, 15))}
+    >
+      <Text accessibilityLiveRegion="polite" style={styles.time}>
+        {clock}
+        <Text style={styles.half}>{half}</Text>
+      </Text>
+    </StepRow>
+  );
+}
+
 /** The seven weekdays as circles, filled in the person's tape. Pressable with `onToggle`. */
 export function WeekdayCircles({
   days,
@@ -211,6 +231,14 @@ export function WeekdayCircles({
 }
 
 const styles = StyleSheet.create({
+  time: {
+    fontFamily: fonts.display,
+    fontSize: 46,
+    lineHeight: 52,
+    letterSpacing: -1.4,
+    color: colors.ink,
+  },
+  half: { fontSize: 20, letterSpacing: 0 },
   group: { gap: spacing.sm },
   heading: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
   label: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20, color: colors.ink },

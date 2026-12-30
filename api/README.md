@@ -66,6 +66,9 @@ Validated by zod in `src/env.ts`.
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | optional until file routes (L5) | All four are required together |
 | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | optional at boot | Both required for auth; protected routes return 503 without them |
 | `FEATURE_MEAL_PLANS` | optional | Who can ask AI for meal plans: user IDs separated by commas, or `everyone`. Unset is off |
+| `FIREBASE_SERVICE_ACCOUNT` | for alarms on Android | The whole JSON key file of the Bluetape Firebase project |
+| `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` | for alarms on iPhone | The contents of an Apple push key (`.p8`), its ID and the team ID |
+| `APNS_TOPIC`, `APNS_ORIGIN` | no | The bundle ID, `io.indiego.bluetape`. For an app run from Xcode, set the origin to `https://api.sandbox.push.apple.com` |
 | `RECIPE_WORKER_SECRET`, `ALLOWED_ORIGINS` | optional | Wired in later lanes |
 
 `api/.env` is gitignored. Never commit real credentials.
@@ -90,6 +93,19 @@ api/
 ├── test/helpers/auth.ts  # TEST-ONLY x-test-user-id provider
 └── drizzle.config.ts
 ```
+
+## Family alarms
+
+A task or routine holds a `reminder`. Every 10 seconds `runAlarms`
+(`src/services/alarmDelivery.ts`) compares the family's work with the planned
+`alarms`, pushes what changed to phones, sends what is due, and tells the family.
+Nothing else has to know about alarms. The rules (quiet hours, ringing again, who
+is told) are in `src/lib/alarmRules.ts`.
+
+Phones keep their alarms and ring without a connection. They report back on
+`/api/v1/phone` with a key of their own, as there is no session while the app is
+closed. An iPhone or Android phone that has not said it holds an alarm gets an
+ordinary notification at the time instead.
 
 ## Migrations
 

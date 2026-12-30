@@ -180,8 +180,8 @@ export async function requireOwner(
   return context;
 }
 
-/** The owner may reset anyone else's password; an admin only a plain member's. */
-export function canResetPassword(
+/** The owner looks after everyone else; an admin only plain members. */
+export function looksAfter(
   caller: FamilyRoleWithOwner,
   target: FamilyRoleWithOwner,
 ): boolean {

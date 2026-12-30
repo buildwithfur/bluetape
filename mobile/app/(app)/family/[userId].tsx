@@ -9,15 +9,15 @@ import {
   useAllWork,
   useMembers,
   useRemoveMember,
-  useSetMemberRole,
   useSync,
+  useUpdateMember,
 } from '../../../src/api';
 import { Choices, Group } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError } from '../../../src/components/form';
 import { LoginCard } from '../../../src/components/LoginCard';
 import { RollAvatar, toPeople } from '../../../src/components/people';
-import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
+import { AskRow, Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { StateView, ui } from '../../../src/components/ui';
 import { shortDate, todayInSingapore } from '../../../src/dates';
 import { NOBODY } from '../../../src/dayView';
@@ -36,7 +36,8 @@ function Member({
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const work = useAllWork(data.role);
-  const setRole = useSetMemberRole(data.family.id);
+  const setRole = useUpdateMember(data.family.id);
+  const setAlwaysRings = useUpdateMember(data.family.id);
   const remove = useRemoveMember(data.family.id);
   const { userId, displayName, username } = member;
   const isOwner = data.role === 'owner';
@@ -90,6 +91,17 @@ function Member({
         </Group>
       ) : null}
       <Rows>
+        {member.canSetAlwaysRings ? (
+          <SwitchRow
+            label={t('alarm.always')}
+            value={
+              setAlwaysRings.isPending
+                ? setAlwaysRings.variables.alwaysRings === true
+                : member.alwaysRings
+            }
+            onChange={(alwaysRings) => setAlwaysRings.mutate({ userId, alwaysRings })}
+          />
+        ) : null}
         <ValueRow
           label={t('search.tasks')}
           value={tasks === undefined ? '' : String(tasks)}
@@ -117,12 +129,20 @@ function Member({
           />
         ) : null}
       </Rows>
-      <FormError message={remove.isError ? t('family.removeFailed') : null} />
+      <FormError
+        message={
+          remove.isError
+            ? t('family.removeFailed')
+            : setAlwaysRings.isError
+              ? t('common.saveFailed')
+              : null
+        }
+      />
     </ScrollView>
   );
 }
 
-/** One person, for the owner, or for an admin who can reset their password. */
+/** One person, for the owner, or for an admin who looks after them. */
 export default function MemberScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const sync = useSync();

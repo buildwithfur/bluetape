@@ -7,7 +7,7 @@ import { familyMembers, userProfiles } from '../db/schema.js';
 import { AppError } from '../lib/errors.js';
 import { loadMembership, toMember } from './families.js';
 import {
-  canResetPassword,
+  looksAfter,
   ensureUserRow,
   getMembership,
   getProfile,
@@ -83,7 +83,7 @@ export async function createLogin(
   });
 
   const membership = await getMembership(db, familyId, userId);
-  return toMember(caller, membership!, await getProfile(db, userId));
+  return toMember(caller, membership!, await getProfile(db, userId), false);
 }
 
 /**
@@ -105,7 +105,7 @@ export async function resetPassword(
   if (
     callerUserId === targetUserId ||
     profile?.loginFamilyId !== familyId ||
-    !canResetPassword(role, roleFor(family, membership, targetUserId)) ||
+    !looksAfter(role, roleFor(family, membership, targetUserId)) ||
     !(await clerk.hasOnlyPassword(targetUserId))
   ) {
     throw new AppError(403, 'forbidden', "You can't reset this person's password");

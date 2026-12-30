@@ -146,7 +146,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
         ) : (
           toPeople(members.data).map((person) => {
             const member = members.data.find(({ userId }) => userId === person.userId);
-            const canOpen = !person.you && (isOwner || member?.canResetPassword);
+            const canOpen = !person.you && (isOwner || member?.canResetPassword || member?.canSetAlwaysRings);
             return (
               <Pressable
                 key={person.userId}
@@ -194,6 +194,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
               router.navigate('/notes');
             }}
           />
+          <LinkRow label={t('alarm.alarms')} onPress={() => router.push('/alarms')} />
           <LinkRow
             label={t('settings.language')}
             value={languageOptions.find((option) => option.locale === locale)?.nativeName}

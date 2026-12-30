@@ -5,6 +5,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SyncResponse } from '@bluetape/core/contracts';
+import { isBlocked, useAlarms } from '../../../src/alarms';
 import { useAiPermission } from '../../../src/aiPermission';
 import { useMembers, useSync, useToggleWork } from '../../../src/api';
 import { LineIcon } from '../../../src/components/LineIcon';
@@ -158,6 +159,11 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const own = base.role === 'user';
   const { items: all, offer } = useReadDay(sync.data ? dayItems(sync.data) : []);
   const { withAi } = useAiPermission();
+  const { permissions } = useAlarms();
+  const alarmsOff =
+    permissions !== null &&
+    isBlocked(permissions) &&
+    all.some((item) => item.assigneeId === base.profile.userId && item.reminder && !item.done);
   const rules = useReadPages(sync.data?.pinnedRules ?? []);
   const nobodys = (item: WorkItem) =>
     !people.some((person) => person.userId === item.assigneeId);
@@ -316,6 +322,17 @@ function DayScreen({ base }: { base: SyncResponse }) {
                 >
                   <LineIcon name="globe" />
                   <Text style={styles.offerText}>{t('reading.offer')}</Text>
+                  <LineIcon name="next" />
+                </Pressable>
+              ) : null}
+              {alarmsOff ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/alarms')}
+                  style={styles.offer}
+                >
+                  <LineIcon name="alarm" />
+                  <Text style={styles.offerText}>{t('alarm.allow')}</Text>
                   <LineIcon name="next" />
                 </Pressable>
               ) : null}
