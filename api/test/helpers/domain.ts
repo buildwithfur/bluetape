@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
+import { AI_CONSENT } from '@bluetape/core/contracts';
 import type { Database } from '../../src/db/client.js';
 import type { AppEnv } from '../../src/auth/middleware.js';
 import {
@@ -61,7 +61,7 @@ export async function addMember(
     currentFamilyId: input.activeFamilyId ?? input.familyId,
     autoTranslateEnabled: false,
     aiConsentAt: NOW,
-    aiConsentVersion: AI_CONSENT_VERSION,
+    aiConsentVersion: AI_CONSENT.voice,
     username: null,
   });
 }

@@ -42,8 +42,15 @@ export interface CompletionRequest {
   maxTokens: number;
   timeoutMs: number;
   system: string;
+}
+
+export interface JsonRequest extends CompletionRequest {
   /** Sent as JSON, so text typed by people stays data. */
   input: unknown;
+}
+
+export interface TextRequest extends CompletionRequest {
+  input: string;
 }
 
 export interface CompletionOptions {
@@ -55,8 +62,8 @@ export interface CompletionOptions {
 
 /** Injected in tests; the default is `completeJson`. */
 export type Complete = (
-  request: CompletionRequest,
-  options: CompletionOptions,
+  request: JsonRequest,
+  options?: CompletionOptions,
 ) => Promise<string>;
 
 interface OpenRouterResponse {
@@ -70,10 +77,22 @@ export function envValue(name: string): string | undefined {
   return process.env[name]?.trim() || undefined;
 }
 
-/** Returns the reply's JSON text. The timeout covers reading the body too. */
-export async function completeJson(
-  request: CompletionRequest,
+/** Returns the reply's JSON text. */
+export const completeJson: Complete = (request, options = {}) =>
+  complete(request, JSON.stringify(request.input), { response_format: { type: 'json_object' } }, options);
+
+/** Returns the reply as plain text, which is quicker than JSON. */
+export const completeText = async (
+  request: TextRequest,
   options: CompletionOptions = {},
+): Promise<string> => (await complete(request, request.input, {}, options)).trim();
+
+/** The timeout covers reading the body too. */
+async function complete(
+  request: CompletionRequest,
+  content: string,
+  format: { response_format?: { type: 'json_object' } },
+  options: CompletionOptions,
 ): Promise<string> {
   const apiKey = options.apiKey ?? envValue('OPENROUTER_API_KEY');
   if (!apiKey) throw new ProviderError('provider_not_configured');
@@ -100,10 +119,10 @@ export async function completeJson(
         },
         temperature: request.temperature,
         max_tokens: request.maxTokens,
-        response_format: { type: 'json_object' },
+        ...format,
         messages: [
           { role: 'system', content: request.system },
-          { role: 'user', content: JSON.stringify(request.input) },
+          { role: 'user', content },
         ],
       }),
       signal,

@@ -1,7 +1,6 @@
 import { useAuth } from '@clerk/expo';
 import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AppError, createApiClient, type ApiClient } from '@bluetape/core/api';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import type {
   DateRange,
   PlannedDish,
@@ -487,15 +486,16 @@ function patchSync(
 export function useSetAiConsent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (aiConsent: boolean) =>
-      apiClient.patch<Profile>('/api/v1/profile', {
-        aiConsent,
-        ...(aiConsent ? { aiConsentVersion: AI_CONSENT_VERSION } : {}),
-      }),
-    onSuccess: async ({ aiConsent }) => {
+    /** The screen a yes was given on (`AI_CONSENT`), or null for a no. */
+    mutationFn: (screen: number | null) =>
+      apiClient.patch<Profile>(
+        '/api/v1/profile',
+        screen === null ? { aiConsent: false } : { aiConsent: true, aiConsentVersion: screen },
+      ),
+    onSuccess: async ({ aiConsent, aiConsentVersion }) => {
       // An answer from before the change would put the old one back.
       await queryClient.cancelQueries({ queryKey: ['sync'] });
-      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent } }));
+      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent, aiConsentVersion } }));
     },
   });
 }

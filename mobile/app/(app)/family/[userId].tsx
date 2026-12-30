@@ -12,6 +12,8 @@ import {
   useSetMemberRole,
   useSync,
 } from '../../../src/api';
+import { useAiPermission } from '../../../src/aiPermission';
+import { canTalkTo } from '../../../src/talk';
 import { Choices, Group } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError } from '../../../src/components/form';
@@ -37,6 +39,7 @@ function Member({
   const router = useRouter();
   const work = useAllWork(data.role);
   const setRole = useSetMemberRole(data.family.id);
+  const { withTalk } = useAiPermission();
   const remove = useRemoveMember(data.family.id);
   const { userId, displayName, username } = member;
   const isOwner = data.role === 'owner';
@@ -99,6 +102,14 @@ function Member({
           label={t('family.joined')}
           value={shortDate(todayInSingapore(new Date(member.joinedAt)), i18n.language)}
         />
+        {canTalkTo(data, member) ? (
+          <ValueRow
+            label={t('talk.title')}
+            onPress={() =>
+              withTalk(() => router.push({ pathname: '/talk/speak', params: { userId } }))
+            }
+          />
+        ) : null}
         {username ? <ValueRow label={t('login.username')} value={`@${username}`} /> : null}
         {member.canResetPassword ? (
           <ValueRow

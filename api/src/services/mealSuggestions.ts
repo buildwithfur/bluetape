@@ -17,7 +17,7 @@ import {
   ProviderError,
   withFallback,
   type Complete,
-  type CompletionRequest,
+  type JsonRequest,
 } from '../lib/openrouter.js';
 import { targetLanguageForLocale } from '../translation/provider.js';
 import { brokenDietEntries } from './dietCheck.js';
@@ -127,7 +127,7 @@ export const mealsRequest = (
   locale: string,
   input: { diet: string[]; [field: string]: unknown },
   model = mealsModel(),
-): CompletionRequest => ({
+): JsonRequest => ({
   model,
   reasoningEffort: 'low',
   temperature: 0.8,
@@ -203,7 +203,7 @@ async function planMeals(
   { complete = completeJson, signal }: { complete?: Complete; signal?: AbortSignal } = {},
 ): Promise<SuggestedDish[]> {
   await requireAdmin(db, familyId, userId);
-  requireFeature('mealPlans', userId);
+  requireFeature('mealPlans', userId, familyId);
   const profile = await requireProfile(db, userId);
   requireAiConsent(profile);
   const { locale } = profile;

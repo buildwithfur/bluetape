@@ -613,7 +613,7 @@ export const userProfiles = pgTable(
       .default(false),
     /** When the person allowed AI; null while they have not. */
     aiConsentAt: ms('ai_consent_at'),
-    /** The permission screen they allowed it on (`AI_CONSENT_VERSION`). */
+    /** The permission screen they allowed it on (`AI_CONSENT`). */
     aiConsentVersion: integer('ai_consent_version'),
     /** When the age rule was confirmed, by them or by whoever made their login. */
     ageConfirmedAt: ms('age_confirmed_at'),
@@ -713,6 +713,22 @@ export const apiKeys = pgTable(
     uniqueIndex('api_keys_key_hash_unique').on(table.keyHash),
     index('api_keys_family_id_idx').on(table.familyId),
   ],
+);
+
+// ─── Live talk ──────────────────────────────────────────────────────
+
+/** How long each family has listened in a month. What was said is never stored. */
+export const talkUsage = pgTable(
+  'talk_usage',
+  {
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    /** `YYYY-MM`, in Singapore. */
+    month: text('month').notNull(),
+    seconds: integer('seconds').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.familyId, table.month] })],
 );
 
 // ─── Account deletion audit ─────────────────────────────────────────

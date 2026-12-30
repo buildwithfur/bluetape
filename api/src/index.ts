@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { serve } from '@hono/node-server';
+import { WebSocketServer } from 'ws';
 import { createApp } from './app.js';
 import { createClerkAdmin } from './auth/clerkAdmin.js';
 import { createClerkAuthProvider } from './auth/clerk.js';
@@ -7,6 +8,8 @@ import { createDb, pingDb } from './db/client.js';
 import { runCron } from './cron.js';
 import { loadEnv } from './env.js';
 import { createR2StorageFromEnv } from './storage/r2.js';
+import { dropDeadSockets, MAX_MESSAGE_BYTES } from './talk/sockets.js';
+import { createTalks } from './services/talks.js';
 
 const env = loadEnv();
 const { pool, db } = createDb(env.DATABASE_URL);
@@ -29,7 +32,12 @@ try {
   console.warn('R2 storage is not configured; file routes are disabled');
 }
 
+const talks = createTalks(db);
+const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
+dropDeadSockets(sockets);
+
 const app = createApp({
+  talks,
   checkDb: () => pingDb(pool),
   db,
   authProvider,
@@ -55,7 +63,7 @@ const cronTimer = setInterval(() => {
 cronTimer.unref();
 
 const server = serve(
-  { fetch: app.fetch, port: env.PORT, hostname: '0.0.0.0' },
+  { fetch: app.fetch, port: env.PORT, hostname: '0.0.0.0', websocket: { server: sockets } },
   (info) => {
     console.log(
       JSON.stringify({
@@ -78,6 +86,8 @@ function shutdown(signal: string): void {
 
   console.log(JSON.stringify({ level: 'info', msg: 'shutting_down', signal }));
   clearInterval(cronTimer);
+  // Phones reconnect by themselves, and open sockets would hold the server.
+  for (const socket of sockets.clients) socket.close(1012);
 
   server.close(() => {
     void pool

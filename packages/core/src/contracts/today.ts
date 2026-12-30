@@ -7,6 +7,7 @@ import {
 } from './common.js';
 import { featureSchema } from './features.js';
 import { profileSchema } from './profile.js';
+import type { TalkInvitation } from './talk.js';
 
 /**
  * Read-only Today surface: the `/sync` aggregate, the "upcoming" list, and
@@ -163,7 +164,10 @@ export const syncResponseSchema = z.object({
   shopping: z.array(groceryItemSchema),
 });
 
-export type SyncResponse = z.infer<typeof syncResponseSchema>;
+export type SyncResponse = z.infer<typeof syncResponseSchema> & {
+  /** Someone is talking to the caller live. */
+  talk: TalkInvitation | null;
+};
 
 const booleanQuerySchema = z
   .enum(['true', 'false', '1', '0'])

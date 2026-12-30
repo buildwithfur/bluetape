@@ -26,6 +26,7 @@ export function toProfile(row: ProfileRow): Profile {
     currentFamilyId: row.currentFamilyId,
     autoTranslateEnabled: row.autoTranslateEnabled,
     aiConsent: allowsAi(row),
+    aiConsentVersion: row.aiConsentAt === null ? null : row.aiConsentVersion,
     ageConfirmed: row.ageConfirmedAt !== null,
     username: row.username,
   };

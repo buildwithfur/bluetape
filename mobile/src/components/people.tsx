@@ -34,6 +34,8 @@ export interface Person {
   name: string;
   you: boolean;
   role: FamilyMember['role'];
+  /** The language they read in. */
+  locale: string;
   tape: Tape;
 }
 
@@ -43,6 +45,7 @@ export function toPeople(members: FamilyMember[]): Person[] {
     name: member.displayName,
     you: member.you,
     role: member.role,
+    locale: member.locale,
     tape: TAPES[index % TAPES.length] ?? PLAIN_TAPE,
   }));
 }

@@ -20,3 +20,5 @@ export * from './meals.js';
 export * from './files.js';
 
 export * from './translations.js';
+
+export * from './talk.js';

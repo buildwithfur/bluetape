@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read</title>
+<style>
+body{margin:0;background:#fff;color:#0C1A30;font-family:system-ui,"Noto Sans Myanmar","Myanmar Sangam MN",sans-serif}
+header{position:sticky;top:0;background:#fff;padding:14px 20px;display:flex;gap:10px;align-items:center;border-bottom:1px solid #E3E6EC}
+#state{background:#E3E6EC;padding:6px 12px;font-weight:600}#state.on{background:#1565E0;color:#fff}
+button{margin-left:auto;font:600 16px system-ui;padding:10px 14px;min-height:44px;border:1px solid #0C1A30;background:#fff;border-radius:8px}
+main{padding:20px;font-size:28px;line-height:1.7}p{margin:0 0 18px;overflow-wrap:anywhere}.live{color:#1565E0}
+</style>
+<header><span id="state">…</span><button id="lang"></button></header><main id="list" aria-live="polite"></main>
+<script>
+const names={my:'မြန်မာ',id:'Indonesia'},q=new URLSearchParams(location.search);let lang=names[q.get('lang')]?q.get('lang'):'my',all=new Map(),on=false,up=false;
+const list=document.getElementById('list'),state=document.getElementById('state'),btn=document.getElementById('lang');
+function draw(){btn.textContent=names[lang];state.textContent=!up?'Reconnecting':on?'Listening':'Stopped';state.className=up&&on?'on':'';
+ list.replaceChildren(...[...all.values()].filter(s=>s.tr[lang]).map(s=>{const p=document.createElement('p');p.lang=lang;const done=s.ready[lang];p.textContent=s.tr[lang]+(done?'':' …');if(!done)p.className='live';return p}));
+ scrollTo(0,document.body.scrollHeight)}
+btn.onclick=()=>{lang=lang==='my'?'id':'my';draw()};
+function join(){const w=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/watch');
+ w.onopen=()=>{up=true;draw()};w.onclose=()=>{up=false;draw();setTimeout(join,1000)};
+ w.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='all'){all=new Map(m.sentences.map(s=>[s.n,s]));on=m.on}else if(m.type==='listening')on=m.on;else{const o=all.get(m.s.n);if(!o||m.s.rev>=o.rev)all.set(m.s.n,m.s)}draw()}}
+draw();join();
+</script></html>
