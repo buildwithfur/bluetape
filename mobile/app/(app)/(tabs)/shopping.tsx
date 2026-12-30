@@ -37,6 +37,7 @@ import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { ITEM_ICONS } from '../../../src/itemIconDrawings';
 import { useLinkedText } from '../../../src/linkedText';
+import { useOnPhone } from '../../../src/onPhone/OnPhone';
 import { usePictures, type Picture } from '../../../src/pictures';
 import { useReadGroceries, type ReadGrocery } from '../../../src/reading';
 import { inListOrder, mayDelete } from '../../../src/shopping';
@@ -180,6 +181,7 @@ export default function ShoppingScreen() {
   const [asideId, setAsideId] = useState<string | null>(null);
   const router = useRouter();
   const room = useBarRoom();
+  const onPhone = useOnPhone();
   const undoable = useUndoable().length > 0;
   const pictures = usePictures();
   const [countingId, setCountingId] = useState<string | null>(null);
@@ -340,14 +342,17 @@ export default function ShoppingScreen() {
   return (
     <SafeAreaView edges={['top']} style={ui.screen}>
       <PageHeader title={t('nav.shopping')} />
-      <Segments
-        options={[
-          { value: 'buy', label: `${t('shopping.tabBuy')} ${toBuy}` },
-          { value: 'home', label: t('shopping.atHome') },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
+      {/* What is at home only matters to recipes, which come with an account. */}
+      {onPhone ? null : (
+        <Segments
+          options={[
+            { value: 'buy', label: `${t('shopping.tabBuy')} ${toBuy}` },
+            { value: 'home', label: t('shopping.atHome') },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      )}
       {tab === 'home' ? <PantryList room={room + (undoable ? UNDO_ROOM : 0)} /> : toBuyList}
       <UndoBar />
     </SafeAreaView>

@@ -117,7 +117,7 @@ function useKeyboardOpen() {
   return open;
 }
 
-/** The four tabs on a bar that floats over the list, and the button that adds a task beside it. */
+/** The tabs on a bar that floats over the list, and the button that adds a task beside it. */
 export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const { t } = useTranslation();
   const router = useRouter();

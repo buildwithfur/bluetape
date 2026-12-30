@@ -16,6 +16,7 @@ import {
 import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
 import { useDayView } from '../dayView';
 import { useLinkedText } from '../linkedText';
+import { useOnPhone } from '../onPhone/OnPhone';
 import { useScheduleText } from '../schedule';
 import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
@@ -66,6 +67,7 @@ export function TaskForm({
   const saveWork = useSaveWork();
   const scheduleText = useScheduleText();
   const today = todayInSingapore();
+  const onPhone = useOnPhone();
 
   const title = useLinkedText(item?.storedTitle ?? '', 200);
   const note = useLinkedText(item?.note ?? '', 4000);
@@ -174,56 +176,58 @@ export function TaskForm({
 
         {asking ? null : (
           <>
-            <Group label={t('task.who')}>
-              <View style={styles.people}>
-                {who.map((person) => {
-                  const selected = person.userId === assigneeId;
-                  return (
+            {onPhone ? null : (
+              <Group label={t('task.who')}>
+                <View style={styles.people}>
+                  {who.map((person) => {
+                    const selected = person.userId === assigneeId;
+                    return (
+                      <Pressable
+                        key={person.userId ?? 'nobody'}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={person.name}
+                        onPress={() => pick(person.userId)}
+                        style={[styles.person, cell, selected && styles.personSelected]}
+                      >
+                        <RollAvatar
+                          label={person.label}
+                          tape={person.tape}
+                          waiting={person.waiting}
+                          size={42}
+                        />
+                        <PersonName name={person.name} shrink style={styles.personName} />
+                      </Pressable>
+                    );
+                  })}
+                  {runsFamily ? (
                     <Pressable
-                      key={person.userId ?? 'nobody'}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={person.name}
-                      onPress={() => pick(person.userId)}
-                      style={[styles.person, cell, selected && styles.personSelected]}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('family.add')}
+                      accessibilityState={{ expanded: adding }}
+                      onPress={() => {
+                        newPerson.clear();
+                        setAdding(!adding);
+                      }}
+                      style={[styles.person, cell]}
                     >
-                      <RollAvatar
-                        label={person.label}
-                        tape={person.tape}
-                        waiting={person.waiting}
-                        size={42}
-                      />
-                      <PersonName name={person.name} shrink style={styles.personName} />
+                      <View style={styles.plus}>
+                        <LineIcon name="add" />
+                      </View>
+                      <PersonName name={t('action.add')} shrink style={styles.personName} />
                     </Pressable>
-                  );
-                })}
-                {runsFamily ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('family.add')}
-                    accessibilityState={{ expanded: adding }}
-                    onPress={() => {
-                      newPerson.clear();
-                      setAdding(!adding);
-                    }}
-                    style={[styles.person, cell]}
-                  >
-                    <View style={styles.plus}>
-                      <LineIcon name="add" />
-                    </View>
-                    <PersonName name={t('action.add')} shrink style={styles.personName} />
-                  </Pressable>
+                  ) : null}
+                </View>
+                {adding ? (
+                  <NameLine
+                    {...newPerson.line}
+                    action={t('action.add')}
+                    autoFocus
+                    onSubmit={(name) => void addPerson(name)}
+                  />
                 ) : null}
-              </View>
-              {adding ? (
-                <NameLine
-                  {...newPerson.line}
-                  action={t('action.add')}
-                  autoFocus
-                  onSubmit={(name) => void addPerson(name)}
-                />
-              ) : null}
-            </Group>
+              </Group>
+            )}
 
             <Group
               label={t('task.day')}
