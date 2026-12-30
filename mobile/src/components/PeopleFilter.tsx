@@ -1,9 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
-import { Text } from './Text';
 import { EVERYONE, NOBODY } from '../dayView';
 import { colors, fonts } from '../theme';
 import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { PersonName } from './PersonName';
 
 const EDGE = 14;
 /** Five fit across the screen; more scroll. */
@@ -54,15 +54,7 @@ export function PeopleFilter({
             style={[styles.person, { width: (width - EDGE * 2) / ACROSS }, on && styles.on]}
           >
             <RollAvatar label={option.label} tape={option.tape} size={40} />
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-              maxFontSizeMultiplier={1.6}
-              style={styles.name}
-            >
-              {option.name}
-            </Text>
+            <PersonName name={option.name} style={styles.name} />
           </Pressable>
         );
       })}
@@ -76,9 +68,10 @@ const styles = StyleSheet.create({
   person: {
     minHeight: 74,
     paddingHorizontal: 4,
+    paddingVertical: 6,
     borderRadius: 16,
+    // From the top, so that the rolls line up when some names are taller.
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 4,
   },
   on: { backgroundColor: colors.border },
