@@ -10,7 +10,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { TextInput } from '../../../src/components/TextInput';
 import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
@@ -37,6 +36,7 @@ import { RowPicture } from '../../../src/components/ThingPicture';
 import { UndoBar } from '../../../src/components/UndoBar';
 import { CheckCircle, PageHeader, StateView, Stepper, ui } from '../../../src/components/ui';
 import { ITEM_ICONS } from '../../../src/itemIconDrawings';
+import { useLargeText } from '../../../src/largeText';
 import { useLinkedText } from '../../../src/linkedText';
 import { useOnPhone } from '../../../src/onPhone/OnPhone';
 import { usePictures, type Picture } from '../../../src/pictures';
@@ -94,6 +94,17 @@ function ItemRow({
   const drop = () => onDelete({ id: item.id, name, bought });
   const count = groceryCount(item);
   const about = [original, grocerySize(item)].filter(Boolean).join(' · ');
+  // Beside very large words it would leave no room for the name.
+  const large = useLargeText();
+  const stepper = (
+    <Stepper
+      value={count}
+      name={name}
+      min={1}
+      max={MAX_GROCERY_COUNT}
+      onChange={(delta) => adjust.mutate({ id: item.id, delta })}
+    />
+  );
   const failure = notDeleted
     ? t('shopping.deleteFailed')
     : toggleBought.isError || adjust.isError
@@ -150,16 +161,11 @@ function ItemRow({
             >
               <Text style={styles.count}>{count}</Text>
             </Pressable>
-          ) : (
-            <Stepper
-              value={count}
-              name={name}
-              min={1}
-              max={MAX_GROCERY_COUNT}
-              onChange={(delta) => adjust.mutate({ id: item.id, delta })}
-            />
+          ) : large ? null : (
+            stepper
           )}
         </View>
+        {counting && !bought && large ? <View style={styles.countBelow}>{stepper}</View> : null}
         {failure ? (
           <Text accessibilityRole="alert" style={styles.failure}>
             {failure}
@@ -400,6 +406,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.backgroundAlt,
   },
+  countBelow: { alignItems: 'flex-end', paddingHorizontal: spacing.page, paddingBottom: 12 },
   countBought: { minWidth: 44, marginRight: -4, color: colors.textSecondary },
   count: {
     textAlign: 'center',
