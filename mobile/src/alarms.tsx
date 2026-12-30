@@ -15,7 +15,14 @@ import { remindersOf } from './alarm';
 import { useSync } from './api';
 import { dayItems } from './day';
 import { askAlarms, askFullScreen } from './familyAlarm';
-import { NOTICE_CHANNEL, readPermissions, registerPhone, type PhonePermissions } from './phone';
+import {
+  isNewToken,
+  NOTICE_CHANNEL,
+  readPermissions,
+  registerPhone,
+  stay,
+  type PhonePermissions,
+} from './phone';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -66,9 +73,12 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const now = await readPermissions();
     setPermissions(now);
-    await registerPhone(now);
     // Without a connection the phone keeps what it has. Opening the app tries again.
+    await registerPhone(now);
   }, []);
+
+  // Declared before the first refresh: someone has signed in.
+  useEffect(stay, []);
 
   const reminders = sync.data
     ? remindersOf(dayItems(sync.data), sync.data.profile.userId)
@@ -82,7 +92,9 @@ export function AlarmsProvider({ children }: { children: ReactNode }) {
     const state = AppState.addEventListener('change', (next) => {
       if (next === 'active') again();
     });
-    const token = Notifications.addPushTokenListener(again);
+    const token = Notifications.addPushTokenListener(({ data }) => {
+      if (isNewToken(data)) again();
+    });
     return () => {
       state.remove();
       token.remove();

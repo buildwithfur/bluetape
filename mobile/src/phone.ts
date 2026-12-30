@@ -20,10 +20,18 @@ export async function readPermissions(): Promise<PhonePermissions> {
   return { ...rings, notifications: granted };
 }
 
+let lastToken: string | null = null;
+
+/** Asking for the token announces it again, so only a different one is news. */
+export const isNewToken = (token: unknown): boolean => String(token) !== lastToken;
+
 /** Null when there is none to be had, such as on a simulator. */
 async function pushToken(): Promise<string | null> {
   const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), TIME_LIMIT_MS));
-  const token = Notifications.getDevicePushTokenAsync().then(({ data }) => String(data));
+  const token = Notifications.getDevicePushTokenAsync().then(({ data }) => {
+    lastToken = String(data);
+    return lastToken;
+  });
   return Promise.race([token.catch(() => null), late]);
 }
 
@@ -35,9 +43,16 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   return turn;
 }
 
+/** Set while someone signs out, when a refresh would bring their alarms back. */
+let leaving = false;
+export const stay = () => {
+  leaving = false;
+};
+
 /** Tells the server about this phone, and puts the alarms it should hold on it. */
 export const registerPhone = (permissions: PhonePermissions) =>
   inTurn(async () => {
+    if (leaving) return;
     const input: RegisterPhoneInput = {
       key: await connect(apiBaseUrl),
       platform: Platform.OS === 'ios' ? 'ios' : 'android',
@@ -50,8 +65,9 @@ export const registerPhone = (permissions: PhonePermissions) =>
   });
 
 /** Takes this person's alarms off the phone. Without a connection, the server finds out by itself. */
-export const forgetPhone = () =>
-  inTurn(async () => {
+export const forgetPhone = () => {
+  leaving = true;
+  return inTurn(async () => {
     const key = await connect(apiBaseUrl);
     await clear();
     const stop = new AbortController();
@@ -64,3 +80,4 @@ export const forgetPhone = () =>
       .catch(() => undefined)
       .finally(() => clearTimeout(timer));
   });
+};

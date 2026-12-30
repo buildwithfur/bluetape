@@ -2,7 +2,7 @@ import { useAuth, useClerk } from '@clerk/expo';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
 import { setApiTokenGetter } from './api';
-import { forgetPhone } from './phone';
+import { forgetPhone, stay } from './phone';
 
 /** Bridges Clerk's hook-only `getToken` into the non-React API client. */
 export function ApiTokenBridge() {
@@ -24,7 +24,12 @@ export function useSignOut(): () => Promise<void> {
   return async () => {
     queryClient.clear();
     await forgetPhone().catch(() => undefined);
-    await signOut();
+    try {
+      await signOut();
+    } catch (error) {
+      stay();
+      throw error;
+    }
   };
 }
 
