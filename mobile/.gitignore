@@ -11,3 +11,4 @@ web-build
 /ios
 /android
 /modules/on-phone-speech/model
+/modules/*/android/build
