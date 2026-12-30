@@ -147,7 +147,9 @@ export function PillButton({
       ) : (
         <>
           {icon}
-          <Text style={[styles.pillText, { color: textColor }]}>{label}</Text>
+          <Text maxFontSizeMultiplier={1.5} style={[styles.pillText, { color: textColor }]}>
+            {label}
+          </Text>
         </>
       )}
     </Pressable>
@@ -175,6 +177,7 @@ export function SmallButton({
     >
       {icon}
       <Text
+        maxFontSizeMultiplier={1.5}
         style={[
           styles.smallText,
           tone === 'accent' && { color: colors.textOnAccent },

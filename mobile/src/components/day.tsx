@@ -117,7 +117,9 @@ export function PersonSection({
           <Text numberOfLines={1} style={[styles.person, { color: tape.on }]}>
             {name}
           </Text>
-          <Text style={[styles.aside, { color: tape.on }]}>{aside}</Text>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.aside, { color: tape.on }]}>
+            {aside}
+          </Text>
         </Tape>
       </Pressable>
       {folded ? null : children}
