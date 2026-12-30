@@ -21,12 +21,15 @@
   --bt-ink-700: #173c68;
   --bt-text-primary: #171a20;
   --bt-text-secondary: #5a5660;
-  --bt-text-tertiary: #8a7e6a;
+  --bt-text-tertiary: #756a58;
   --bt-text-disabled: #c9c0ae;
   --bt-text-on-accent: #ffffff;
 
   /* Brand accent — orange (restrained) */
   --bt-accent: #e3751b;
+  --bt-accent-text: #a34b0b;
+  --bt-accent-strong: #b7560f;
+  --bt-accent-strong-hover: #9a460a;
   --bt-accent-hover: #cc6412;
   --bt-accent-soft: #f7c99d;
   --bt-accent-bg: #fff7ef;

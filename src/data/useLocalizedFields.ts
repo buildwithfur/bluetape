@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
-import { useMutation, useQuery } from 'convex/react'
-import { api } from '@convex/_generated/api'
-import type { Id } from '@convex/_generated/dataModel'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import type { Id } from '@/data/hooks'
 import { useCurrentProfile } from '@/data/hooks'
+import { apiClient } from '@/data/api'
 import { isSupportedLocale, type SupportedLocale } from '@/i18n'
 
 export type LocalizedField =
@@ -15,14 +15,37 @@ export type LocalizedField =
   | { entityType: 'recipeStep'; entityId: Id<'recipeSteps'>; field: 'text'; source: string }
 
 export type LocalizedTaskField = Extract<LocalizedField, { entityType: 'task' }>
-type TranslationRef =
-  | { entityType: 'task'; entityId: Id<'tasks'>; field: 'title' | 'note' }
-  | { entityType: 'routine'; entityId: Id<'routines'>; field: 'title' | 'description' }
-  | { entityType: 'page'; entityId: Id<'pages'>; field: 'title' | 'content' | 'location' }
-  | { entityType: 'groceryItem'; entityId: Id<'groceryItems'>; field: 'name' }
-  | { entityType: 'recipe'; entityId: Id<'recipes'>; field: 'title' | 'notes' }
-  | { entityType: 'recipeIngredient'; entityId: Id<'recipeIngredients'>; field: 'text' }
-  | { entityType: 'recipeStep'; entityId: Id<'recipeSteps'>; field: 'text' }
+
+type TranslationRef = {
+  entityType: LocalizedField['entityType']
+  entityId: string
+  field: LocalizedField['field']
+}
+
+interface TranslationResult {
+  entityType: LocalizedField['entityType']
+  entityId: string
+  field: LocalizedField['field']
+  state: 'ready' | 'missing' | 'failed' | 'source_is_target'
+  translatedText?: string
+  retryAfter?: number
+}
+
+interface TranslationReadResponse {
+  enabled: boolean
+  results: TranslationResult[]
+}
+
+interface TranslationActivityResponse {
+  enabled: boolean
+  pending: boolean
+  counts: {
+    pending: number
+    ready: number
+    failed: number
+    sourceIsTarget: number
+  }
+}
 
 function fieldKey(field: Pick<LocalizedField, 'entityType' | 'entityId' | 'field'>) {
   return `${field.entityType}:${field.entityId}:${field.field}`
@@ -30,29 +53,53 @@ function fieldKey(field: Pick<LocalizedField, 'entityType' | 'entityId' | 'field
 
 export function useLocalizedFields(fields: LocalizedField[], targetLocale?: SupportedLocale) {
   const profile = useCurrentProfile()
-  const locale = targetLocale ?? (profile?.locale && isSupportedLocale(profile.locale) ? profile.locale : undefined)
+  const locale =
+    targetLocale ??
+    (profile?.locale && isSupportedLocale(profile.locale) ? profile.locale : undefined)
   const enabled = profile?.autoTranslateEnabled === true && locale !== undefined
   const stableKey = fields
     .map((item) => `${fieldKey(item)}:${item.source}`)
     .join('\u0000')
   const refs = useMemo(
-    () => fields.map(({ entityType, entityId, field }) => ({ entityType, entityId, field })) as TranslationRef[],
+    () =>
+      fields.map(({ entityType, entityId, field }) => ({
+        entityType,
+        entityId,
+        field,
+      })) as TranslationRef[],
     // Source participates in identity so an edit immediately refreshes display.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [stableKey],
   )
-  const response = useQuery(
-    api.translations.getForFields,
-    enabled && locale && refs.length > 0 ? { fields: refs, targetLocale: locale } : 'skip',
-  )
-  const ensure = useMutation(api.translations.ensureForFields)
+
+  const query = useQuery({
+    queryKey: ['translations', 'read', locale, stableKey],
+    queryFn: () =>
+      apiClient.post<TranslationReadResponse>('/api/v1/translations/read', {
+        fields: refs,
+        targetLocale: locale,
+      }),
+    enabled: enabled && locale !== undefined && refs.length > 0,
+    staleTime: 15_000,
+  })
+
+  const request = useMutation({
+    mutationFn: () =>
+      apiClient.post<{ enabled: boolean; accepted: TranslationRef[] }>(
+        '/api/v1/translations/request',
+        { fields: refs, targetLocale: locale },
+      ),
+  })
+  const response = query.data
   const hasMissingTranslation = response?.results.some(
     (result) => result.state === 'missing',
   )
   const nextRetryAfter = response?.results.reduce<number | undefined>(
     (earliest, result) => {
       if (result.state !== 'failed' || !result.retryAfter) return earliest
-      return earliest === undefined ? result.retryAfter : Math.min(earliest, result.retryAfter)
+      return earliest === undefined
+        ? result.retryAfter
+        : Math.min(earliest, result.retryAfter)
     },
     undefined,
   )
@@ -60,15 +107,17 @@ export function useLocalizedFields(fields: LocalizedField[], targetLocale?: Supp
   useEffect(() => {
     if (!enabled || refs.length === 0) return
     if (hasMissingTranslation) {
-      void ensure({ fields: refs, targetLocale: locale }).catch(() => undefined)
+      request.mutate()
       return
     }
     if (!nextRetryAfter) return
     const timeout = window.setTimeout(() => {
-      void ensure({ fields: refs, targetLocale: locale }).catch(() => undefined)
+      request.mutate()
     }, Math.max(0, nextRetryAfter - Date.now()) + 50)
     return () => window.clearTimeout(timeout)
-  }, [enabled, ensure, hasMissingTranslation, locale, nextRetryAfter, refs])
+    // Mutation identity is stable per render; refs are captured by mutationFn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, hasMissingTranslation, locale, nextRetryAfter, stableKey])
 
   const results = new Map(
     response?.results.map((result) => [fieldKey(result), result]),
@@ -77,7 +126,7 @@ export function useLocalizedFields(fields: LocalizedField[], targetLocale?: Supp
   return {
     enabled,
     /** The cache is still loading, but source text is shown immediately. */
-    isLoading: enabled && refs.length > 0 && response === undefined,
+    isLoading: enabled && refs.length > 0 && query.isPending,
     textFor(field: LocalizedField) {
       const result = results.get(fieldKey(field))
       return result?.state === 'ready' && result.translatedText
@@ -94,7 +143,17 @@ export function useLocalizedFields(fields: LocalizedField[], targetLocale?: Supp
 export function useTranslationActivity() {
   const profile = useCurrentProfile()
   const enabled = profile?.autoTranslateEnabled === true
-  return useQuery(api.translations.getActivity, enabled ? {} : 'skip')
+  const query = useQuery({
+    queryKey: ['translations', 'activity', profile?.locale],
+    queryFn: () =>
+      apiClient.get<TranslationActivityResponse>('/api/v1/translations/activity', {
+        query: { targetLocale: profile?.locale },
+      }),
+    enabled,
+    refetchInterval: 2000,
+    refetchIntervalInBackground: false,
+  })
+  return query.data
 }
 
 /** Compatibility wrapper for the task screens shipped before recipes. */

@@ -1,0 +1,36 @@
+# Keep the Docker build context small and free of host-built artefacts.
+.git
+.github
+.gitignore
+.DS_Store
+**/.DS_Store
+
+# Dependencies and build output are produced inside the image.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+
+# Local configuration and secrets (never send these to the daemon).
+.env
+.env.*
+!.env.example
+*.local
+
+# Other deployables / frozen code that the API image does not need.
+# NOTE: `worker/` must stay in the context — the repo-root .dockerignore also
+# applies to the separate recipe-worker build (worker/Dockerfile).
+convex
+mobile
+android
+ios
+docs
+
+# Local tooling noise.
+.agents
+.claude
+.conductor
+.oxlintrc.json
+vitest.config.ts
+coverage
+logs
+*.log

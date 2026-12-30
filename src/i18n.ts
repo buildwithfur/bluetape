@@ -6,7 +6,7 @@ import id from './locales/id.json'
 import {
   SUPPORTED_LOCALES,
   type SupportedLocale,
-} from '@convex/supportedLocales'
+} from './lib/supportedLocales'
 
 const resources = {
   en: { translation: en },
@@ -14,7 +14,7 @@ const resources = {
   id: { translation: id },
 } as const satisfies Record<SupportedLocale, { translation: Record<string, string> }>
 
-export type { SupportedLocale } from '@convex/supportedLocales'
+export type { SupportedLocale } from './lib/supportedLocales'
 export const supportedLocales = SUPPORTED_LOCALES
 
 const languageDetails: Record<SupportedLocale, { flag: string; nativeName: string }> = {

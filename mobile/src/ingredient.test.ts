@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { commonIngredient, readIngredient, readLine } from './ingredient';
+
+const read = (line: string) => {
+  const { name, amount } = readIngredient(line);
+  return [amount, name];
+};
+
+describe('readIngredient', () => {
+  it.each([
+    ['400 ml coconut milk', '400 ml', 'Coconut milk'],
+    ['600g chicken thighs, diced', '600g', 'Chicken thighs, diced'],
+    ['200g/7oz plain flour', '200g/7oz', 'Plain flour'],
+    ['1 1/2 cups of rice', '1 1/2 cups', 'Rice'],
+    ['1½ tsp salt', '1½ tsp', 'Salt'],
+    ['2-3 cloves garlic, minced', '2-3 cloves', 'Garlic, minced'],
+    ['1 x 400g tin chopped tomatoes', '1 x 400g tin', 'Chopped tomatoes'],
+    ['3 potatoes', '3', 'Potatoes'],
+    ['2 large eggs', '2', 'Large eggs'],
+    ['2 batang serai', '2 batang', 'Serai'],
+    ['3 siung bawang putih, cincang', '3 siung', 'Bawang putih, cincang'],
+    ['Chicken thighs, 600 g', '600 g', 'Chicken thighs'],
+    ['Potatoes, 3', '3', 'Potatoes'],
+    ['ကြက်သား ၃၀၀ ဂရမ်', '၃၀၀ ဂရမ်', 'ကြက်သား'],
+    ['ကြက်ဥ ၃ လုံး', '၃ လုံး', 'ကြက်ဥ'],
+  ])('takes %s apart', (line, amount, name) => {
+    expect(read(line)).toEqual([amount, name]);
+  });
+
+  it.each(['Salt to taste', '5 spice powder', '3 in 1 coffee', '00 flour', '7up', '100% cocoa', '鸡腿肉 600 克', '2 cloves'])(
+    'leaves %s whole',
+    (line) => expect(read(line)).toEqual([null, line]),
+  );
+});
+
+describe('commonIngredient', () => {
+  it('looks past how it is cut', () => {
+    expect(commonIngredient('Garlic, minced')?.id).toBe('garlic');
+    expect(commonIngredient('Finely chopped onion')?.id).toBe('onion');
+    expect(commonIngredient('Salt to taste')?.id).toBe('salt');
+  });
+
+  it('never guesses', () => {
+    expect(commonIngredient('Almond milk')).toBeNull();
+    expect(commonIngredient('Milk chocolate, chopped')).toBeNull();
+  });
+});
+
+describe('readLine', () => {
+  const line = { savedIn: 'en', reader: 'id' };
+
+  it('names a common item in the reader’s language before anything is translated', () => {
+    const saved = '400 ml coconut milk, warm';
+    expect(readLine({ ...line, shown: saved, saved })).toEqual({
+      name: 'Santan',
+      amount: '400 ml',
+      original: 'Coconut milk, warm',
+    });
+  });
+
+  it('keeps "to taste" in the saved wording', () => {
+    const saved = 'Salt to taste';
+    expect(readLine({ ...line, shown: saved, saved })).toMatchObject({
+      name: 'Garam',
+      original: saved,
+    });
+  });
+
+  it('shows the saved wording under a translation', () => {
+    expect(readLine({ ...line, shown: '2 batang serai', saved: '2 stalks lemongrass' })).toEqual({
+      name: 'Serai',
+      amount: '2 batang',
+      original: 'Lemongrass',
+    });
+  });
+
+  it('shows one name to someone who reads the saved language', () => {
+    const saved = '3 potatoes';
+    expect(readLine({ savedIn: 'en', reader: 'en', shown: saved, saved }).original).toBeNull();
+  });
+});

@@ -96,6 +96,8 @@ export default function RoutineView() {
 
   const schedule = routine.frequency === 'daily'
     ? t('routine.daily')
+    : routine.frequency === 'weekdays'
+    ? t('routine.weekdays')
     : routine.frequency === 'weekly'
       ? t('routine.everyWeekday', { day: weekdayName(routine.dayOfWeek ?? 1) })
       : t('routine.nthMonthly', { n: routine.dayOfMonth ?? 1 })

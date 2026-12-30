@@ -23,7 +23,7 @@ import { useOptionalSearchPalette } from './SearchContext'
 import { todayLabel } from '@/lib/date'
 import { useCurrentRole, useNavigationWarmup } from '@/data/hooks'
 import { useTranslationActivity } from '@/data/useLocalizedFields'
-import { useAuthActions } from '@convex-dev/auth/react'
+import { useAuthActions } from '@/auth/AuthProvider'
 
 /** Per PLAN.md §6.9: 5-tab bottom bar on mobile (Tasks · Notes · Recipes · Shopping · More),
  * left rail on desktop (≥768px). Search opens as a modal from the top bar — no tab. */

@@ -23,7 +23,7 @@ import {
 import { recordPath } from '@/lib/record-route'
 import { groceryCount } from '@/lib/shopping'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
-import type { Doc, Id } from '@convex/_generated/dataModel'
+import type { Doc, Id } from '@/data/types'
 
 const MOBILE_QUERY = '(max-width: 767px)'
 const SWIPE_REVEAL_WIDTH = 96

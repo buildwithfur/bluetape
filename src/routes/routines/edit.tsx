@@ -110,8 +110,8 @@ export default function RoutineEdit() {
 
           <fieldset>
             <legend className="label-caps text-text-tertiary mb-2">{t('routine.field.frequency')}</legend>
-            <div className="grid grid-cols-3 gap-2">
-              {(['daily', 'weekly', 'monthly'] as const).map((f) => (
+            <div className="grid grid-cols-2 gap-2">
+              {(['daily', 'weekdays', 'weekly', 'monthly'] as const).map((f) => (
                 <button
                   key={f}
                   type="button"

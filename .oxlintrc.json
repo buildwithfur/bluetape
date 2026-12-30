@@ -3,6 +3,31 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["mobile/**/*.tsx"],
+      "excludeFiles": ["mobile/src/components/Text.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-native",
+                "importNames": ["Text"],
+                "message": "Use mobile/src/components/Text, which gives Burmese its room."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -29,7 +29,7 @@ import { formatInSG } from '@/lib/date'
 import { pagePath } from '@/lib/record-route'
 import { wikiAuthoringText } from '@/lib/wiki'
 import type { PageType } from '@/types'
-import type { Id } from '@convex/_generated/dataModel'
+import type { Id } from '@/data/types'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
 
 export default function PageView({ recordType }: { recordType?: PageType }) {

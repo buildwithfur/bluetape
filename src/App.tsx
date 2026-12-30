@@ -1,8 +1,5 @@
-import { useConvexAuth } from '@convex-dev/auth/react'
-import { useQuery } from 'convex/react'
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
-import { api } from '../convex/_generated/api'
 import { AppShell } from '@/components/AppShell'
 import { SearchProvider, CreatePageProvider } from '@/components/SearchContext'
 import { SearchPalette } from '@/routes/search'
@@ -30,6 +27,8 @@ import RecipeImport from '@/routes/recipes/import'
 import RecipeView from '@/routes/recipes/view'
 import RecipeEdit from '@/routes/recipes/edit'
 import i18n, { isSupportedLocale } from '@/i18n'
+import { useMyFamilies, useCurrentProfile } from '@/data/hooks'
+import { useSession } from '@/auth/AuthProvider'
 
 function Splash() {
   const { t } = useTranslation()
@@ -51,7 +50,7 @@ function Splash() {
 
 /** Wraps app routes in the shell, but only once a family is active. */
 function AppShellGuard() {
-  const families = useQuery(api.families.listMine, {})
+  const families = useMyFamilies()
   if (families === undefined) return <Splash />
   if (families.length === 0) return <FamilySetup />
   return (
@@ -65,21 +64,22 @@ function AppShellGuard() {
  *  the previous route's scroll offset. */
 function ScrollToTop() {
   const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
   return null
 }
 
 export default function App() {
-  const { isLoading: authLoading, isAuthenticated } = useConvexAuth()
-  // Fetch profile only once authenticated, so getMe (which throws raw) never
-  // fires without a token.
-  const profile = useQuery(
-    api.userProfiles.getMe,
-    isAuthenticated ? {} : 'skip',
-  )
+  const { isLoading: authLoading, isAuthenticated } = useSession()
+  const profile = useCurrentProfile()
 
   useEffect(() => {
-    if (profile && isSupportedLocale(profile.locale) && i18n.resolvedLanguage !== profile.locale) {
+    if (
+      profile &&
+      isSupportedLocale(profile.locale) &&
+      i18n.resolvedLanguage !== profile.locale
+    ) {
       void i18n.changeLanguage(profile.locale)
     }
   }, [profile])

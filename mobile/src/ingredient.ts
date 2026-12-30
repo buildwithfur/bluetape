@@ -1,0 +1,91 @@
+import { commonItemNamed, commonNameFor, type CommonItem } from '@bluetape/core/items';
+
+const DIGITS = '0-9၀-၉';
+const NUMBER = `(?:(?!0[${DIGITS}])[${DIGITS}]+(?:[.,/][${DIGITS}]+)?(?:\\s?[½⅓⅔¼¾⅛]|\\s[1-9]/[1-9])?|[½⅓⅔¼¾⅛])`;
+const SEVERAL = `(?:about |around |sekitar |±\\s?|~\\s?)?${NUMBER}(?:\\s?(?:-|–|to|sampai)\\s?${NUMBER})?`;
+
+/** Longer words first where one starts another. */
+const UNITS = [
+  // Weight and volume.
+  'kilograms?|kilogram|kgs?|kg|milligrams?|mg|grams?|gram|gr|gm|g|millilit(?:er|re)s?|mililiter|ml|cl|dl|lit(?:er|re)s?|liter|l|ounces?|oz|pounds?|lbs?|pints?|quarts?',
+  // Spoons and cups.
+  'tablespoons?|tbsps?|tbs|teaspoons?|tsps?|cups?|sendok makan|sdm|sendok teh|sdt|sendok|cangkir|gelas',
+  // By the piece or the pack.
+  'pieces?|pcs?|cloves?|stalks?|sticks?|sprigs?|slices?|heads?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|knobs?|sheets?|cans?|tins?|jars?|bottles?|packets?|packs?|bags?|box(?:es)?',
+  'batang|siung|butir|buah|lembar|helai|ikat|ekor|potong|iris|ruas|genggam|jumput|bungkus|kaleng|botol|papan|biji|ons',
+  'ကီလိုဂရမ်|ကီလို|ဂရမ်|မီလီလီတာ|လီတာ|အောင်စ|ကျပ်သား|ပိဿာ',
+  'စားပွဲတင်ဇွန်း|ထမင်းစားဇွန်း|လက်ဖက်ရည်ဇွန်း|ဇွန်း|ခွက်',
+  'လုံး|တက်|ချောင်း|မွှာ|စည်း|ရွက်|ခု|ဘူး|ပုလင်း|ထုပ်',
+].join('|');
+const UNIT = `(?:${UNITS})(?![\\p{L}\\p{M}])\\.?`;
+const MEASURE = `${SEVERAL}\\s?${UNIT}`;
+/** "400 g", "200g/7oz", "1 x 400 ml can", "2 cans (400 ml)". */
+const AMOUNT = `(?:${NUMBER}\\s?[x×]\\s?)?${MEASURE}(?:\\s?/\\s?${MEASURE})?(?:\\s${UNIT})?(?:\\s?\\(${MEASURE}\\))?`;
+
+const FIRST = new RegExp(`^(${AMOUNT})\\s+(?:of\\s+)?(.+)$`, 'iu');
+const FIRST_COUNT = new RegExp(`^(${SEVERAL})\\s+(?!in\\b|spices?\\b|${UNIT}$)(\\p{L}.+)$`, 'iu');
+const LAST = new RegExp(`^(.+?)(?:\\s*[,:–-])?\\s+(${AMOUNT})$`, 'iu');
+const LAST_COUNT = new RegExp(`^(.+?)\\s*[,:]\\s*(${SEVERAL})$`, 'iu');
+
+export interface Ingredient {
+  name: string;
+  /** Null when the line has none, or none that can be told apart for certain. */
+  amount: string | null;
+}
+
+/** Takes "400 ml coconut milk" or "Coconut milk, 400 ml" apart. No word is ever dropped but "of". */
+export function readIngredient(line: string): Ingredient {
+  const text = line.trim();
+  const first = FIRST.exec(text) ?? FIRST_COUNT.exec(text);
+  const last = first ? null : (LAST.exec(text) ?? LAST_COUNT.exec(text));
+  const [name, amount] = first ? [first[2]!, first[1]!] : last ? [last[1]!, last[2]!] : [text, null];
+  return { name: name.charAt(0).toUpperCase() + name.slice(1), amount };
+}
+
+/** How it is cut or cleaned, which doesn't change what it is. */
+const PREPARED =
+  /\b(?:(?:finely|roughly|thinly|freshly)\s+)?(?:chopped|sliced|diced|minced|grated|peeled|boneless|skinless|to taste|cincang|iris|secukupnya)\b/gi;
+
+/** The part of an ingredient that names a common item. */
+function commonPart(name: string): string | undefined {
+  const alone = name.replace(/\s*[,(].*$/u, '');
+  return [name, alone, alone.replace(PREPARED, ' ')].find(commonItemNamed);
+}
+
+/** The common item an ingredient is, looked up by its name alone. */
+export function commonIngredient(name: string): CommonItem | null {
+  const part = commonPart(name);
+  return part ? commonItemNamed(part) : null;
+}
+
+export interface ReadLine extends Ingredient {
+  /** The saved wording, when `name` is in another language. */
+  original: string | null;
+}
+
+/**
+ * An ingredient for someone reading in `reader`. `shown` is the line in the language on the page.
+ * While that is still the saved wording, a common item gets its name from the app.
+ */
+export function readLine({
+  shown,
+  saved,
+  savedIn,
+  reader,
+}: {
+  shown: string;
+  /** Null when the page's lines don't match the saved ones. */
+  saved: string | null;
+  savedIn: string | null;
+  reader: string;
+}): ReadLine {
+  const { name, amount } = readIngredient(shown);
+  if (saved === null) return { name, amount, original: null };
+  if (shown !== saved) {
+    const original = readIngredient(saved).name;
+    return { name, amount, original: original === name ? null : original };
+  }
+  const part = commonPart(name);
+  const own = part && commonNameFor(part, savedIn, reader);
+  return own ? { name: own, amount, original: name } : { name, amount, original: null };
+}

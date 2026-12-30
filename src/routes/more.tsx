@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { CaretRight, Check, Copy, SignOut } from '@phosphor-icons/react'
 import { TopBar } from '@/components/AppShell'
-import { useAuthActions } from '@convex-dev/auth/react'
+import { useAuthActions } from '@/auth/AuthProvider'
 import { useCurrentProfile } from '@/data/hooks'
 import { appVersion } from '@/lib/app-version'
 

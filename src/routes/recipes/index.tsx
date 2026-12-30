@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { TopBar } from '@/components/AppShell'
 import { useCreateRecipeImport, useRecipeImports, useRecipes } from '@/data/hooks'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
-import type { Doc } from '@convex/_generated/dataModel'
+import type { Doc } from '@/data/types'
 
 export default function RecipesIndex() {
   const { t } = useTranslation()

@@ -36,6 +36,9 @@
 
   /* Accent */
   --color-accent: var(--bt-accent);
+  --color-accent-text: var(--bt-accent-text);
+  --color-accent-strong: var(--bt-accent-strong);
+  --color-accent-strong-hover: var(--bt-accent-strong-hover);
   --color-accent-hover: var(--bt-accent-hover);
   --color-accent-soft: var(--bt-accent-soft);
   --color-accent-bg: var(--bt-accent-bg);

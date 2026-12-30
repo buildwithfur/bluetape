@@ -10,7 +10,7 @@ import { Markdown } from '@/components/Markdown'
 import { recordPath } from '@/lib/record-route'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
 
-const GROUPS: Frequency[] = ['daily', 'weekly', 'monthly']
+const GROUPS: Frequency[] = ['daily', 'weekdays', 'weekly', 'monthly']
 
 export default function RoutinesIndex() {
   const { t } = useTranslation()

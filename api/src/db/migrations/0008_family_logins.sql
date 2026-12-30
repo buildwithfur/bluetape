@@ -1,0 +1,2 @@
+ALTER TABLE "user_profiles" ADD COLUMN "login_family_id" text;--> statement-breakpoint
+ALTER TABLE "user_profiles" ADD CONSTRAINT "user_profiles_login_family_id_families_id_fk" FOREIGN KEY ("login_family_id") REFERENCES "public"."families"("id") ON DELETE set null ON UPDATE no action;
