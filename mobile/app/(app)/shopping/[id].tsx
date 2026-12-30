@@ -22,6 +22,7 @@ import { PhotoButtons } from '../../../src/components/PhotoField';
 import { ActionRow, Rows, ValueRow } from '../../../src/components/rows';
 import { StateView, Stepper, ui } from '../../../src/components/ui';
 import { shortDate, todayInSingapore } from '../../../src/dates';
+import { useOnPhone } from '../../../src/onPhone/OnPhone';
 import { usePhotoUpload } from '../../../src/photoUpload';
 import { usePictures } from '../../../src/pictures';
 import { useReadGroceries } from '../../../src/reading';
@@ -31,6 +32,7 @@ import { colors, fonts, hairline } from '../../../src/theme';
 function ShoppingItem({ item, onDelete }: { item: GroceryItem; onDelete: (name: string) => void }) {
   const { t, i18n } = useTranslation();
   const sync = useSync();
+  const onPhone = useOnPhone();
   const members = useMembers(sync.data?.family.id);
   const adjust = useAdjustGroceryCount();
   const savePhoto = useSaveItemPhoto();
@@ -74,9 +76,9 @@ function ShoppingItem({ item, onDelete }: { item: GroceryItem; onDelete: (name: 
           />
         </View>
         <ValueRow
-          label={t('task.addedBy')}
+          label={t(onPhone ? 'task.added' : 'task.addedBy')}
           value={[
-            by?.you ? t('family.you') : by?.displayName,
+            onPhone ? null : by?.you ? t('family.you') : by?.displayName,
             shortDate(todayInSingapore(new Date(item.createdAt)), i18n.language),
           ]
             .filter(Boolean)

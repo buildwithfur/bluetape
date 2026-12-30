@@ -1,10 +1,11 @@
 import { MIN_PASSWORD_LENGTH } from '@bluetape/core/contracts';
 import { useAuth, useSignUp } from '@clerk/expo';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
+import { GoHome } from '../../src/components/GoHome';
 import { spacing } from '../../src/theme';
 import { useAuthStep } from '../../src/useAuthStep';
 
@@ -21,7 +22,7 @@ export default function SignUpScreen() {
   const { busy, error, run, failure, clearError } = useAuthStep();
 
   // The signed-in area sends people without a family on to onboarding.
-  if (isSignedIn) return <Redirect href="/" />;
+  if (isSignedIn) return <GoHome />;
 
   const finish = async () => failure(await signUp.finalize());
 

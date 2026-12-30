@@ -1,10 +1,11 @@
 import { useAuth, useSignIn } from '@clerk/expo';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
+import { GoHome } from '../../src/components/GoHome';
 import { colors, spacing } from '../../src/theme';
 import { useAuthStep } from '../../src/useAuthStep';
 
@@ -20,7 +21,7 @@ export default function UsernameSignInScreen() {
   const [code, setCode] = useState('');
   const { busy, error, run, failure, clearError } = useAuthStep();
 
-  if (isSignedIn) return <Redirect href="/" />;
+  if (isSignedIn) return <GoHome />;
 
   const finish = async () => failure(await signIn.finalize());
 

@@ -15,6 +15,7 @@ import { ActionRow, DeleteRow, Rows, SwitchRow, ValueRow } from '../../../src/co
 import { Tape } from '../../../src/components/Tape';
 import { StateView, ui } from '../../../src/components/ui';
 import { shortDate, todayInSingapore } from '../../../src/dates';
+import { useOnPhone } from '../../../src/onPhone/OnPhone';
 import { useReadPage } from '../../../src/reading';
 import { noteMessage, shareText } from '../../../src/share';
 import { plainText } from '../../../src/text';
@@ -24,6 +25,7 @@ function PageDetail({ page: written }: { page: Page }) {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const sync = useSync();
+  const onPhone = useOnPhone();
   const members = useMembers(written.familyId);
   const { page, language } = useReadPage(written);
   const save = useSavePage();
@@ -34,7 +36,7 @@ function PageDetail({ page: written }: { page: Page }) {
   const title = plainText(page.title);
   const by = (userId: string | null, at: number | null) => {
     const member = members.data?.find((other) => other.userId === userId);
-    const name = member?.you ? t('family.you') : member?.displayName;
+    const name = onPhone ? null : member?.you ? t('family.you') : member?.displayName;
     const date = at === null ? null : shortDate(todayInSingapore(new Date(at)), i18n.language);
     return [name, date].filter(Boolean).join(', ');
   };
@@ -97,9 +99,14 @@ function PageDetail({ page: written }: { page: Page }) {
                 }
               />
             ) : null}
-            {addedBy ? <ValueRow label={t('task.addedBy')} value={addedBy} /> : null}
+            {addedBy ? (
+              <ValueRow label={t(onPhone ? 'task.added' : 'task.addedBy')} value={addedBy} />
+            ) : null}
             {edited ? (
-              <ValueRow label={t('page.updatedBy')} value={by(page.updatedBy, page.updatedAt)} />
+              <ValueRow
+                label={t(onPhone ? 'page.updated' : 'page.updatedBy')}
+                value={by(page.updatedBy, page.updatedAt)}
+              />
             ) : null}
             <ActionRow
               label={t('action.share')}

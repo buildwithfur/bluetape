@@ -5,7 +5,7 @@ import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
 import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
 import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
 import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
-import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
+import { notifyManager } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -19,6 +19,7 @@ import { tokenCache } from '../src/tokenCache';
 import { isApiConfigured } from '../src/api';
 import i18n, { restoreLocale } from '../src/i18n';
 import { WINDOW_BUTTONS } from '../src/ipad';
+import { DataSourceProvider } from '../src/onPhone/OnPhone';
 import { colors, spacing, type } from '../src/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -26,16 +27,6 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 // Results reach the screen at once. By default they wait for a timer, and on iOS
 // even a timer of 0 ms waits for the next screen frame.
 notifyManager.setScheduler(queueMicrotask);
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 5_000,
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
 
 const publishableKey = (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? '').trim();
 
@@ -105,7 +96,7 @@ export default function RootLayout() {
 
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <QueryClientProvider client={queryClient}>
+      <DataSourceProvider>
         <SafeAreaProvider>
           <View style={styles.app}>
             <ApiTokenBridge />
@@ -119,11 +110,12 @@ export default function RootLayout() {
               <Stack.Screen name="(app)" />
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="onboarding" />
+              <Stack.Screen name="bring" />
               <Stack.Screen name="invite/[token]" />
             </Stack>
           </View>
         </SafeAreaProvider>
-      </QueryClientProvider>
+      </DataSourceProvider>
     </ClerkProvider>
   );
 }
