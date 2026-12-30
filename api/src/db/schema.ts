@@ -1,3 +1,4 @@
+import type { QuietHours } from '@bluetape/core/contracts/profile';
 import type { RecipeOriginal } from '@bluetape/core/contracts/recipes';
 import { sql } from 'drizzle-orm';
 import {
@@ -92,6 +93,8 @@ export const familyMembers = pgTable(
     waiting: boolean('waiting').notNull().default(false),
     /** It is known that this member is none of the people waiting. */
     settled: boolean('settled').notNull().default(false),
+    /** Alarms ignore their quiet hours and ring again until done. */
+    alwaysRings: boolean('always_rings').notNull().default(false),
   },
   (table) => [
     uniqueIndex('family_members_family_user_unique').on(
@@ -280,12 +283,22 @@ export const routines = pgTable(
       onDelete: 'set null',
     }),
     timeOfDay: text('time_of_day'),
+    /** `notification`, `alarm` or `urgent`; null means none. */
+    reminder: text('reminder'),
+    /** Who it is from: the last person to change when or for whom it goes off. */
+    reminderBy: text('reminder_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
   },
   (table) => [
     index('routines_family_active_frequency_idx').on(
       table.familyId,
       table.isActive,
       table.frequency,
+    ),
+    check(
+      'routines_reminder_check',
+      sql`${table.reminder} in ('notification', 'alarm', 'urgent')`,
     ),
     check(
       'routines_frequency_check',
@@ -340,6 +353,12 @@ export const tasks = pgTable(
       onDelete: 'set null',
     }),
     timeOfDay: text('time_of_day'),
+    /** `notification`, `alarm` or `urgent`; null means none. */
+    reminder: text('reminder'),
+    /** Who it is from: the last person to change when or for whom it goes off. */
+    reminderBy: text('reminder_by').references(() => users.id, {
+      onDelete: 'set null',
+    }),
     createdBy: text('created_by').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -357,8 +376,117 @@ export const tasks = pgTable(
       table.status,
       table.completedAt,
     ),
+    check(
+      'tasks_reminder_check',
+      sql`${table.reminder} in ('notification', 'alarm', 'urgent')`,
+    ),
     check('tasks_status_check', sql`${table.status} in ('pending', 'done')`),
   ],
+);
+
+// ─── Alarms ─────────────────────────────────────────────────────────
+
+/** A phone someone is signed in on. */
+export const phones = pgTable(
+  'phones',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** SHA-256 of the key the phone made; the key itself is never stored. */
+    keyHash: text('key_hash').notNull(),
+    platform: text('platform').notNull(),
+    /** Null while notifications are off, or once the push service says it is gone. */
+    pushToken: text('push_token'),
+    rings: boolean('rings').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('phones_key_hash_unique').on(table.keyHash),
+    uniqueIndex('phones_push_token_unique').on(table.pushToken),
+    index('phones_user_id_idx').on(table.userId),
+    check('phones_platform_check', sql`${table.platform} in ('ios', 'android')`),
+  ],
+);
+
+/**
+ * One time a reminder goes off for one person. Kept after its work or family
+ * is gone, so that the phones holding it can still be told.
+ */
+export const alarms = pgTable(
+  'alarms',
+  {
+    id: text('id').primaryKey(),
+    familyId: text('family_id').references(() => families.id, {
+      onDelete: 'set null',
+    }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    routineId: text('routine_id').references(() => routines.id, {
+      onDelete: 'set null',
+    }),
+    date: text('date').notNull(),
+    title: text('title').notNull(),
+    /** `notification` when it falls in quiet hours, or that is all that was asked. */
+    kind: text('kind').notNull(),
+    ringAt: ms('ring_at').notNull(),
+    again: boolean('again').notNull(),
+    setBy: text('set_by').references(() => users.id, { onDelete: 'set null' }),
+    state: text('state').notNull().default('on'),
+    /** Goes up with every change a phone has to hear of. */
+    revision: integer('revision').notNull().default(1),
+    createdAt: ms('created_at').notNull(),
+    doneAt: ms('done_at'),
+    /** When the notification at `ringAt` went out, so it goes only once. */
+    notifiedAt: ms('notified_at'),
+    /** When the family heard it was not done, and that it was. */
+    toldMissedAt: ms('told_missed_at'),
+    toldDoneAt: ms('told_done_at'),
+  },
+  (table) => [
+    uniqueIndex('alarms_task_unique').on(table.taskId, table.date, table.userId),
+    uniqueIndex('alarms_routine_unique').on(table.routineId, table.date, table.userId),
+    index('alarms_ring_at_idx').on(table.ringAt),
+    index('alarms_family_id_idx').on(table.familyId),
+    index('alarms_user_id_idx').on(table.userId),
+    check('alarms_kind_check', sql`${table.kind} in ('notification', 'alarm')`),
+    check('alarms_state_check', sql`${table.state} in ('on', 'done', 'off')`),
+  ],
+);
+
+/** Which revision of an alarm a phone was sent, and which it says it holds. */
+export const alarmDeliveries = pgTable(
+  'alarm_deliveries',
+  {
+    alarmId: text('alarm_id')
+      .notNull()
+      .references(() => alarms.id, { onDelete: 'cascade' }),
+    phoneId: text('phone_id')
+      .notNull()
+      .references(() => phones.id, { onDelete: 'cascade' }),
+    sentRevision: integer('sent_revision').notNull().default(0),
+    sentAt: ms('sent_at'),
+    heldRevision: integer('held_revision').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.alarmId, table.phoneId] })],
+);
+
+/** What a phone says happened. */
+export const alarmEvents = pgTable(
+  'alarm_events',
+  {
+    /** Made on the phone, so that sending it twice counts once. */
+    id: text('id').primaryKey(),
+    alarmId: text('alarm_id')
+      .notNull()
+      .references(() => alarms.id, { onDelete: 'cascade' }),
+    event: text('event').notNull(),
+    at: ms('at').notNull(),
+  },
+  (table) => [index('alarm_events_alarm_id_idx').on(table.alarmId)],
 );
 
 // ─── Recipes + imports ──────────────────────────────────────────────
@@ -667,6 +795,8 @@ export const userProfiles = pgTable(
     aiConsentVersion: integer('ai_consent_version'),
     /** When the age rule was confirmed, by them or by whoever made their login. */
     ageConfirmedAt: ms('age_confirmed_at'),
+    /** Null means none. */
+    quietHours: jsonb('quiet_hours').$type<QuietHours>(),
     /** Present only for accounts that sign in with username/password. */
     username: text('username'),
     /** The family that made this login. Only its admins may reset the password. */

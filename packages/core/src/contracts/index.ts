@@ -13,6 +13,7 @@ export * from './apiKeys.js';
 export * from './features.js';
 
 export * from './today.js';
+export * from './alarms.js';
 
 export * from './recipes.js';
 export * from './meals.js';

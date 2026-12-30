@@ -10,6 +10,7 @@ import { useOnPhone } from '../onPhone/OnPhone';
 import { useScheduleText } from '../schedule';
 import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
+import { LineIcon } from './LineIcon';
 import { LitView, type Lit } from './Lit';
 import { NOBODY_TAPE, PLAIN_TAPE, type Person } from './people';
 import { Tape } from './Tape';
@@ -50,6 +51,17 @@ export function ClockTime({ time, done = false }: { time: string; done?: boolean
   );
 }
 
+/** Says that it rings out loud. */
+function RingsIcon({ item, color }: { item: WorkItem; color?: string }) {
+  const { t } = useTranslation();
+  if (!item.time || !item.reminder || item.reminder === 'notification') return null;
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={t('alarm.alarm')}>
+      <LineIcon name="alarm" size={18} color={color} />
+    </View>
+  );
+}
+
 /** One line of a day's list. */
 export function DayRow({
   item,
@@ -84,6 +96,7 @@ export function DayRow({
             </Text>
           ) : null}
         </View>
+        <RingsIcon item={item} />
         {item.time ? <ClockTime time={item.time} done={item.done} /> : null}
       </Pressable>
     </LitView>
@@ -181,6 +194,7 @@ export function TapeStrip({
               </Text>
             ) : null}
           </View>
+          <RingsIcon item={item} color={tape.on} />
         </Pressable>
         <CheckCircle {...toggle} color={tape.on} ring={tape.on} tick={tape.color} />
       </Tape>

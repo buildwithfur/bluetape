@@ -9,7 +9,7 @@ import { AppError } from '../lib/errors.js';
 import { loadMembership, toMember } from './families.js';
 import { loadWaiting, lockFamily, requireFreeName, takePlace } from './people.js';
 import {
-  canResetPassword,
+  looksAfter,
   ensureUserRow,
   getMembership,
   getProfile,
@@ -94,7 +94,7 @@ export async function createLogin(
   });
 
   const membership = await getMembership(db, familyId, userId);
-  return toMember(caller, membership!, await getProfile(db, userId));
+  return toMember(caller, membership!, await getProfile(db, userId), false);
 }
 
 async function hasLogin(db: Database, familyId: string, username: string): Promise<boolean> {
@@ -125,7 +125,7 @@ export async function resetPassword(
   if (
     callerUserId === targetUserId ||
     profile?.loginFamilyId !== familyId ||
-    !canResetPassword(role, roleFor(family, membership, targetUserId)) ||
+    !looksAfter(role, roleFor(family, membership, targetUserId)) ||
     !(await clerk.hasOnlyPassword(targetUserId))
   ) {
     throw new AppError(403, 'forbidden', "You can't reset this person's password");

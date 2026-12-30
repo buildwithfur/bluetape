@@ -173,6 +173,7 @@ export function createPhoneClient(phone: Phone): ApiClient {
         aiConsent: false,
         ageConfirmed: false,
         username: null,
+        quietHours: null,
       },
       family: { id: THIS_PHONE, name: '' },
       role: 'owner',
@@ -233,6 +234,7 @@ export function createPhoneClient(phone: Phone): ApiClient {
       dueDate: input.dueDate ?? null,
       assigneeId: ME,
       timeOfDay: input.timeOfDay ?? null,
+      reminder: null,
       createdBy: ME,
       completedAt: null,
       createdAt: phone.now(),
@@ -273,6 +275,7 @@ export function createPhoneClient(phone: Phone): ApiClient {
       createdBy: ME,
       assigneeId: ME,
       timeOfDay: input.timeOfDay ?? null,
+      reminder: null,
       doneOn: [],
     };
     add('routines', routine);
@@ -397,6 +400,9 @@ export function createPhoneClient(phone: Phone): ApiClient {
       invitedBy: null,
       username: null,
       canResetPassword: false,
+      alwaysRings: false,
+      canSetAlwaysRings: false,
+      canRing: false,
       isOwner: true,
       you: true,
       waiting: false,

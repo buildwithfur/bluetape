@@ -95,10 +95,17 @@ export function toBring(
     thumbnailPhotoId: thumbnailPhotoId && sentPhoto(thumbnailPhotoId),
   });
   return {
-    tasks: data.tasks.map(({ familyId: _f, assigneeId: _a, createdBy: _c, ...task }) => task),
+    tasks: data.tasks.map(({ familyId: _f, assigneeId: _a, createdBy: _c, reminder: _r, ...task }) => task),
     routines: data.routines.map(
-      ({ familyId: _f, assigneeId: _a, createdBy: _c, dayOfWeek: _d, pageId: _p, ...routine }) =>
-        routine,
+      ({
+        familyId: _f,
+        assigneeId: _a,
+        createdBy: _c,
+        reminder: _r,
+        dayOfWeek: _d,
+        pageId: _p,
+        ...routine
+      }) => routine,
     ),
     shopping: data.shopping.map(
       ({ familyId: _f, quantity: _q, addedBy: _a, boughtBy: _b, ...item }) => ({

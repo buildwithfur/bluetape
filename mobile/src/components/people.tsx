@@ -35,6 +35,10 @@ export interface Person {
   name: string;
   you: boolean;
   role: FamilyMember['role'];
+  /** Quiet hours don't count for them. */
+  alwaysRings: boolean;
+  /** Whether a phone of theirs may ring. */
+  canRing: boolean;
   tape: Tape;
   /** Added by name, and not here yet. */
   waiting: boolean;
@@ -51,6 +55,8 @@ export function toPeople(members: FamilyMember[]): Person[] {
     role: member.role,
     tape: tapeAt(index),
     waiting: member.waiting,
+    alwaysRings: member.alwaysRings,
+    canRing: member.canRing,
   }));
 }
 

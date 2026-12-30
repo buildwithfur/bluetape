@@ -1,0 +1,12 @@
+<!-- The roll of tape from the app's drawings. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="390dp" android:height="430dp"
+  android:viewportWidth="390" android:viewportHeight="430">
+  <path android:fillColor="#FFC933" android:pathData="M45 0h84v270H45z" />
+  <path android:fillColor="#FFC933" android:pathData="M45 262a155 155 0 1 0 310 0a155 155 0 1 0 -310 0z" />
+  <path android:fillColor="#EDB012" android:pathData="M45 0v262a155 155 0 0 0 155 155a155 155 0 0 1 -119 -155V0z" />
+  <path android:strokeColor="#EDB012" android:strokeWidth="1.5" android:pathData="M64 262a136 136 0 1 0 272 0a136 136 0 1 0 -272 0z" />
+  <path android:strokeColor="#EDB012" android:strokeWidth="1.5" android:pathData="M78 262a122 122 0 1 0 244 0a122 122 0 1 0 -244 0z" />
+  <path android:fillColor="#D9B27C" android:pathData="M96 262a104 104 0 1 0 208 0a104 104 0 1 0 -208 0z" />
+  <path android:fillColor="#FFFFFF" android:pathData="M106 262a94 94 0 1 0 188 0a94 94 0 1 0 -188 0z" />
+</vector>

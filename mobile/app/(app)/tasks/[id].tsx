@@ -6,12 +6,14 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { alarmSteps } from '../../../src/alarm';
 import {
   useMembers,
   usePauseRoutine,
   useRemoveWork,
   useSync,
   useToggleWork,
+  useWorkAlarm,
   useWorkItem,
 } from '../../../src/api';
 import { WeekdayCircles } from '../../../src/components/Choices';
@@ -111,6 +113,17 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
     .filter(Boolean)
     .join(', ');
 
+  const reminds = item.reminder !== null && item.time !== null && item.assigneeId !== null;
+  const alarm = useWorkAlarm(kind, id, item.dueDate ?? day, reminds && !paused).data;
+  const alarmNow = () => {
+    if (!alarm) return '';
+    const last = alarmSteps(alarm).at(-1)!;
+    if (last.kind !== 'added') {
+      return `${t(`alarm.step.${last.kind}`)} ${spoken(formatTimeInSingapore(last.at))}`;
+    }
+    return alarm.kind === 'alarm' ? t(`alarm.phone.${alarm.phone}`) : '';
+  };
+
   const fail = { onError: () => setError(t('task.saveFailed')) };
 
   return (
@@ -169,6 +182,17 @@ function TaskDetail({ work, sync, day }: { work: LoadedWork; sync: SyncResponse;
                 setError(null);
                 pause.mutate({ id, paused: value }, fail);
               }}
+            />
+          ) : null}
+          {reminds ? (
+            <ValueRow
+              label={t(
+                item.reminder === 'notification' || alarm?.kind === 'notification'
+                  ? 'alarm.notification'
+                  : 'alarm.alarm',
+              )}
+              value={alarmNow()}
+              onPress={alarm ? () => router.push(`/alarms/${alarm.id}`) : undefined}
             />
           ) : null}
           {added ? (

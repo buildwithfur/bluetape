@@ -6,8 +6,8 @@ import { ScrollView, StyleSheet } from 'react-native';
 import {
   useAllWork,
   useMembers,
-  useSetMemberRole,
   useSync,
+  useUpdateMember,
 } from '../../../src/api';
 import { Choices, Group } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
@@ -16,7 +16,7 @@ import { KeyboardScreen } from '../../../src/components/KeyboardScreen';
 import { LoginCard } from '../../../src/components/LoginCard';
 import { toPeople } from '../../../src/components/people';
 import { PersonHead, RemoveRow } from '../../../src/components/PersonHead';
-import { Rows, ValueRow } from '../../../src/components/rows';
+import { Rows, SwitchRow, ValueRow } from '../../../src/components/rows';
 import { SamePerson } from '../../../src/components/SamePerson';
 import { StateView } from '../../../src/components/ui';
 import { WaitingPerson } from '../../../src/components/WaitingPerson';
@@ -37,7 +37,8 @@ function Member({
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const work = useAllWork(data.role);
-  const setRole = useSetMemberRole(data.family.id);
+  const setRole = useUpdateMember(data.family.id);
+  const setAlwaysRings = useUpdateMember(data.family.id);
   const { userId, username } = member;
   const isOwner = data.role === 'owner';
   const { login, forget } = useNewLogin();
@@ -84,6 +85,17 @@ function Member({
         </Group>
       ) : null}
       <Rows>
+        {member.canSetAlwaysRings ? (
+          <SwitchRow
+            label={t('alarm.always')}
+            value={
+              setAlwaysRings.isPending
+                ? setAlwaysRings.variables.alwaysRings === true
+                : member.alwaysRings
+            }
+            onChange={(alwaysRings) => setAlwaysRings.mutate({ userId, alwaysRings })}
+          />
+        ) : null}
         <ValueRow
           label={t('search.tasks')}
           value={tasks === undefined ? '' : String(tasks)}
@@ -102,6 +114,7 @@ function Member({
         ) : null}
         {isOwner ? <RemoveRow member={member} data={data} tasks={tasks} /> : null}
       </Rows>
+      <FormError message={setAlwaysRings.isError ? t('common.saveFailed') : null} />
     </ScrollView>
   );
 }

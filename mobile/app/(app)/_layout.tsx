@@ -3,6 +3,7 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import { reloadAsync } from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { AlarmsProvider } from '../../src/alarms';
 import { AiPermissionProvider } from '../../src/aiPermission';
 import { useFamilies } from '../../src/api';
 import { StateView, ui } from '../../src/components/ui';
@@ -59,57 +60,61 @@ function App({ onPhone }: { onPhone: boolean }) {
   }
 
   return (
-    <AiPermissionProvider>
-      <DayViewProvider>
-        <NotesViewProvider>
-          <RecipeLandingProvider>
-            <NewLoginProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              >
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="tasks/[id]" />
-                <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="tasks/index" />
-                <Stack.Screen name="search" />
-                <Stack.Screen name="shopping/[id]" />
-                <Stack.Screen name="things/[id]" />
-                <Stack.Screen name="notes/[id]" />
-                <Stack.Screen name="notes/new" options={FORM} />
-                <Stack.Screen name="notes/edit" options={FORM} />
-                <Stack.Screen name="rules/new" options={FORM} />
-                <Stack.Screen name="rules/[id]" />
-                <Stack.Protected guard={onPhone}>
-                  <Stack.Screen name="account/index" />
-                </Stack.Protected>
-                <Stack.Protected guard={!onPhone}>
-                  <Stack.Screen name="start" options={{ gestureEnabled: false }} />
-                  <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
-                  <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
-                  <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
-                  <Stack.Screen name="family/index" />
-                  <Stack.Screen name="family/add" />
-                  <Stack.Screen name="family/[userId]" />
-                  <Stack.Screen name="family/invite" />
-                  <Stack.Screen name="family/login" />
-                  <Stack.Screen name="family/password" />
-                  <Stack.Screen name="family/delete" />
-                  <Stack.Screen name="recipes/[id]" />
-                  <Stack.Screen name="recipes/edit" options={FORM} />
-                  <Stack.Screen name="recipes/import/[id]" options={FORM} />
-                  <Stack.Screen name="account/delete" />
-                  <Stack.Screen name="account/password" />
-                </Stack.Protected>
-              </Stack>
-            </NewLoginProvider>
-          </RecipeLandingProvider>
-        </NotesViewProvider>
-      </DayViewProvider>
-    </AiPermissionProvider>
+    <AlarmsProvider>
+      <AiPermissionProvider>
+        <DayViewProvider>
+          <NotesViewProvider>
+            <RecipeLandingProvider>
+              <NewLoginProvider>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="tasks/new" options={{ presentation: 'modal' }} />
+                  <Stack.Screen name="tasks/[id]" />
+                  <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
+                  <Stack.Screen name="tasks/index" />
+                  <Stack.Screen name="search" />
+                  <Stack.Screen name="shopping/[id]" />
+                  <Stack.Screen name="things/[id]" />
+                  <Stack.Screen name="notes/[id]" />
+                  <Stack.Screen name="notes/new" options={FORM} />
+                  <Stack.Screen name="notes/edit" options={FORM} />
+                  <Stack.Screen name="rules/new" options={FORM} />
+                  <Stack.Screen name="rules/[id]" />
+                  <Stack.Protected guard={onPhone}>
+                    <Stack.Screen name="account/index" />
+                  </Stack.Protected>
+                  <Stack.Protected guard={!onPhone}>
+                    <Stack.Screen name="start" options={{ gestureEnabled: false }} />
+                    <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
+                    <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
+                    <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
+                    <Stack.Screen name="family/index" />
+                    <Stack.Screen name="family/add" />
+                    <Stack.Screen name="family/[userId]" />
+                    <Stack.Screen name="family/invite" />
+                    <Stack.Screen name="family/login" />
+                    <Stack.Screen name="family/password" />
+                    <Stack.Screen name="family/delete" />
+                    <Stack.Screen name="recipes/[id]" />
+                    <Stack.Screen name="recipes/edit" options={FORM} />
+                    <Stack.Screen name="recipes/import/[id]" options={FORM} />
+                    <Stack.Screen name="account/delete" />
+                    <Stack.Screen name="account/password" />
+                    <Stack.Screen name="alarms/index" />
+                    <Stack.Screen name="alarms/[id]" />
+                  </Stack.Protected>
+                </Stack>
+              </NewLoginProvider>
+            </RecipeLandingProvider>
+          </NotesViewProvider>
+        </DayViewProvider>
+      </AiPermissionProvider>
+    </AlarmsProvider>
   );
 }
 

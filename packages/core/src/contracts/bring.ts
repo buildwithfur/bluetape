@@ -8,7 +8,8 @@ import { groceryItemSchema, pageSchema, routineSchema, taskSchema } from './toda
 /**
  * `POST /bring`: what someone made on their phone before they had an account,
  * added to their family in one go. The rows keep the IDs the phone gave them, so
- * links between them still work and sending them again adds nothing twice.
+ * links between them still work and sending them again adds nothing twice. There
+ * are no reminders without an account.
  */
 
 const MAX_ROWS = 5_000;
@@ -16,7 +17,7 @@ const MAX_ROWS = 5_000;
 const newId = { id: z.uuid() };
 
 const broughtTaskSchema = taskSchema
-  .omit({ familyId: true, assigneeId: true, createdBy: true })
+  .omit({ familyId: true, assigneeId: true, createdBy: true, reminder: true })
   .extend({
     ...newId,
     title: linkedTextSchema(200).min(1),
@@ -24,7 +25,14 @@ const broughtTaskSchema = taskSchema
   });
 
 const broughtRoutineSchema = routineSchema
-  .omit({ familyId: true, assigneeId: true, createdBy: true, dayOfWeek: true, pageId: true })
+  .omit({
+    familyId: true,
+    assigneeId: true,
+    createdBy: true,
+    reminder: true,
+    dayOfWeek: true,
+    pageId: true,
+  })
   .extend({
     ...newId,
     title: linkedTextSchema(200).min(1),

@@ -9,6 +9,11 @@ import type { Database } from './db/client.js';
 import { AppError } from './lib/errors.js';
 import { limitPerUser } from './lib/rateLimit.js';
 import { createAccountRoutes } from './routes/account.js';
+import {
+  createAlarmRoutes,
+  createPhoneReportRoutes,
+  createPhoneRoutes,
+} from './routes/alarms.js';
 import { createApiKeyRoutes } from './routes/apiKeys.js';
 import { createBringRoutes } from './routes/bring.js';
 import { createClerkWebhookRoutes } from './routes/clerkWebhook.js';
@@ -200,6 +205,9 @@ export function createApp({
   // API-key surface: must bypass Clerk auth and resolve its own family.
   app.route('/api/v1/public', createPublicApiRoutes(db));
 
+  // Phones report on their alarms with their own key, while the app is closed.
+  app.route('/api/v1/phone', createPhoneReportRoutes(db));
+
   // Clerk calls this server-to-server. It verifies the Svix signature over the
   // raw body itself, so it must be mounted before the session middleware.
   app.route(
@@ -231,6 +239,8 @@ export function createApp({
   app.route('/api/v1/routines', createRoutineCompletionRoutes(db));
   app.route('/api/v1/routine-completions', createCompletionRoutes(db));
   app.route('/api/v1/tasks', createTaskRoutes(db));
+  app.route('/api/v1/alarms', createAlarmRoutes(db));
+  app.route('/api/v1/phones', createPhoneRoutes(db));
   app.route('/api/v1/grocery-items', createGroceryRoutes(db));
   app.route('/api/v1/item-photos', createItemPhotoRoutes(db));
   app.route('/api/v1/pantry', createPantryRoutes(db));

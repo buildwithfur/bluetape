@@ -155,6 +155,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
               member !== undefined &&
               (isOwner ||
                 member.canResetPassword ||
+                member.canSetAlwaysRings ||
                 (runsFamily && person.waiting) ||
                 couldBe(member, members.data, data.role).length > 0);
             const name = person.you ? t('family.you') : person.name;
@@ -217,6 +218,7 @@ function FamilyContent({ data }: { data: SyncResponse }) {
               router.navigate('/notes');
             }}
           />
+          <LinkRow label={t('alarm.alarms')} onPress={() => router.push('/alarms')} />
           <LinkRow
             label={t('settings.language')}
             value={languageOptions.find((option) => option.locale === locale)?.nativeName}

@@ -1,4 +1,5 @@
 import type { FamilyMember, Routine, SyncResponse, Task } from '@bluetape/core/contracts';
+import type { Reminder } from '@bluetape/core/contracts/today';
 import { nextDueDate, type Schedule } from '@bluetape/core/schedule';
 import type { Person } from './components/people';
 import { addDays, WEEKDAYS } from './dates';
@@ -21,6 +22,8 @@ export interface WorkItem {
   assigneeId: string | null;
   /** `HH:MM`, or null for any time that day. */
   time: string | null;
+  /** What happens at that time. */
+  reminder: Reminder | null;
   /** The day a one-off task is for. */
   dueDate: string | null;
   /** When repeating work falls due; null for a one-off. */
@@ -43,6 +46,8 @@ export function taskItem(task: Task): WorkItem {
     noteLocale: task.noteLocale,
     assigneeId: task.assigneeId,
     time: task.timeOfDay,
+    // What was kept on a phone before there were reminders has none.
+    reminder: task.reminder ?? null,
     dueDate: task.dueDate,
     schedule: null,
     done: task.status === 'done',
@@ -62,6 +67,7 @@ export function routineItem(routine: Routine, done = false): WorkItem {
     noteLocale: routine.descriptionLocale,
     assigneeId: routine.assigneeId,
     time: routine.timeOfDay,
+    reminder: routine.reminder ?? null,
     dueDate: null,
     schedule: routine,
     done,
