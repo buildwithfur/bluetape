@@ -179,6 +179,7 @@ export function createPhoneClient(phone: Phone): ApiClient {
       family: { id: THIS_PHONE, name: '' },
       role: 'owner',
       features: [],
+      talk: null,
       routines: routines
         .filter((routine) => routine.isActive && isDueOn(routine, date))
         .sort((a, b) => a.sortOrder - b.sortOrder)
