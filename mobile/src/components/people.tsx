@@ -39,6 +39,8 @@ export interface Person {
   alwaysRings: boolean;
   /** Whether a phone of theirs may ring. */
   canRing: boolean;
+  /** The language they read in. */
+  locale: string;
   tape: Tape;
   /** Added by name, and not here yet. */
   waiting: boolean;
@@ -57,6 +59,7 @@ export function toPeople(members: FamilyMember[]): Person[] {
     waiting: member.waiting,
     alwaysRings: member.alwaysRings,
     canRing: member.canRing,
+    locale: member.locale,
   }));
 }
 

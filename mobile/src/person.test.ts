@@ -12,6 +12,7 @@ const member = (userId: string, joinedAt: number, rest: Partial<FamilyMember> = 
     joinedAt,
     invitedBy: null,
     username: null,
+    locale: 'en',
     canResetPassword: false,
     alwaysRings: false,
     canSetAlwaysRings: false,

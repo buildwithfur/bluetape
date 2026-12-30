@@ -635,15 +635,18 @@ describe('meal suggestions', () => {
       return JSON.stringify({ dishes: [{ slot: 1, name: 'Satay' }] });
     };
     try {
+      const on = () => featuresFor(seed.ownerId, seed.familyId);
       for (const people of ['', `someone,${seed.adminId}`]) {
         process.env.FEATURE_MEAL_PLANS = people;
         expect((await suggest()).status).toBe(403);
-        expect(featuresFor(seed.ownerId)).toEqual([]);
+        expect(on()).toEqual([]);
       }
       expect(calls).toBe(0);
       process.env.FEATURE_MEAL_PLANS = `someone, ${seed.ownerId}`;
       expect((await suggest()).status).toBe(200);
-      expect(featuresFor(seed.ownerId)).toEqual(['mealPlans']);
+      expect(on()).toEqual(['mealPlans']);
+      process.env.FEATURE_MEAL_PLANS = seed.familyId;
+      expect(on()).toEqual(['mealPlans']);
     } finally {
       process.env.FEATURE_MEAL_PLANS = 'everyone';
     }

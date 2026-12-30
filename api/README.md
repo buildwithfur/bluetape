@@ -65,7 +65,12 @@ Validated by zod in `src/env.ts`.
 | `NODE_ENV` | no (`development`) | `development` \| `test` \| `production` |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | optional until file routes (L5) | All four are required together |
 | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | optional at boot | Both required for auth; protected routes return 503 without them |
-| `FEATURE_MEAL_PLANS` | optional | Who can ask AI for meal plans: user IDs separated by commas, or `everyone`. Unset is off |
+| `FEATURE_MEAL_PLANS` | optional | Who can ask AI for meal plans: user and family IDs separated by commas, or `everyone`. Unset is off |
+| `FEATURE_LIVE_TALK` | optional | Who can talk live to someone who reads another language, written the same way. Unset is off |
+| `FEATURE_ONLINE_LISTENING` | optional | Whose live talk listens with ElevenLabs, written the same way. Everyone else's phone listens by itself |
+| `LIVE_TALK_MONTHLY_MINUTES` | optional | Live talk each family gets in a month. Defaults to 300 |
+| `OPENROUTER_TALK_MODEL` | optional | Translates live talk. Defaults to `google/gemini-3.5-flash-lite` |
+| `SPEECH_ENDPOINT` | optional | A stand-in for the live speech service, for tests by hand |
 | `FIREBASE_SERVICE_ACCOUNT` | for alarms on Android | The whole JSON key file of the Bluetape Firebase project |
 | `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` | for alarms on iPhone | The contents of an Apple push key (`.p8`), its ID and the team ID |
 | `APNS_TOPIC`, `APNS_ORIGIN` | no | The bundle ID, `io.indiego.bluetape`. For an app run from Xcode, set the origin to `https://api.sandbox.push.apple.com` |
@@ -142,3 +147,26 @@ Each service keeps its own settings in Railway, not in a file: Railway stops rea
 
 Do not run `railway config apply` for the whole project: it deletes what its file leaves out,
 databases included.
+
+## Live talk
+
+One person speaks English and another reads it in Burmese or Indonesian on
+their own phone, while it is spoken.
+
+- `POST /api/v1/talks` starts one, `DELETE /api/v1/talks/:id` ends it, and
+  `/api/v1/talks/:id/live` is the WebSocket both phones hold. `/sync` tells the
+  reader that a talk is waiting. Messages are in `contracts/talk.ts`.
+- The speaker's phone turns speech into text by itself, with TinyASR, and sends
+  words (`mobile/modules/on-phone-speech`). The sound never leaves it.
+- For people and families in `FEATURE_ONLINE_LISTENING`, the phone sends the
+  sound instead, and this server passes it on to ElevenLabs Scribe v3 Live
+  through OpenRouter. That hears better and costs money.
+- The text is translated sentence by sentence, and again while a sentence grows.
+- Sentences are numbered and have a version. The newest version wins, and a
+  phone that reconnects gets everything again.
+- Listening stops after a minute without words, ten seconds without the phone,
+  or half an hour.
+- A family has 5 hours a month, set by `LIVE_TALK_MONTHLY_MINUTES`. Time counts
+  while the microphone is on (`talk_usage`), and the last sentence is finished.
+- Nothing that is said is stored. Talks live in the memory of one server, so a restart ends
+  them and a second instance would need them shared.

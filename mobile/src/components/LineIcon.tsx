@@ -53,6 +53,12 @@ const SHAPES = {
   ),
   refresh: <Path d="M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5" />,
   pin: <Path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7" />,
+  microphone: (
+    <>
+      <Rect x={9} y={3} width={6} height={11} rx={3} />
+      <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </>
+  ),
   camera: (
     <>
       <Path d="M4 8h4l1.5-3h5L16 8h4v11H4z" />

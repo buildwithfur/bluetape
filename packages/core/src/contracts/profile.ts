@@ -10,9 +10,20 @@ import { timeOfDaySchema } from './time.js';
 /**
  * Which AI permission screen a person said yes to. Raise it when what is sent,
  * or who receives it, changes: earlier answers stop counting and people are
- * asked again. 1 named Google and DeepInfra; 2 lets OpenRouter choose.
+ * asked again. 1 named Google and DeepInfra.
  */
-export const AI_CONSENT_VERSION = 2;
+export const AI_CONSENT = {
+  /** Lets OpenRouter choose who gets the text. */
+  text: 2,
+  /** Adds the words said in live talk. */
+  talk: 3,
+  /** Adds the voice itself, for families whose live talk listens online. */
+  voice: 4,
+} as const;
+
+/** The permission live talk needs, by where it listens. */
+export const talkConsent = (listensOnline: boolean): number =>
+  listensOnline ? AI_CONSENT.voice : AI_CONSENT.talk;
 
 /**
  * When alarms from others arrive as an ordinary notification. An end before the
@@ -39,6 +50,8 @@ export const profileSchema = z.object({
   autoTranslateEnabled: z.boolean(),
   /** Whether text they use AI on may go to an outside AI provider. */
   aiConsent: z.boolean(),
+  /** The permission screen their yes was given on (`AI_CONSENT`); null without one. */
+  aiConsentVersion: z.number().int().nullable(),
   /** Whether they, or whoever made their login, confirmed the age rule. */
   ageConfirmed: z.boolean(),
   username: z.string().nullable(),

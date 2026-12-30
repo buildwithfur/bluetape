@@ -92,6 +92,8 @@ function App({ onPhone }: { onPhone: boolean }) {
                     <Stack.Screen name="start" options={{ gestureEnabled: false }} />
                     <Stack.Screen name="meals/plan" options={{ presentation: 'modal' }} />
                     <Stack.Screen name="meals/dish" options={{ presentation: 'modal' }} />
+                    <Stack.Screen name="talk/speak" options={FORM} />
+                    <Stack.Screen name="talk/read" options={{ presentation: 'modal' }} />
                     <Stack.Screen name="ai" options={{ presentation: 'modal' }} />
                     <Stack.Screen name="family/index" />
                     <Stack.Screen name="family/add" />

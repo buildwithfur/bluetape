@@ -5,7 +5,7 @@ import {
   ProviderError,
   type Complete,
   type CompletionOptions,
-  type CompletionRequest,
+  type JsonRequest,
 } from '../lib/openrouter.js';
 
 /**
@@ -59,7 +59,7 @@ export async function brokenDietEntries(
 ): Promise<Array<DietBreak | null>> {
   if (diet.length === 0 || dishes.length === 0) return dishes.map(() => null);
 
-  const request: CompletionRequest = {
+  const request: JsonRequest = {
     model: DIET_CHECK_MODEL,
     reasoningEffort: 'low',
     temperature: 0,

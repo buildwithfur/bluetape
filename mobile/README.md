@@ -70,6 +70,10 @@ cd mobile && npx expo-doctor
 - `src/day.ts`, `src/dates.ts` — grouping, ordering and calendar maths, tested.
 - `src/api.ts` — bearer API client, TanStack Query hooks, optimistic mutations.
 - `src/theme.ts` — DESIGN.md tokens adapted for native.
+- `modules/on-phone-speech` — turns English speech into text on the phone, with
+  [TinyASR](https://github.com/dkaraush/tinyasr). Its libraries are committed and
+  made by `build-libraries.sh`; its model (40 MB) is downloaded by
+  `expo prebuild` (`plugins/withSpeechModel.js`).
 
 ## Known gaps
 

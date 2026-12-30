@@ -526,6 +526,7 @@ export function toMember(
     joinedAt: membership.joinedAt,
     invitedBy: membership.invitedBy,
     username: profile?.username ?? null,
+    locale: profile?.locale ?? 'en',
     canResetPassword:
       profile?.loginFamilyId === family.id && looksAfter(callerRole, role),
     alwaysRings: membership.alwaysRings,

@@ -9,6 +9,8 @@ import {
   useSync,
   useUpdateMember,
 } from '../../../src/api';
+import { useAiPermission } from '../../../src/aiPermission';
+import { canTalkTo } from '../../../src/talk';
 import { Choices, Group } from '../../../src/components/Choices';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { FormError } from '../../../src/components/form';
@@ -40,6 +42,7 @@ function Member({
   const setRole = useUpdateMember(data.family.id);
   const setAlwaysRings = useUpdateMember(data.family.id);
   const { userId, username } = member;
+  const { withTalk } = useAiPermission();
   const isOwner = data.role === 'owner';
   const { login, forget } = useNewLogin();
   useEffect(() => forget, [forget]);
@@ -105,6 +108,14 @@ function Member({
           label={t('family.joined')}
           value={shortDate(todayInSingapore(new Date(member.joinedAt)), i18n.language)}
         />
+        {canTalkTo(data, member) ? (
+          <ValueRow
+            label={t('talk.title')}
+            onPress={() =>
+              withTalk(() => router.push({ pathname: '/talk/speak', params: { userId } }))
+            }
+          />
+        ) : null}
         {username ? <ValueRow label={t('login.username')} value={`@${username}`} /> : null}
         {member.canResetPassword ? (
           <ValueRow

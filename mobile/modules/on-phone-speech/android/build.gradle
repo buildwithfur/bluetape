@@ -1,0 +1,18 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'io.indiego.bluetape'
+version = '1.0.0'
+
+android {
+  namespace "io.indiego.bluetape.speech"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  sourceSets {
+    main.assets.srcDirs += ['../model', '../licenses']
+  }
+}

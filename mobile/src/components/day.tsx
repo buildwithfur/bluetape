@@ -109,12 +109,15 @@ export function PersonSection({
   aside,
   folded,
   onFold,
+  onTalk,
   children,
 }: {
   person: Person | null;
   aside: string;
   folded: boolean;
   onFold: () => void;
+  /** Set for someone who can be talked to live. */
+  onTalk?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -129,20 +132,33 @@ export function PersonSection({
         : person.name;
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: !folded }}
-        onPress={onFold}
-      >
-        <Tape color={tape.color} size="label">
+      <Tape color={tape.color} size="label">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !folded }}
+          onPress={onFold}
+          hitSlop={{ top: 8, bottom: 8, left: spacing.page }}
+          style={styles.fold}
+        >
           <Text numberOfLines={1} style={[styles.person, { color: tape.on }]}>
             {name}
           </Text>
           <Text maxFontSizeMultiplier={1.4} style={[styles.aside, { color: tape.on }]}>
             {person?.waiting ? `${t('family.notJoined')} · ${aside}` : aside}
           </Text>
-        </Tape>
-      </Pressable>
+        </Pressable>
+        {onTalk ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('talk.to', { name })}
+            onPress={onTalk}
+            hitSlop={{ top: 8, bottom: 8, right: spacing.page }}
+            style={styles.talk}
+          >
+            <LineIcon name="microphone" color={tape.on} />
+          </Pressable>
+        ) : null}
+      </Tape>
       {folded ? null : children}
     </View>
   );
@@ -224,6 +240,8 @@ const styles = StyleSheet.create({
   },
   /** The time on a line of its own. */
   stacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 0 },
+  fold: { flex: 1, minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  talk: { width: 44, height: 30, alignItems: 'center', justifyContent: 'center' },
   person: { flex: 1, fontFamily: fonts.display, fontSize: 21, lineHeight: 27 },
   aside: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
   strip: { paddingVertical: 4 },

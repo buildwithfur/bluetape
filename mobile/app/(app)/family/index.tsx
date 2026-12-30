@@ -230,10 +230,8 @@ function FamilyContent({ data }: { data: SyncResponse }) {
           <View style={ui.content}>
             <SwitchRow
               label={t('ai.features')}
-              value={
-                setAiConsent.isPending ? setAiConsent.variables : data.profile.aiConsent === true
-              }
-              onChange={(on) => (on ? withAi(() => undefined) : setAiConsent.mutate(false))}
+              value={data.profile.aiConsent === true && !setAiConsent.isPending}
+              onChange={(on) => (on ? withAi(() => undefined) : setAiConsent.mutate(null))}
             />
             <FormError message={setAiConsent.isError ? t('common.saveFailed') : null} />
           </View>

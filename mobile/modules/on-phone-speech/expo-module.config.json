@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "podspecPath": "OnPhoneSpeech.podspec",
+    "modules": ["OnPhoneSpeechModule"]
+  },
+  "android": {
+    "modules": ["io.indiego.bluetape.speech.OnPhoneSpeechModule"]
+  }
+}
