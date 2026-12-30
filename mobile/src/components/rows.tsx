@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from './Text';
 import { colors, fonts, hairline, spacing } from '../theme';
+import { Drawing } from './Empty';
 import { Ask } from './form';
 import { LineIcon, type LineIconName } from './LineIcon';
 
@@ -38,15 +39,19 @@ export function ValueRow({
 
 export function SwitchRow({
   label,
+  drawing,
   value,
   onChange,
 }: {
   label: string;
+  /** Shown before the label. */
+  drawing?: string;
   value: boolean;
   onChange: (value: boolean) => void;
 }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, drawing ? styles.drawn : null]}>
+      {drawing ? <Drawing drawing={drawing} size={48} /> : null}
       <Text style={[styles.label, styles.fill, styles.wrapping]}>{label}</Text>
       <Switch
         accessibilityLabel={label}
@@ -148,6 +153,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: hairline,
     borderBottomColor: colors.border,
   },
+  drawn: { minHeight: 76 },
   last: { borderBottomWidth: 0 },
   fill: { flex: 1 },
   wrapping: { paddingVertical: 10 },

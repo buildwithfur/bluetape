@@ -15,6 +15,7 @@ import {
 import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
 import { useDayView } from '../dayView';
 import { useLinkedText } from '../linkedText';
+import { useOnPhone } from '../onPhone/OnPhone';
 import { useScheduleText } from '../schedule';
 import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
@@ -59,6 +60,7 @@ export function TaskForm({
   const saveWork = useSaveWork();
   const scheduleText = useScheduleText();
   const today = todayInSingapore();
+  const onPhone = useOnPhone();
 
   const title = useLinkedText(item?.storedTitle ?? '', 200);
   const note = useLinkedText(item?.note ?? '', 4000);
@@ -144,38 +146,40 @@ export function TaskForm({
 
         {asking ? null : (
           <>
-            <Group label={t('task.who')}>
-              <View style={styles.people}>
-                {who.map((person) => {
-                  const selected = person.userId === assigneeId;
-                  return (
-                    <Pressable
-                      key={person.userId ?? 'nobody'}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={person.name}
-                      onPress={() => setAssigneeId(person.userId)}
-                      style={[
-                        styles.person,
-                        { flexBasis: who.length === 5 ? '17%' : '22%' },
-                        selected && styles.personSelected,
-                      ]}
-                    >
-                      <RollAvatar label={person.label} tape={person.tape} size={42} />
-                      <Text
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.6}
-                        maxFontSizeMultiplier={1.6}
-                        style={styles.personName}
+            {onPhone ? null : (
+              <Group label={t('task.who')}>
+                <View style={styles.people}>
+                  {who.map((person) => {
+                    const selected = person.userId === assigneeId;
+                    return (
+                      <Pressable
+                        key={person.userId ?? 'nobody'}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={person.name}
+                        onPress={() => setAssigneeId(person.userId)}
+                        style={[
+                          styles.person,
+                          { flexBasis: who.length === 5 ? '17%' : '22%' },
+                          selected && styles.personSelected,
+                        ]}
                       >
-                        {person.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </Group>
+                        <RollAvatar label={person.label} tape={person.tape} size={42} />
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.6}
+                          maxFontSizeMultiplier={1.6}
+                          style={styles.personName}
+                        >
+                          {person.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </Group>
+            )}
 
             <Group
               label={t('task.day')}

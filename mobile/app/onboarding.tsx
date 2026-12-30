@@ -12,6 +12,7 @@ import { KeyboardScreen } from '../src/components/KeyboardScreen';
 import { NameField, SetUpPage, StepBar, TextField, TitleTape } from '../src/components/setUp';
 import { StateView, ui } from '../src/components/ui';
 import { heldInvite, inviteProblem, inviteToken } from '../src/invite';
+import { usePhoneData } from '../src/onPhone/store';
 import { spacing } from '../src/theme';
 import { useSetUp } from '../src/useSetUp';
 
@@ -22,6 +23,7 @@ export default function OnboardingScreen() {
   const signOut = useSignOut();
   const { isLoaded, isSignedIn } = useAuth();
   const families = useFamilies();
+  const hasPhoneData = usePhoneData() !== null;
   const setUp = useSetUp();
   const createFamily = useCreateFamily();
   const [typedFamily, setTypedFamily] = useState<string | null>(null);
@@ -41,7 +43,10 @@ export default function OnboardingScreen() {
     return <Redirect href={{ pathname: '/invite/[token]', params: { token: held } }} />;
   }
   if (families.data && families.data.length > 0) {
-    return <Redirect href={starting ? '/start' : '/'} />;
+    if (!starting) return <Redirect href="/" />;
+    // All of it is theirs, so there is nothing to ask.
+    if (hasPhoneData) return <Redirect href={{ pathname: '/bring', params: { all: 'true' } }} />;
+    return <Redirect href="/start" />;
   }
   if (families.isError || (setUp.profile.isError && !setUp.asks)) {
     return (

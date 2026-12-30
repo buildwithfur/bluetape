@@ -1,4 +1,5 @@
 import { useAuth } from '@clerk/expo';
+import type { ImageSource } from 'expo-image';
 import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AppError, createApiClient, type ApiClient } from '@bluetape/core/api';
 import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
@@ -84,11 +85,51 @@ export async function getToken(): Promise<string | null> {
   return tokenGetter ? tokenGetter() : null;
 }
 
-export const apiClient: ApiClient = createApiClient({
-  baseUrl: apiBaseUrl || 'http://127.0.0.1:3000',
-  mode: 'bearer',
-  getToken: () => getToken(),
-});
+/** Where the app reads and saves: the server or, without an account, this phone. */
+export interface DataSource {
+  client: ApiClient;
+  /** Keeps a photo and gives its ID. */
+  saveImage: (uri: string) => Promise<string>;
+  /** What to show a photo from. Null when nobody is signed in to see it. */
+  imageSource: (fileId: string) => Promise<ImageSource | null>;
+}
+
+const server: DataSource = {
+  client: createApiClient({
+    baseUrl: apiBaseUrl || 'http://127.0.0.1:3000',
+    mode: 'bearer',
+    getToken: () => getToken(),
+  }),
+  saveImage: async (uri) => (await uploadImage(uri)).fileId,
+  // Family photos are private, so each needs the token.
+  imageSource: async (fileId) => {
+    const token = await getToken();
+    return token
+      ? {
+          uri: `${apiBaseUrl}/api/v1/files/${encodeURIComponent(fileId)}`,
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      : null;
+  },
+};
+
+let source = server;
+
+/** Null goes back to the server. */
+export function setDataSource(next: DataSource | null): void {
+  source = next ?? server;
+}
+
+export const saveImage = (uri: string) => source.saveImage(uri);
+export const imageSource = (fileId: string) => source.imageSource(fileId);
+
+export const apiClient: ApiClient = {
+  get: (path, options) => source.client.get(path, options),
+  post: (path, body, options) => source.client.post(path, body, options),
+  put: (path, body, options) => source.client.put(path, body, options),
+  patch: (path, body, options) => source.client.patch(path, body, options),
+  delete: (path, options) => source.client.delete(path, options),
+};
 
 /** Deletes one thing. If it is already gone, such as after a lost reply, that is done too. */
 async function remove(path: string): Promise<void> {
@@ -142,11 +183,6 @@ function useNotRemoved(listKey: string): string[] {
   });
   const last = new Map(tries.map(({ id, status }) => [id, status]));
   return [...last].filter(([, status]) => status === 'error').map(([id]) => id);
-}
-
-/** Authenticated file URL; the binary is family-scoped by the API. */
-export function fileUrl(fileId: string): string {
-  return `${apiBaseUrl}/api/v1/files/${encodeURIComponent(fileId)}`;
 }
 
 /** Uploads raw image bytes to `POST /api/v1/files` (never a presigned URL). */

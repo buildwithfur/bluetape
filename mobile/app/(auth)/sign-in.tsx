@@ -20,7 +20,10 @@ import { authErrorMessage } from '../../src/authErrors';
 import { FormError, LinkButton, PillButton, SmallButton, TapeRoll } from '../../src/components/form';
 import { LanguageSheet } from '../../src/components/LanguageSheet';
 import { LineIcon } from '../../src/components/LineIcon';
+import { RoundButton } from '../../src/components/ui';
 import { languageOptions } from '../../src/i18n';
+import { useOnPhone } from '../../src/onPhone/OnPhone';
+import { startOnPhone } from '../../src/onPhone/store';
 import { finishSocialSignUp } from '../../src/socialSignUp';
 import { colors, radius, spacing, type } from '../../src/theme';
 
@@ -32,6 +35,7 @@ export default function WelcomeScreen() {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { isSignedIn } = useAuth();
+  const onPhone = useOnPhone();
   const { startSSOFlow } = useSSO();
   const { startAppleAuthenticationFlow } = useSignInWithApple();
   const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
@@ -79,6 +83,16 @@ export default function WelcomeScreen() {
       bounces={false}
     >
       <TapeRoll height={Math.min(ROLL_MAX_HEIGHT, height * 0.5)} />
+      {onPhone ? (
+        <View style={[styles.back, { top: insets.top + 12 }]}>
+          <RoundButton
+            plain
+            icon="back"
+            label={t('action.back')}
+            onPress={() => router.dismissTo('/')}
+          />
+        </View>
+      ) : null}
       <View style={[styles.language, { top: insets.top + 12 }]}>
         <SmallButton
           icon={<LineIcon name="globe" />}
@@ -120,6 +134,15 @@ export default function WelcomeScreen() {
           <View style={styles.links}>
             <LinkButton label={t('auth.identifier')} onPress={() => router.push('/username')} />
             <LinkButton label={t('login.createAccount')} onPress={() => router.push('/sign-up')} />
+            {onPhone ? null : (
+              <LinkButton
+                label={t('login.withoutAccount')}
+                onPress={() => {
+                  startOnPhone();
+                  router.replace('/');
+                }}
+              />
+            )}
           </View>
           <View style={styles.links}>
             <LinkButton
@@ -147,6 +170,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
+  back: { position: 'absolute', left: spacing.page },
   language: { position: 'absolute', right: spacing.page },
   title: { ...type.largeTitle, fontSize: 46, lineHeight: 50, letterSpacing: -1.4 },
   actions: { gap: 10 },

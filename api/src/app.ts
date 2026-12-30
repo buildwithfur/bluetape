@@ -10,6 +10,7 @@ import { AppError } from './lib/errors.js';
 import { limitPerUser } from './lib/rateLimit.js';
 import { createAccountRoutes } from './routes/account.js';
 import { createApiKeyRoutes } from './routes/apiKeys.js';
+import { createBringRoutes } from './routes/bring.js';
 import { createClerkWebhookRoutes } from './routes/clerkWebhook.js';
 import {
   createFamilyRoutes,
@@ -231,6 +232,7 @@ export function createApp({
   app.route('/api/v1/tasks', createTaskRoutes(db));
   app.route('/api/v1/grocery-items', createGroceryRoutes(db));
   app.route('/api/v1/item-photos', createItemPhotoRoutes(db));
+  app.route('/api/v1/bring', createBringRoutes(db));
   app.route('/api/v1/planned-dishes', createPlannedDishRoutes(db));
   app.use('/api/v1/meal-suggestions', limitPerUser(MEAL_PLAN_LIMIT));
   app.route('/api/v1/meal-suggestions', createMealSuggestionRoutes(db));

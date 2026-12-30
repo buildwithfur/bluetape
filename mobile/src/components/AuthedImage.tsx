@@ -1,15 +1,10 @@
 import { Image, type ImageContentFit, type ImageSource, type ImageStyle } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, type StyleProp } from 'react-native';
-import { fileUrl, getToken } from '../api';
+import { imageSource } from '../api';
 import { colors, radius } from '../theme';
 
-/**
- * Private family photos are served with a bearer token, so the image source
- * gets an explicit Authorization header once Clerk hands us a token.
- * `useAuth` returns a new `getToken` on every render, so an effect that depends
- * on it never stops: use the shared one.
- */
+/** A photo that only its family may see, or one kept on this phone. */
 export function AuthedImage({
   fileId,
   style,
@@ -28,10 +23,9 @@ export function AuthedImage({
     setSource(null);
     if (!fileId) return;
 
-    void getToken()
-      .then((token) => {
-        if (cancelled || !token) return;
-        setSource({ uri: fileUrl(fileId), headers: { Authorization: `Bearer ${token}` } });
+    void imageSource(fileId)
+      .then((found) => {
+        if (!cancelled) setSource(found);
       })
       .catch(() => undefined);
 

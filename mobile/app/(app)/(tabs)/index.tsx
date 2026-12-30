@@ -27,6 +27,7 @@ import { longDate, todayInSingapore, weekdayName } from '../../../src/dates';
 import { dayItems, groupByPerson, type WorkItem } from '../../../src/day';
 import { EVERYONE, NOBODY, useDayView } from '../../../src/dayView';
 import { noteLines, plainText } from '../../../src/text';
+import { useOnPhone } from '../../../src/onPhone/OnPhone';
 import { useReadDay, useReadPages } from '../../../src/reading';
 import { colors, fonts, radius, spacing, type } from '../../../src/theme';
 
@@ -148,6 +149,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const members = useMembers(base.family.id);
   const toggleWork = useToggleWork();
   const room = useBarRoom();
+  const onPhone = useOnPhone();
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -209,6 +211,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const dayName = weekdayName(day, i18n.language);
   const date = longDate(day, i18n.language);
   const greeting = ownDay && day === today;
+  const home = t(onPhone ? 'account.title' : 'family.title');
 
   return (
     <>
@@ -253,8 +256,8 @@ function DayScreen({ base }: { base: SyncResponse }) {
         )}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('family.title')}
-          onPress={() => router.push('/family')}
+          accessibilityLabel={home}
+          onPress={() => router.push(onPhone ? '/account' : '/family')}
           style={own ? undefined : styles.pill}
         >
           {own ? (
@@ -265,7 +268,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
             />
           ) : (
             <Text maxFontSizeMultiplier={1.4} style={styles.pillText}>
-              {t('family.title')}
+              {home}
             </Text>
           )}
         </Pressable>

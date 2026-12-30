@@ -33,7 +33,7 @@ type DayColumns = Pick<RoutineRow, 'dayOfWeek' | 'daysOfWeek' | 'dayOfMonth'>;
  * Keeps only the days that belong to the frequency, so a change of frequency
  * cannot leave a stale day behind, and rejects a schedule that never falls due.
  */
-function dayColumns(
+export function dayColumns(
   frequency: RoutineFrequency,
   daysOfWeek: number[] | null,
   dayOfMonth: number | null,

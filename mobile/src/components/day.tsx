@@ -6,6 +6,7 @@ import { Text } from './Text';
 import { dayAndDate } from '../dates';
 import { clockParts, type WorkItem } from '../day';
 import { useLargeText } from '../largeText';
+import { useOnPhone } from '../onPhone/OnPhone';
 import { useScheduleText } from '../schedule';
 import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
@@ -105,7 +106,14 @@ export function PersonSection({
 }) {
   const { t } = useTranslation();
   const tape = person?.tape ?? NOBODY_TAPE;
-  const name = !person ? t('task.nobody') : person.you ? t('person.me') : person.name;
+  const onPhone = useOnPhone();
+  const name = !person
+    ? t('task.nobody')
+    : onPhone
+      ? t('today.toDo')
+      : person.you
+        ? t('person.me')
+        : person.name;
   return (
     <View>
       <Pressable
