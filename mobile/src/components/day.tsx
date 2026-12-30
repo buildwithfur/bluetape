@@ -120,11 +120,7 @@ export function PersonSection({
           hitSlop={{ top: 8, bottom: 8, left: spacing.page }}
           style={styles.fold}
         >
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.5}
-            style={[styles.person, { color: tape.on }]}
-          >
+          <Text numberOfLines={1} style={[styles.person, { color: tape.on }]}>
             {name}
           </Text>
           <Text maxFontSizeMultiplier={1.4} style={[styles.aside, { color: tape.on }]}>

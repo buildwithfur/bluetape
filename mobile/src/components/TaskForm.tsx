@@ -232,11 +232,7 @@ export function TaskForm({
                   onLess={() => setTime((value) => shiftTime(value, -15))}
                   onMore={() => setTime((value) => shiftTime(value, 15))}
                 >
-                  <Text
-                    accessibilityLiveRegion="polite"
-                    maxFontSizeMultiplier={1.3}
-                    style={styles.time}
-                  >
+                  <Text accessibilityLiveRegion="polite" style={styles.time}>
                     {clock.clock}
                     <Text style={styles.half}>{clock.half}</Text>
                   </Text>

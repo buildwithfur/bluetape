@@ -15,12 +15,7 @@ export function DetailBar({ title, right }: { title?: string; right?: ReactNode 
     <View style={styles.bar}>
       <RoundButton icon="back" label={t('action.back')} onPress={() => router.back()} />
       {title ? (
-        <Text
-          accessibilityRole="header"
-          numberOfLines={2}
-          maxFontSizeMultiplier={1.3}
-          style={styles.title}
-        >
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.title}>
           {title}
         </Text>
       ) : null}

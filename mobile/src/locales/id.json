@@ -23,6 +23,7 @@
   "login.submit": "Masuk",
   "login.createAccount": "Buat akun",
   "login.error": "Periksa detailnya lalu coba lagi.",
+  "login.failed": "Tidak berhasil. Coba lagi.",
   "login.passwordRequirements": "Kata sandi minimal harus {{count}} karakter.",
   "login.tooManyAttempts": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
   "login.verifyEmailTitle": "Verifikasi email Anda",

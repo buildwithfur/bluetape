@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstLine, noteLines, noteSummary, plainText, textParts } from './text';
+import { breakable, firstLine, noteLines, noteSummary, plainText, textParts } from './text';
 
 describe('plainText', () => {
   it('shows the name of a linked recipe or note', () => {
@@ -76,5 +76,17 @@ describe('noteSummary', () => {
     expect(noteSummary('**Morning**\n\n• Towels\n• Wool')).toBe('Morning: Towels');
     expect(noteSummary('Kitchen last')).toBe('Kitchen last');
     expect(noteSummary('')).toBe('');
+  });
+});
+
+describe('breakable', () => {
+  const parts = (text: string) => breakable(text).split('\u200b');
+  it('marks where Burmese syllables start', () => {
+    expect(parts('ကျော်ကျော်')).toEqual(['ကျော်', 'ကျော်']);
+    expect(parts('ဘယ်သူမှ')).toEqual(['ဘယ်', 'သူ', 'မှ']);
+  });
+  it('keeps stacked letters and other names whole', () => {
+    expect(parts('မန္တလေး')).toEqual(['မန္တ', 'လေး']);
+    expect(parts('Nur Aisyah')).toEqual(['Nur Aisyah']);
   });
 });
