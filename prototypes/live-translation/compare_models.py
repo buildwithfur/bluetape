@@ -24,7 +24,7 @@ TEXTS = [
 async def one(http, model, lang, text):
     body = {
         "model": model, "temperature": 0.1, "max_tokens": 400,
-        "reasoning": {"enabled": False}, "provider": {"data_collection": "deny"},
+        "reasoning": {"effort": "minimal"} if "gemini" in model else {"enabled": False}, "provider": {"data_collection": "deny"},
         "messages": [
             {"role": "system", "content": f"Translate live speech from a parent to their household helper into {LANGS[lang]}. "
              "Use simple, polite, everyday spoken words. The text comes from speech recognition, so fix an obvious mishearing. "

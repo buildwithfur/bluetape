@@ -62,7 +62,7 @@ async def translate(session, lang, text, before):
         "model": MODEL,
         "temperature": 0.1,
         "max_tokens": 400,
-        "reasoning": {"enabled": False},
+        "reasoning": {"effort": "minimal"} if "gemini" in MODEL else {"enabled": False},
         "provider": {"data_collection": "deny"},
         "messages": [
             {"role": "system", "content": prompt(lang)},
