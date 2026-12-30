@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { TextInput } from './TextInput';
 import { Text } from './Text';
 import type { FamilyMember } from '@bluetape/core/contracts';
 import type { Schedule } from '@bluetape/core/schedule';

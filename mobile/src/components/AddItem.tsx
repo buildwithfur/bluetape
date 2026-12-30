@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from './TextInput';
 import { submitForMore } from '../keyboard';
 import type { LinkedText } from '../linkedText';
 import { colors, spacing } from '../theme';

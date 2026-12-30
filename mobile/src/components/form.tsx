@@ -5,10 +5,10 @@ import {
   ActivityIndicator,
   Pressable,
   StyleSheet,
-  TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
+import { TextInput } from './TextInput';
 import { Text } from './Text';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { colors, fonts, radius, spacing, type } from '../theme';
