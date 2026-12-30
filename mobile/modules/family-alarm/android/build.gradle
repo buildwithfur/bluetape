@@ -1,0 +1,37 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bluetape.familyalarm'
+version = '1.0.0'
+
+android {
+  namespace "com.bluetape.familyalarm"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  testOptions {
+    unitTests.includeAndroidResources = true
+  }
+}
+
+def notificationsVersion = providers.exec {
+  workingDir projectDir
+  commandLine 'node', '--print', "require('expo-notifications/package.json').version"
+}.standardOutput.asText.get().trim()
+
+dependencies {
+  // Its Firebase service is the one that shows ordinary notifications. Expo ships it compiled,
+  // and it is a project only when it is built from source.
+  implementation findProject(':expo-notifications') ?:
+    "host.exp.exponent:expo.modules.notifications:$notificationsVersion"
+  // Keep in step with the version expo-notifications uses.
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'androidx.test:core:1.7.0'
+  testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'
+  testImplementation 'org.robolectric:robolectric:4.16'
+}

@@ -1,0 +1,8 @@
+<resources>
+  <color name="family_alarm_blue">#1565E0</color>
+  <style name="FamilyAlarm.Ringing" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@color/family_alarm_blue</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+</resources>
