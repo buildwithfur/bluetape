@@ -589,6 +589,26 @@ export const itemPhotos = pgTable(
   (table) => [primaryKey({ columns: [table.familyId, table.item] })],
 );
 
+/**
+ * What a family changed about what it keeps at home. Without a row, the things in
+ * `STARTER_PANTRY` are at home and nothing else is.
+ */
+export const pantryItems = pgTable(
+  'pantry_items',
+  {
+    familyId: text('family_id')
+      .notNull()
+      .references(() => families.id, { onDelete: 'cascade' }),
+    /** `itemKey` of the name. */
+    item: text('item').notNull(),
+    name: text('name').notNull(),
+    nameLocale: text('name_locale'),
+    atHome: boolean('at_home').notNull(),
+    updatedAt: ms('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.familyId, table.item] })],
+);
+
 // ─── Meal plan ──────────────────────────────────────────────────────
 
 /** A dish on a date. Together these rows are the meal plan. */

@@ -78,7 +78,6 @@
   "login.newPassword": "စကားဝှက်အသစ်",
   "auth.resetIdentifierRequired": "အသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ် ထည့်ပါ။",
   "auth.accountNotFound": "ထိုအသုံးပြုသူအမည် သို့မဟုတ် အီးမေးလ်ဖြင့် အကောင့် မရှိပါ",
-  "shopping.toBuy": "ဝယ်ရန် {{count}}",
   "shopping.empty": "ဝယ်ရန် မရှိပါ",
   "shopping.increaseQuantity": "အရေအတွက် တိုးရန်",
   "shopping.decreaseQuantity": "အရေအတွက် လျှော့ရန်",
@@ -110,7 +109,6 @@
   "recipe.language.family": "မိသားစု",
   "recipe.language.translated": "ဘာသာပြန်",
   "recipe.language.failed": "စာကြောင်းအားလုံးကို ဘာသာမပြန်နိုင်ပါ",
-  "recipe.addToCart": "ဈေးဝယ်စာရင်းသို့ ထည့်ရန်",
   "person.me": "ကျွန်ုပ်",
   "today.done": "ပြီးပြီ",
   "today.tasks_one": "အလုပ် {{count}} ခု",
@@ -329,7 +327,6 @@
   "recipe.removeImportConfirm": "ယူထားသည်ကို ဖယ်ရှားမလား။",
   "recipe.addLine": "ဈေးဝယ်စာရင်းသို့ ထည့်ရန်- {{name}}",
   "recipe.removeLine": "ဈေးဝယ်စာရင်းမှ ဖယ်ရှားရန်- {{name}}",
-  "recipe.addAll": "အားလုံးကို ဈေးဝယ်စာရင်းသို့",
   "recipe.seeShopping": "ဈေးဝယ်စာရင်း ကြည့်ရန်",
   "login.new": "အသုံးပြုသူအမည်အသစ်",
   "login.make": "အသုံးပြုသူအမည် ဖန်တီးရန်",
@@ -421,5 +418,10 @@
   "family.move_one": "အလုပ် {{count}} ခု ရွှေ့ရန်",
   "family.move_other": "အလုပ် {{count}} ခု ရွှေ့ရန်",
   "family.sameConfirm": "{{waiting}} နှင့် {{name}} သည် တစ်ဦးတည်းလား။",
-  "family.same": "တစ်ဦးတည်း ဖြစ်သည်"
+  "family.same": "တစ်ဦးတည်း ဖြစ်သည်",
+  "shopping.tabBuy": "ဝယ်ရန်",
+  "shopping.atHome": "အိမ်မှာ",
+  "shopping.listed": "စာရင်းထဲ ရှိပြီး",
+  "shopping.addCount": "{{count}} ခု ထည့်ရန်",
+  "shopping.pantryEmpty": "အိမ်မှာ ပစ္စည်း မရှိပါ"
 }

@@ -41,12 +41,26 @@ export const createGroceryItemSchema = z.object({
 
 export type CreateGroceryItemInput = z.infer<typeof createGroceryItemSchema>;
 
-/** `POST /grocery-items/batch`. Names already waiting to be bought are skipped. */
-export const createGroceryItemsSchema = z.object({
-  names: z.array(createGroceryItemSchema.shape.name).min(1).max(300),
-});
+const MAX_BATCH = 300;
 
-export type CreateGroceryItemsInput = z.infer<typeof createGroceryItemsSchema>;
+/**
+ * `POST /grocery-items/batch`. What is already waiting to be bought, in the same size, is skipped.
+ * `names` is what app version 1.0.0 sends.
+ */
+export const createGroceryItemsSchema = z.union([
+  z.object({
+    items: z
+      .array(createGroceryItemSchema.extend({ size: z.string().trim().min(1).max(200).optional() }))
+      .min(1)
+      .max(MAX_BATCH),
+  }),
+  z
+    .object({ names: z.array(createGroceryItemSchema.shape.name).min(1).max(MAX_BATCH) })
+    .transform(({ names }) => ({ items: names.map((name) => ({ name })) })),
+]);
+
+/** One thing to buy: what it is, how many, and the size of one, such as "400 g". */
+export type NewGroceryItem = CreateGroceryItemInput & { size?: string };
 
 /** `POST /grocery-items/:id/count` */
 export const adjustGroceryCountSchema = z.object({

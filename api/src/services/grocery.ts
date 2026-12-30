@@ -6,6 +6,7 @@ import {
   MAX_GROCERY_COUNT,
   type CreateGroceryItemInput,
   type GroceryItem,
+  type NewGroceryItem,
 } from '@bluetape/core/contracts/grocery';
 import { visibleText } from '@bluetape/core/wiki';
 import type { Database } from '../db/client.js';
@@ -147,19 +148,23 @@ export async function addGroceryItem(
 
 const sameName = (name: string): string => visibleText(name).trim().toLowerCase();
 
-/** The first of each name, ignoring case and surrounding spaces. */
-function distinctNames(names: string[], skip: string[] = []): string[] {
-  const seen = new Set(skip.map(sameName));
-  return names.filter((name) => {
-    const key = sameName(name);
+/** The first with each key, without those in `skip`. */
+function distinct<T>(rows: T[], keyOf: (row: T) => string, skip: string[] = []): T[] {
+  const seen = new Set(skip);
+  return rows.filter((row) => {
+    const key = keyOf(row);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 }
 
+/** 400 g and 1 kg of the same thing are both to be bought. */
+const inSize = (name: string, size: string | null | undefined): string =>
+  JSON.stringify([sameName(name), size?.trim().toLowerCase() || null]);
+
 /**
- * Adds the names that are not already waiting to be bought and returns the new
+ * Adds what is not already waiting to be bought in that size and returns the new
  * rows. The family row is locked, so two people adding the same list at once
  * cannot both find a name missing.
  */
@@ -167,7 +172,7 @@ export async function addGroceryItems(
   db: Database,
   userId: string,
   familyId: string,
-  names: string[],
+  items: NewGroceryItem[],
 ): Promise<GroceryItem[]> {
   await requireMember(db, familyId, userId);
   const profile = await requireProfile(db, userId);
@@ -179,7 +184,7 @@ export async function addGroceryItems(
       .where(eq(families.id, familyId))
       .for('update');
     const pending = await tx
-      .select({ name: groceryItems.name })
+      .select()
       .from(groceryItems)
       .where(
         and(
@@ -187,9 +192,14 @@ export async function addGroceryItems(
           eq(groceryItems.status, 'pending'),
         ),
       );
-    const missing = distinctNames(
-      names,
-      pending.map((row) => row.name),
+    const missing = distinct(
+      items,
+      ({ name, size }) => inSize(name, size),
+      // Without a size, any size that is waiting will do.
+      pending.flatMap(({ name, quantity, count }) => [
+        inSize(name, grocerySize({ quantity, count })),
+        inSize(name, null),
+      ]),
     );
     if (missing.length === 0) return [];
 
@@ -197,12 +207,13 @@ export async function addGroceryItems(
     const created = await tx
       .insert(groceryItems)
       .values(
-        missing.map((name, index) => ({
+        missing.map(({ name, count, size }, index) => ({
           id: randomUUID(),
           familyId,
           name,
           nameLocale: profile.locale,
-          count: 1,
+          count: count ?? 1,
+          quantity: size ?? null,
           status: 'pending',
           addedBy: userId,
           createdAt: now + index,
@@ -231,7 +242,10 @@ export async function listRecentlyBoughtNames(
       ),
     )
     .orderBy(desc(groceryItems.boughtAt));
-  return distinctNames(rows.map((row) => row.name)).slice(0, RECENT_LIMIT);
+  return distinct(
+    rows.map((row) => row.name),
+    sameName,
+  ).slice(0, RECENT_LIMIT);
 }
 
 /** Pending items only; the count stays between 1 and 999. */

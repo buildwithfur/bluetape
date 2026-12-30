@@ -14,6 +14,7 @@ import {
   useTranslate,
   useTranslations,
 } from '../../../src/api';
+import { AddToShopping } from '../../../src/components/AddToShopping';
 import { DetailBar } from '../../../src/components/DetailBar';
 import { Ask, FormError, PillButton, SmallButton } from '../../../src/components/form';
 import { IngredientRow } from '../../../src/components/IngredientRow';
@@ -30,7 +31,6 @@ import {
   sameLanguage,
   savedLanguage,
 } from '../../../src/recipeLanguage';
-import { useRecipeShopping } from '../../../src/recipeShopping';
 import { shareText } from '../../../src/share';
 import { plainText } from '../../../src/text';
 import { colors, fonts, hairline, spacing, type } from '../../../src/theme';
@@ -83,10 +83,10 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
   const { t } = useTranslation();
   const router = useRouter();
   const remove = useDeleteRecipe();
-  const shopping = useRecipeShopping(detail.ingredients.map((ingredient) => ingredient.text));
   const { locale, wanted, saved, choices, text, busy, failed, pick } = useRecipeReading(detail);
   const [menuOpen, setMenuOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const share = () =>
     shareText(
@@ -177,14 +177,6 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
                         reader: wanted,
                       })}
                       saved={kept?.text ?? shown}
-                      shopping={
-                        kept
-                          ? {
-                              state: shopping.stateOf(line),
-                              onPress: () => void shopping.toggle(line),
-                            }
-                          : undefined
-                      }
                     />
                   );
                 })}
@@ -260,14 +252,24 @@ function Recipe({ detail }: { detail: RecipeDetail }) {
         </View>
       ) : detail.ingredients.length > 0 ? (
         <View style={styles.footer}>
-          <FormError message={shopping.failed ? t('shopping.updateFailed') : null} />
           <PillButton
-            tone="outline"
-            label={t(shopping.allOn ? 'recipe.seeShopping' : 'recipe.addAll')}
-            busy={shopping.addingAll}
-            onPress={shopping.allOn ? () => router.dismissTo('/shopping') : shopping.addAll}
+            tone="accent"
+            label={t('shopping.addThing')}
+            onPress={() => setAdding(true)}
           />
         </View>
+      ) : null}
+
+      {adding ? (
+        <AddToShopping
+          lines={detail.ingredients.map((ingredient, line) => ({
+            text: ingredient.text,
+            locale: ingredient.sourceLocale ?? saved,
+            shown: matches ? shown[line] : undefined,
+          }))}
+          onClose={() => setAdding(false)}
+          onAdded={(added) => router.dismissTo({ pathname: '/shopping', params: { added } })}
+        />
       ) : null}
 
       {menuOpen ? (

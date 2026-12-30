@@ -5,7 +5,6 @@ import {
   dishesToSave,
   draftGaps,
   emptySlots,
-  ingredientList,
   keptDishes,
   matchRecipes,
   parseChoices,
@@ -50,17 +49,6 @@ describe('emptySlots', () => {
       { date: MONDAY, meal: 'dinner' },
       { date: TUESDAY, meal: 'dinner' },
     ]);
-  });
-});
-
-describe('ingredientList', () => {
-  it('lists each line once', () => {
-    expect(
-      ingredientList([
-        { ingredients: ['Garlic', 'Fish'] },
-        { ingredients: ['garlic ', 'Kailan', ' '] },
-      ]),
-    ).toEqual(['Garlic', 'Fish', 'Kailan']);
   });
 });
 
