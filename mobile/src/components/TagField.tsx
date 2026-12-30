@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from './TextInput';
 import { withTag } from '../meals';
 import { colors, fonts, spacing } from '../theme';
 import { Chips, Group } from './Choices';

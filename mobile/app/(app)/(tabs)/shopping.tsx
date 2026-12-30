@@ -9,9 +9,9 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
+import { TextInput } from '../../../src/components/TextInput';
 import { Text } from '../../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { GroceryItem } from '@bluetape/core/contracts';
