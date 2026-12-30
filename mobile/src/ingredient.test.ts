@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commonIngredient, readIngredient, readLine } from './ingredient';
+import { addUp, commonIngredient, isWater, readIngredient, readLine, readThing } from './ingredient';
 
 const read = (line: string) => {
   const { name, amount } = readIngredient(line);
@@ -44,6 +44,38 @@ describe('commonIngredient', () => {
     expect(commonIngredient('Almond milk')).toBeNull();
     expect(commonIngredient('Milk chocolate, chopped')).toBeNull();
   });
+});
+
+describe('readThing', () => {
+  it.each([
+    ['4 cloves of garlic, chopped', 'item:garlic', 'Garlic', '4 cloves'],
+    ['1/2 tablespoon of cooking oil (optional, for glossy vegetables)', 'item:cooking-oil', 'Cooking oil', '1/2 tablespoon'],
+    ['about one and a half tablespoon of cooking oil (for frying garlic)', 'item:cooking-oil', 'Cooking oil', null],
+    ['1/8 tsp sesame seed oil', 'item:sesame-oil', 'Sesame seed oil', '1/8 tsp'],
+    ['1 sdt garam', 'item:salt', 'Garam', '1 sdt'],
+    ['a pinch of salt', 'item:salt', 'Salt', null],
+    ['400g Hong Kong Baby Kailan', 'hong kong baby kailan', 'Hong Kong Baby Kailan', '400g'],
+    ['2 cups [[recipe:r1|Stock]]', 'stock', '[[recipe:r1|Stock]]', '2 cups'],
+  ])('reads %s', (line, key, name, amount) => {
+    expect(readThing(line)).toEqual({ key, name, amount });
+  });
+
+  it('knows what comes from the tap', () => {
+    expect(['a bit of water', 'Hot water', 'Water, for boiling', 'Air panas', 'ရေ'].filter(isWater)).toHaveLength(5);
+    expect(['Coconut water', 'Water chestnuts', 'Airfryer paper'].filter(isWater)).toEqual([]);
+  });
+});
+
+describe('addUp', () => {
+  it.each([
+    [['4 cloves', '3 cloves'], '7 cloves'],
+    [['3', '6'], '9'],
+    [['400g', '200 g'], '600 g'],
+    [['0.1 kg', '0.2 kg'], '0.3 kg'],
+    [['1/2 tsp', '1 tbsp', '2 tbsp'], '1/2 tsp + 3 tbsp'],
+    [['2-3 cloves', '1 clove'], '2-3 cloves + 1 clove'],
+    [[], null],
+  ])('%j is %s', (amounts, total) => expect(addUp(amounts)).toBe(total));
 });
 
 describe('readLine', () => {

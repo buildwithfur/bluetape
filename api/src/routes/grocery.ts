@@ -63,9 +63,9 @@ export function createGroceryRoutes(db: Database): Hono<AppEnv> {
 
   routes.post('/batch', async (c) => {
     const userId = requireUserId(c);
-    const { names } = await parseJsonBody(c, createGroceryItemsSchema);
+    const { items } = await parseJsonBody(c, createGroceryItemsSchema);
     const { familyId } = await requireActiveFamily(db, userId);
-    return c.json(await addGroceryItems(db, userId, familyId, names), 201);
+    return c.json(await addGroceryItems(db, userId, familyId, items), 201);
   });
 
   routes.post('/:id/bought', async (c) => {

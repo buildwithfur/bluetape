@@ -48,12 +48,12 @@ import {
 } from '@bluetape/core/contracts/translations';
 import type { Schedule } from '@bluetape/core/schedule';
 import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
-import { groceryCount, grocerySize } from '@bluetape/core/contracts/grocery';
+import { groceryCount, grocerySize, type NewGroceryItem } from '@bluetape/core/contracts/grocery';
+import type { PantryItem } from '@bluetape/core/contracts/pantry';
 import type { ItemPhoto, SaveItemPhotoInput } from '@bluetape/core/contracts/itemPhotos';
 import { todayInSingapore } from './dates';
 import { fieldKey } from './recipeLanguage';
 import { textKey, type FamilyText } from './familyText';
-import { shoppingName } from './shopping';
 import { routineItem, taskItem, type WorkItem, type WorkKind } from './day';
 import { runUnlessUndone, settleUndo } from './undo';
 
@@ -186,6 +186,7 @@ export const qk = {
   sync: (date: string, currentDate: string) => ['sync', date, currentDate] as const,
   itemPhotos: () => ['item-photos'] as const,
   shopping: (currentDate: string) => ['shopping', currentDate] as const,
+  pantry: () => ['pantry'] as const,
   notes: () => ['pages', 'item'] as const,
   page: (id: string) => ['page', id] as const,
   rules: () => ['pages', 'rule'] as const,
@@ -794,6 +795,44 @@ export const useDropGroceryItem = () =>
 
 export const useGroceryNotDeleted = () => useNotRemoved('shopping');
 
+// ─── Pantry ────────────────────────────────────────────────────────────
+
+/** What the family keeps at home. */
+export function usePantry() {
+  return useQuery({
+    queryKey: qk.pantry(),
+    queryFn: ({ signal }) => apiClient.get<PantryItem[]>('/api/v1/pantry', { signal }),
+    select: useKeptRows<PantryItem>('pantry'),
+    staleTime: 0,
+  });
+}
+
+export function useAddToPantry() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name: string) => {
+      // Taking the same thing out must not finish after this.
+      await settleUndo();
+      return apiClient.post<PantryItem>('/api/v1/pantry', { name });
+    },
+    onSuccess: (added) => {
+      queryClient.setQueryData<PantryItem[]>(
+        qk.pantry(),
+        (items) => items && [added, ...items.filter(({ id }) => id !== added.id)],
+      );
+      return queryClient.invalidateQueries({ queryKey: qk.pantry() });
+    },
+  });
+}
+
+/** Takes it out once the time to undo that is over. It is off the list from the start. */
+export const useDropFromPantry = () =>
+  useRemoveRow('pantry', ({ id, name }: { id: string; name: string }) =>
+    runUnlessUndone(name, () => remove(`/api/v1/pantry/${encodeURIComponent(id)}`)),
+  );
+
+export const usePantryNotDeleted = () => useNotRemoved('pantry');
+
 /** The family's own photos of things to buy, by `itemKey`. */
 export function useItemPhotos() {
   return useQuery({
@@ -865,15 +904,15 @@ export function useRemovePage() {
 
 // ─── Recipes ───────────────────────────────────────────────────────────
 
-/** Adds the lines that are not already waiting to be bought. Gives back the new ones. */
-export function useAddLinesToShopping() {
+/** Adds what is not already waiting to be bought. Gives back the new ones. */
+export function useAddToShopping() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (lines: string[]) => {
+    mutationFn: async (items: NewGroceryItem[]) => {
       // The server skips what is on the list, so a deleted item has to be gone first.
       await settleUndo();
       return apiClient.post<GroceryItem[]>('/api/v1/grocery-items/batch', {
-        names: lines.map(shoppingName).filter(Boolean).slice(0, 300),
+        items: items.slice(0, 300),
       });
     },
     onSuccess: (added) => {

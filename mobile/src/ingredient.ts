@@ -1,4 +1,5 @@
-import { commonItemNamed, commonNameFor, type CommonItem } from '@bluetape/core/items';
+import { commonItemNamed, commonNameFor, itemKey, type CommonItem } from '@bluetape/core/items';
+import { plainText } from './text';
 
 const DIGITS = '0-9၀-၉';
 const NUMBER = `(?:(?!0[${DIGITS}])[${DIGITS}]+(?:[.,/][${DIGITS}]+)?(?:\\s?[½⅓⅔¼¾⅛]|\\s[1-9]/[1-9])?|[½⅓⅔¼¾⅛])`;
@@ -27,6 +28,8 @@ const FIRST_COUNT = new RegExp(`^(${SEVERAL})\\s+(?!in\\b|spices?\\b|${UNIT}$)(\
 const LAST = new RegExp(`^(.+?)(?:\\s*[,:–-])?\\s+(${AMOUNT})$`, 'iu');
 const LAST_COUNT = new RegExp(`^(.+?)\\s*[,:]\\s*(${SEVERAL})$`, 'iu');
 
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 export interface Ingredient {
   name: string;
   /** Null when the line has none, or none that can be told apart for certain. */
@@ -39,23 +42,76 @@ export function readIngredient(line: string): Ingredient {
   const first = FIRST.exec(text) ?? FIRST_COUNT.exec(text);
   const last = first ? null : (LAST.exec(text) ?? LAST_COUNT.exec(text));
   const [name, amount] = first ? [first[2]!, first[1]!] : last ? [last[1]!, last[2]!] : [text, null];
-  return { name: name.charAt(0).toUpperCase() + name.slice(1), amount };
+  return { name: capital(name), amount };
 }
 
 /** How it is cut or cleaned, which doesn't change what it is. */
 const PREPARED =
   /\b(?:(?:finely|roughly|thinly|freshly)\s+)?(?:chopped|sliced|diced|minced|grated|peeled|boneless|skinless|to taste|cincang|iris|secukupnya)\b/gi;
 
-/** The part of an ingredient that names a common item. */
-function commonPart(name: string): string | undefined {
+/** An amount in words: "one and a half tablespoons of", "a bit of". */
+const LOOSE_AMOUNT = new RegExp(
+  `^(?:[\\p{L}\\s]+\\s)?(?:(?:${UNIT}|bit|splash|drizzle|drops?)\\s+of|little|sedikit)\\s+`,
+  'iu',
+);
+
+/** The ways to read what an ingredient is, the fullest first. */
+function readings(name: string): string[] {
   const alone = name.replace(/\s*[,(].*$/u, '');
-  return [name, alone, alone.replace(PREPARED, ' ')].find(commonItemNamed);
+  const plain = alone.replace(PREPARED, ' ').replace(/\s+/g, ' ').trim();
+  return [name, alone, plain, plain.replace(LOOSE_AMOUNT, '')];
 }
+
+/** The part of an ingredient that names a common item. */
+const commonPart = (name: string): string | undefined => readings(name).find(commonItemNamed);
 
 /** The common item an ingredient is, looked up by its name alone. */
 export function commonIngredient(name: string): CommonItem | null {
   const part = commonPart(name);
   return part ? commonItemNamed(part) : null;
+}
+
+/** Comes from the tap. */
+const WATER =
+  /^(?:(?:hot|cold|warm|lukewarm|boiling|boiled|iced?|tap|filtered)\s+)*water$|^air(?:\s(?:panas|dingin|hangat|matang|mendidih|putih|es))?$|^ရေ(?:နွေး|အေး)?$/i;
+
+export const isWater = (name: string): boolean => readings(name).some((part) => WATER.test(part));
+
+/** One ingredient as a thing to buy. */
+export interface Thing {
+  /** The same for every way to write the thing. */
+  key: string;
+  /** What it is, without how much of it or how it is cut. */
+  name: string;
+  amount: string | null;
+}
+
+export function readThing(line: string): Thing {
+  const { name, amount } = readIngredient(line);
+  const part = commonPart(plainText(name).trim()) ?? name;
+  return { key: itemKey(part), name: capital(part), amount };
+}
+
+const LEFT_NUMBER = /^(\d+(?:\.\d+)?)\s?(.*)$/;
+
+/** Amounts of the same thing from several dishes, added up as far as they are alike. */
+export function addUp(amounts: string[]): string | null {
+  const sums: Array<{ total: number | null; text: string; rest: string }> = [];
+  for (const text of amounts) {
+    const [, number, rest = ''] = LEFT_NUMBER.exec(text) ?? [];
+    // "1/2 tsp", "2-3 cloves" and "1 x 400 g" stay as they are.
+    const total = number && !/^[/½⅓⅔¼¾⅛–x×-]|\d/.test(rest) ? Number(number) : null;
+    const same = sums.find(
+      (sum) => sum.total !== null && sum.rest.toLowerCase() === rest.toLowerCase(),
+    );
+    if (total === null || same?.total == null) {
+      sums.push({ total, text, rest });
+      continue;
+    }
+    same.total = Math.round((same.total + total) * 100) / 100;
+    same.text = text.replace(number!, String(same.total));
+  }
+  return sums.map(({ text }) => text).join(' + ') || null;
 }
 
 export interface ReadLine extends Ingredient {

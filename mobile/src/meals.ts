@@ -4,7 +4,6 @@ import {
   MEALS,
   type Effort,
   type Meal,
-  type PlannedDish,
   type SaveDishesInput,
   type SuggestedDish,
   type SuggestMealsInput,
@@ -34,17 +33,6 @@ export function emptySlots(
       MEALS.filter((meal) => meals.includes(meal)).map((meal) => ({ date, meal })),
     )
     .filter((slot) => dishesAt(dishes, slot).length === 0);
-}
-
-/** What to buy for these dishes, each line once. */
-export function ingredientList(dishes: Array<Pick<PlannedDish, 'ingredients'>>): string[] {
-  const lines = new Map<string, string>();
-  for (const line of dishes.flatMap((dish) => dish.ingredients)) {
-    const text = line.trim();
-    const key = text.toLowerCase();
-    if (text && !lines.has(key)) lines.set(key, text);
-  }
-  return [...lines.values()];
 }
 
 // ─── A plan under review ───────────────────────────────────────────────
