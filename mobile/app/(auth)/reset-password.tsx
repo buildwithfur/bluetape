@@ -1,10 +1,11 @@
 import { MIN_PASSWORD_LENGTH } from '@bluetape/core/contracts';
 import { useAuth, useSignIn } from '@clerk/expo';
-import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Field, FormError, FormScreen, LinkButton, PillButton } from '../../src/components/form';
+import { GoHome } from '../../src/components/GoHome';
 import { spacing } from '../../src/theme';
 import { useAuthStep } from '../../src/useAuthStep';
 
@@ -20,7 +21,7 @@ export default function ResetPasswordScreen() {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
 
-  if (isSignedIn) return <Redirect href="/" />;
+  if (isSignedIn) return <GoHome />;
 
   const sendCode = () =>
     run(async () => {

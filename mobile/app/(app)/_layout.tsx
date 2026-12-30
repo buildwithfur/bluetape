@@ -35,11 +35,10 @@ function Starting() {
   );
 }
 
-export default function AppLayout() {
+function App({ onPhone }: { onPhone: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const families = useFamilies();
   const pathname = usePathname();
-  const onPhone = useOnPhone();
   const hasPhoneData = usePhoneData() !== null;
 
   if (!onPhone) {
@@ -111,4 +110,10 @@ export default function AppLayout() {
       </DayViewProvider>
     </AiPermissionProvider>
   );
+}
+
+/** Starts over when someone signs in or out, so that nothing on show is from before. */
+export default function AppLayout() {
+  const onPhone = useOnPhone();
+  return <App key={onPhone ? 'phone' : 'family'} onPhone={onPhone} />;
 }

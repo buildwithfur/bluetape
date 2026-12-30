@@ -56,33 +56,30 @@ function Bring({ data, family, all }: { data: PhoneData; family: FamilySummary; 
     mutate(allowed);
   }, [allowed, byItself, mutate]);
 
-  const failure = (
-    <>
-      <FormError message={bring.isError ? t('bring.failed') : null} />
-      {bring.isError ? (
-        <PillButton
-          tone="outline"
-          label={t('action.notNow')}
-          onPress={() => {
-            postponeBringing();
-            router.replace('/');
-          }}
-        />
-      ) : null}
-    </>
-  );
+  const failure = <FormError message={bring.isError ? t('bring.failed') : null} />;
+  const notNow = bring.isError ? (
+    <PillButton
+      tone="outline"
+      label={t('action.notNow')}
+      onPress={() => {
+        postponeBringing();
+        router.replace('/');
+      }}
+    />
+  ) : null;
 
   if (byItself) {
     return (
       <View style={styles.middle}>
         {bring.isError ? (
           <View style={styles.footer}>
+            {failure}
             <PillButton
               tone="accent"
               label={t('action.retry')}
               onPress={() => mutate(allowed)}
             />
-            {failure}
+            {notNow}
           </View>
         ) : (
           <StateView kind="loading" />
@@ -123,6 +120,7 @@ function Bring({ data, family, all }: { data: PhoneData; family: FamilySummary; 
         </View>
       </ScrollView>
       <View style={styles.footer}>
+        {failure}
         {asking && !bring.isPending ? (
           <Ask
             question={t('bring.deleteConfirm', { count: everything - total(asking) })}
@@ -149,7 +147,7 @@ function Bring({ data, family, all }: { data: PhoneData; family: FamilySummary; 
             />
           </>
         )}
-        {failure}
+        {notNow}
       </View>
     </>
   );

@@ -28,7 +28,7 @@ export function ValueRow({
       onPress={onPress}
       style={styles.row}
     >
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, styles.shrinks]}>{label}</Text>
       <View style={styles.end}>
         <Text style={styles.value}>{value}</Text>
         {onPress ? <LineIcon name="next" size={20} /> : null}
@@ -156,6 +156,7 @@ const styles = StyleSheet.create({
   drawn: { minHeight: 76 },
   last: { borderBottomWidth: 0 },
   fill: { flex: 1 },
+  shrinks: { flexShrink: 1 },
   wrapping: { paddingVertical: 10 },
   label: { fontFamily: fonts.sansSemiBold, fontSize: 17, lineHeight: 23, color: colors.ink },
   end: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

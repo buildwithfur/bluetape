@@ -1,7 +1,7 @@
 import { useAuth, useSSO } from '@clerk/expo';
 import { useSignInWithApple } from '@clerk/expo/apple';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { apiBaseUrl } from '../../src/api';
 import { authErrorMessage } from '../../src/authErrors';
 import { FormError, LinkButton, PillButton, SmallButton, TapeRoll } from '../../src/components/form';
+import { GoHome } from '../../src/components/GoHome';
 import { LanguageSheet } from '../../src/components/LanguageSheet';
 import { LineIcon } from '../../src/components/LineIcon';
 import { RoundButton } from '../../src/components/ui';
@@ -48,7 +49,7 @@ export default function WelcomeScreen() {
     void AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => undefined);
   }, []);
 
-  if (isSignedIn) return <Redirect href="/" />;
+  if (isSignedIn) return <GoHome />;
 
   const signInWith = async (provider: 'google' | 'apple') => {
     if (busy) return;
