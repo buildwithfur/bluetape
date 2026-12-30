@@ -3,12 +3,14 @@ import { serve, type ServerType } from '@hono/node-server';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket, { WebSocketServer } from 'ws';
+import { AI_CONSENT } from '@bluetape/core/contracts';
 import type { TalkServerMessage } from '@bluetape/core/contracts/talk';
 import { createApp } from '../src/app.js';
-import { userProfiles } from '../src/db/schema.js';
+import { talkUsage, userProfiles } from '../src/db/schema.js';
+import { createTalks } from '../src/services/talks.js';
+import { singaporeToday } from '../src/lib/date.js';
 import { openScribe } from '../src/talk/listener.js';
 import { MAX_MESSAGE_BYTES } from '../src/talk/sockets.js';
-import { Talks } from '../src/talk/talks.js';
 import { createTestAuthProvider, TEST_USER_HEADER } from './helpers/auth.js';
 import { createTestDatabase, type TestDatabase } from './helpers/db.js';
 import { seedFamily, type FamilySetup } from './helpers/domain.js';
@@ -48,7 +50,7 @@ beforeAll(async () => {
     checkDb: async () => undefined,
     db: testDb.db,
     authProvider: createTestAuthProvider(),
-    talks: new Talks({
+    talks: createTalks(testDb.db, {
       openListener: (rate, events) => openScribe(rate, events, speech),
       translate: async ({ text, locale }) => `${locale}:${text}`,
     }),
@@ -68,6 +70,7 @@ beforeEach(async () => {
   await testDb.reset();
   seed = await seedFamily(testDb.db);
   await setProfile(seed.memberId, { locale: 'my-MM' });
+  vi.stubEnv('FEATURE_ONLINE_LISTENING', seed.familyId);
 });
 
 afterEach(() => {
@@ -177,9 +180,54 @@ describe('/talks', () => {
     expect(scribeAsked).toEqual([]);
   });
 
-  it('needs a yes that named the voice', async () => {
-    await setProfile(seed.ownerId, { aiConsentVersion: 2 });
-    expect((await start(seed.ownerId, seed.memberId)).status).toBe(403);
+  it('needs a yes that named what is sent', async () => {
+    const statusWith = async (aiConsentVersion: number) => {
+      await setProfile(seed.ownerId, { aiConsentVersion });
+      return (await start(seed.ownerId, seed.memberId)).status;
+    };
+    expect(await statusWith(AI_CONSENT.talk)).toBe(403);
+    expect(await statusWith(AI_CONSENT.voice)).toBe(201);
+    vi.stubEnv('FEATURE_ONLINE_LISTENING', '');
+    expect(await statusWith(AI_CONSENT.text)).toBe(403);
+    expect(await statusWith(AI_CONSENT.talk)).toBe(201);
+  });
+
+  it('listens on the phone unless the family is switched to online', async () => {
+    vi.stubEnv('FEATURE_ONLINE_LISTENING', 'another-family');
+    const speaker = join(await startedId(), seed.ownerId);
+    await speaker.status;
+    await vi.waitFor(() => expect(speaker.got[0]).toMatchObject({ talk: { listensOn: 'phone' } }));
+    speaker.socket.send(JSON.stringify({ type: 'start', sampleRate: 16_000 }));
+    speaker.socket.send(new Uint8Array(3200));
+    speaker.socket.send(JSON.stringify({ type: 'words', text: 'Hello.', final: true }));
+    await vi.waitFor(() =>
+      expect(speaker.got.at(-1)).toMatchObject({ line: { translation: 'my:Hello.', final: true } }),
+    );
+    expect(scribeAsked).toEqual([]);
+  });
+
+  it('gives each family its time a month', async () => {
+    const { familyId } = seed;
+    const month = singaporeToday().slice(0, 7);
+    await testDb.db.insert(talkUsage).values([
+      { familyId, month: '2020-01', seconds: 90_000 },
+      { familyId, month, seconds: 299 * 60 },
+    ]);
+    const speaker = join(await startedId(), seed.ownerId);
+    await speaker.status;
+    speaker.socket.send(JSON.stringify({ type: 'start', sampleRate: 16_000 }));
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    speaker.socket.send(JSON.stringify({ type: 'stop' }));
+    const used = async () =>
+      (await testDb.db.select().from(talkUsage).where(eq(talkUsage.month, month)))[0]!.seconds;
+    await vi.waitFor(async () => expect(await used()).toBe(299 * 60 + 1));
+
+    vi.stubEnv('LIVE_TALK_MONTHLY_MINUTES', '299');
+    const refused = await start(seed.ownerId, seed.memberId);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: { code: 'allowance_used', details: { minutes: 299 } },
+    });
   });
 
   it('needs the feature switched on for the speaker', async () => {

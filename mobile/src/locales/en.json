@@ -420,5 +420,7 @@
   "talk.notWorking": "Not working right now",
   "talk.notTranslated": "Not translated",
   "ai.consentVoice": "Your voice while you talk, and other voices nearby",
-  "ai.consentElevenLabs": "It turns your voice into text"
+  "ai.consentElevenLabs": "It turns your voice into text",
+  "talk.month": "Live translation: {{hours}} hours a month",
+  "ai.consentWords": "What you say while you talk, as text"
 }

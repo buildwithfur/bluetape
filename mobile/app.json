@@ -67,7 +67,8 @@
         }
       ],
       "@clerk/expo-native-components",
-      "./plugins/withUploadKey"
+      "./plugins/withUploadKey",
+      "./plugins/withSpeechModel"
     ],
     "experiments": {
       "typedRoutes": false

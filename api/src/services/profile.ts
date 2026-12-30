@@ -6,7 +6,6 @@ import { userProfiles } from '../db/schema.js';
 import { AppError } from '../lib/errors.js';
 import {
   allowsAi,
-  allowsVoice,
   ensureUserRow,
   getProfile,
   requireProfile,
@@ -27,7 +26,7 @@ export function toProfile(row: ProfileRow): Profile {
     currentFamilyId: row.currentFamilyId,
     autoTranslateEnabled: row.autoTranslateEnabled,
     aiConsent: allowsAi(row),
-    voiceConsent: allowsVoice(row),
+    aiConsentVersion: row.aiConsentAt === null ? null : row.aiConsentVersion,
     ageConfirmed: row.ageConfirmedAt !== null,
     username: row.username,
   };

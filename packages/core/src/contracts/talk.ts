@@ -16,6 +16,9 @@ export function talkLocale(locale: string): TalkLocale | null {
   return TALK_LOCALES.find((known) => known === base) ?? null;
 }
 
+/** Where speech becomes text: on the speaker's phone, or at a speech service. */
+export type TalkListening = 'phone' | 'online';
+
 /** Sound is 16-bit little-endian mono PCM at one of these rates. */
 export const TALK_SAMPLE_RATES = [8_000, 16_000, 22_050, 24_000, 44_100, 48_000] as const;
 
@@ -46,8 +49,17 @@ export interface TalkLine {
   failed: boolean;
 }
 
-/** `quiet`: nothing was said for a while. `failed`: the speech service did not work. */
-export type TalkPause = 'stopped' | 'quiet' | 'lost' | 'limit' | 'failed';
+/**
+ * `quiet`: nothing was said for a while. `limit`: long enough at a stretch.
+ * `month`: the family's time for this month is used. `failed`: the speech
+ * service did not work.
+ */
+export type TalkPause = 'stopped' | 'quiet' | 'lost' | 'limit' | 'month' | 'failed';
+
+/** What a family gets each month. Goes with the `allowance_used` error too. */
+export interface TalkAllowance {
+  minutes: number;
+}
 
 export interface TalkState {
   listening: boolean;
@@ -61,6 +73,8 @@ export interface TalkSnapshot extends TalkState {
   speaker: TalkPerson;
   reader: TalkPerson;
   locale: TalkLocale;
+  listensOn: TalkListening;
+  allowance: TalkAllowance;
   lines: TalkLine[];
 }
 
@@ -73,12 +87,16 @@ export type TalkServerMessage =
   /** So a phone notices when the connection is gone. */
   | { type: 'ping' };
 
-/** The speaker's phone sends these, and sound as binary messages after `start`. */
+/**
+ * The speaker's phone sends these. After `start` it adds sound as binary
+ * messages, or, if it listens by itself, `words`: the sentence so far, or all of it.
+ */
 export const talkClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('start'),
     sampleRate: z.number().refine((rate) => (TALK_SAMPLE_RATES as readonly number[]).includes(rate)),
   }),
+  z.object({ type: z.literal('words'), text: z.string().trim().min(1).max(2_000), final: z.boolean() }),
   z.object({ type: z.literal('stop') }),
 ]);
 export type TalkClientMessage = z.infer<typeof talkClientMessageSchema>;

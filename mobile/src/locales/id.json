@@ -420,5 +420,7 @@
   "talk.notWorking": "Sedang tidak berfungsi",
   "talk.notTranslated": "Tidak diterjemahkan",
   "ai.consentVoice": "Suara Anda saat berbicara, dan suara lain di sekitar",
-  "ai.consentElevenLabs": "Mengubah suara Anda menjadi teks"
+  "ai.consentElevenLabs": "Mengubah suara Anda menjadi teks",
+  "talk.month": "Terjemahan langsung: {{hours}} jam sebulan",
+  "ai.consentWords": "Yang Anda katakan saat berbicara, sebagai teks"
 }

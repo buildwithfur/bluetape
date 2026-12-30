@@ -203,7 +203,7 @@ async function planMeals(
   { complete = completeJson, signal }: { complete?: Complete; signal?: AbortSignal } = {},
 ): Promise<SuggestedDish[]> {
   await requireAdmin(db, familyId, userId);
-  requireFeature('mealPlans', userId);
+  requireFeature('mealPlans', userId, familyId);
   const profile = await requireProfile(db, userId);
   requireAiConsent(profile);
   const { locale } = profile;

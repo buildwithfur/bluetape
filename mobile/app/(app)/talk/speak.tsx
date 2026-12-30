@@ -17,13 +17,16 @@ function Speak({ reader }: { reader: Person }) {
   useKeepAwake();
   const { t } = useTranslation();
   const router = useRouter();
-  const { view, problem, levels, talk, stop, retry } = useSpeakTalk(reader.userId);
+  const { view, problem, levels, allowance, talk, stop, retry } = useSpeakTalk(reader.userId);
   const { talk: state, connected, on, ended } = view;
   const joined = state !== null && (state.readerHere || state.lines.length > 0);
+
+  const monthUsed = problem === 'month' || (state?.pause === 'month' && !on);
 
   const strip = () => {
     if (problem === 'microphone') return <TalkStrip label={t('talk.microphoneOff')} />;
     if (problem === 'failed') return <TalkStrip label={t('talk.notStarted')} />;
+    if (monthUsed) return <TalkStrip label={t('talk.month', { hours: (allowance?.minutes ?? 0) / 60 })} />;
     if (state && !connected && !ended) return <TalkStrip label={t('talk.noSignal')} />;
     if (on) return <TalkStrip live label={t('talk.listening')} levels={levels} />;
     if (!joined) return <TalkStrip label={t('talk.notConnected')} />;
@@ -38,6 +41,7 @@ function Speak({ reader }: { reader: Person }) {
       return <PillButton label={t('talk.settings')} onPress={() => void Linking.openSettings()} />;
     }
     if (problem === 'failed') return <PillButton label={t('action.retry')} onPress={retry} />;
+    if (monthUsed) return null;
     if (on) {
       return (
         <PillButton

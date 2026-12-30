@@ -13,9 +13,11 @@ let listeners: FakeListener[];
 let asked: LiveText[];
 let translate: (input: LiveText) => Promise<string>;
 let talks: Talks;
+let counted: number;
 let talk: Talk;
 
 const START = JSON.stringify({ type: 'start', sampleRate: 16_000 });
+const STOP = JSON.stringify({ type: 'stop' });
 const newest = () => listeners[listeners.length - 1]!;
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
@@ -58,6 +60,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   listeners = [];
   asked = [];
+  counted = 0;
   translate = async ({ text }) => `my:${text}`;
   talks = new Talks({
     openListener: (_, events) => {
@@ -72,14 +75,22 @@ beforeEach(() => {
       asked.push(input);
       return translate(input);
     },
+    count: (_, seconds) => void (counted += seconds),
   });
-  talk = talks.start({
+  talk = begin();
+});
+
+const begin = (changes: Partial<Parameters<Talks['start']>[0]> = {}) =>
+  talks.start({
     familyId: 'home',
     speaker: { userId: 'a', name: 'Ann' },
     reader: { userId: 'b', name: 'Bo' },
     locale: 'my',
+    listensOn: 'online',
+    allowance: { minutes: 300 },
+    secondsLeft: 18_000,
+    ...changes,
   });
-});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -249,9 +260,96 @@ describe('live talk', () => {
     expect(talks.invitationFor('elsewhere', 'b')).toBeNull();
   });
 
+  it('writes down how long it listened, and nothing for the time between', async () => {
+    phone('speaker');
+    talk.hear(START);
+    await sound(30_000);
+    talk.hear(STOP);
+    await pass(40_000);
+    talk.hear(START);
+    await sound(10_000);
+    talk.end();
+    expect(counted).toBe(40);
+  });
+
+  it('stops when the month’s time is used, after the sentence', async () => {
+    talk = begin({ secondsLeft: 20 });
+    const speaker = phone('speaker');
+    talk.hear(START);
+    await sound(15_000);
+    newest().onPartial('Please feed the children');
+    await sound(15_000);
+    expect(speaker.state()).toMatchObject({ listening: true });
+    newest().onFinal('Please feed the children first.');
+    await sound(2_000);
+    expect(speaker.state()).toMatchObject({ listening: false, pause: 'month' });
+    talk.hear(START);
+    expect(speaker.state()).toMatchObject({ listening: false, pause: 'month' });
+    expect(listeners).toHaveLength(1);
+  });
+
   it('ignores anything it doesn’t know', () => {
     for (const data of ['', 'null', '{"type":"start","sampleRate":1}', '{"type":"sing"}']) talk.hear(data);
     talk.hear(new Uint8Array(3));
     expect(listeners).toHaveLength(0);
+  });
+});
+
+describe('live talk when the phone listens', () => {
+  const words = (text: string, final = false) => talk.hear(JSON.stringify({ type: 'words', text, final }));
+
+  beforeEach(() => {
+    talk = begin({ listensOn: 'phone' });
+  });
+
+  it('translates the words it sends, and opens no speech service', async () => {
+    const reader = phone('reader');
+    talk.hear(START);
+    words('Give him');
+    words('Give him the medicine.', true);
+    words('Then');
+    await pass(2_000);
+    expect(reader.lines()).toMatchObject([
+      { translation: 'my:Give him the medicine.', final: true },
+      { translation: 'my:Then', final: false },
+    ]);
+    expect(listeners).toHaveLength(0);
+  });
+
+  it('ignores words while it is not listening', async () => {
+    const reader = phone('reader');
+    words('Too early.', true);
+    talk.hear(START);
+    talk.hear(STOP);
+    words('Too late.', true);
+    await pass(1_000);
+    expect(reader.lines()).toEqual([]);
+  });
+
+  it('ends the sentence it was in when it stops', async () => {
+    const reader = phone('reader');
+    talk.hear(START);
+    words('See you');
+    talk.hear(STOP);
+    await pass(1_000);
+    expect(reader.lines()).toMatchObject([{ translation: 'my:See you', final: true }]);
+  });
+
+  it('allows silence, but not a phone that is gone', async () => {
+    const speaker = phone('speaker');
+    const reader = phone('reader');
+    talk.hear(START);
+    await pass(30_000);
+    expect(speaker.state()).toMatchObject({ listening: true });
+    talk.leave('speaker', speaker.socket);
+    await pass(12_000);
+    expect(reader.state()).toMatchObject({ listening: false, pause: 'lost' });
+  });
+
+  it('stops after a minute without words', async () => {
+    const speaker = phone('speaker');
+    talk.hear(START);
+    await pass(62_000);
+    expect(speaker.state()).toMatchObject({ listening: false, pause: 'quiet' });
   });
 });

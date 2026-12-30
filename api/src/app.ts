@@ -39,9 +39,8 @@ import { createSyncRoutes, createTodayRoutes } from './routes/today.js';
 import { createTranslationRoutes } from './routes/translations.js';
 import { createTalkRoutes } from './routes/talks.js';
 import type { R2Storage } from './storage/r2.js';
-import { openScribe } from './talk/listener.js';
-import { Talks } from './talk/talks.js';
-import { translateLive } from './talk/translate.js';
+import { createTalks } from './services/talks.js';
+import type { Talks } from './talk/talks.js';
 import { APP_VERSION } from './version.js';
 
 /** Resolves when the database answers; rejects when it does not. */
@@ -161,7 +160,7 @@ export function createApp({
   clerkLogins,
   clerkWebhookSigningSecret,
   webRoot,
-  talks = new Talks({ openListener: openScribe, translate: translateLive }),
+  talks = createTalks(db),
   version = APP_VERSION,
 }: AppOptions) {
   const app = new Hono<AppEnv>();

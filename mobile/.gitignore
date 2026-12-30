@@ -8,5 +8,6 @@ dist
 *.mobileprovision
 *.orig.*
 web-build
-ios
-android
+/ios
+/android
+/modules/on-phone-speech/model

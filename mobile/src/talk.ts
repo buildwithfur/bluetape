@@ -1,15 +1,16 @@
 import { AppError } from '@bluetape/core/api';
 import type { FamilyMember, SyncResponse } from '@bluetape/core/contracts';
-import { talkLocale, TALK_SAMPLE_RATES } from '@bluetape/core/contracts/talk';
+import { talkLocale, TALK_SAMPLE_RATES, type TalkAllowance } from '@bluetape/core/contracts/talk';
 import {
   AudioModule,
   setIsAudioActiveAsync,
   useAudioStream,
   type AudioStreamBuffer,
 } from 'expo-audio';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { apiBaseUrl, apiClient, getToken } from './api';
+import { listenOnPhone, type PhoneListener } from './phoneListener';
 import { TalkConnection, type TalkSocket, type TalkView } from './talkConnection';
 
 const SAMPLE_RATE = 16_000;
@@ -77,7 +78,8 @@ function loudness(data: ArrayBuffer): number {
   return Math.min(1, Math.sqrt(sum / Math.max(1, samples.length)) / 4_000);
 }
 
-export type TalkProblem = 'failed' | 'microphone';
+/** `month`: the family's time for this month is used. */
+export type TalkProblem = 'failed' | 'microphone' | 'month';
 
 /** Speaks to someone. Listening starts by itself when the reader first joins. */
 export function useSpeakTalk(readerId: string) {
@@ -86,14 +88,20 @@ export function useSpeakTalk(readerId: string) {
   const [levels, setLevels] = useState<number[]>([]);
   /** Raised to begin a new talk after one has ended. */
   const [attempt, setAttempt] = useState(0);
+  const [refused, setRefused] = useState<TalkAllowance | null>(null);
   const connection = useRef<TalkConnection | null>(null);
+  /** The phone's own ears, while it listens by itself. */
+  const listener = useRef<PhoneListener | null>(null);
+  const onPhone = view.talk?.listensOn === 'phone';
 
   const { stream } = useAudioStream({
     sampleRate: SAMPLE_RATE,
     channels: 1,
     encoding: 'int16',
     onBuffer: ({ data }: AudioStreamBuffer) => {
-      connection.current?.sound(data);
+      // Sound the phone turns into words by itself never leaves it.
+      if (onPhone) listener.current?.push(data);
+      else connection.current?.sound(data);
       setLevels((earlier) => [...earlier, loudness(data)].slice(-BARS));
     },
   });
@@ -117,7 +125,13 @@ export function useSpeakTalk(readerId: string) {
       if (left) return end();
       connection.current = connect(id, setView);
     };
-    begin().catch(() => left || setProblem('failed'));
+    begin().catch((error: unknown) => {
+      if (left) return;
+      if (error instanceof AppError && error.code === 'allowance_used') {
+        setRefused(error.details as TalkAllowance);
+        setProblem('month');
+      } else setProblem('failed');
+    });
     return () => {
       left = true;
       connection.current?.close();
@@ -125,6 +139,17 @@ export function useSpeakTalk(readerId: string) {
       end();
     };
   }, [readerId, attempt]);
+
+  const stop = useCallback(async () => {
+    const { current } = connection;
+    const ears = listener.current;
+    listener.current = null;
+    if (ears) {
+      stream.stop();
+      await ears.finish();
+    }
+    current?.stop();
+  }, [stream]);
 
   const talk = async () => {
     if (view.ended) return setAttempt((number) => number + 1);
@@ -135,21 +160,33 @@ export function useSpeakTalk(readerId: string) {
       return setProblem('microphone');
     }
     // Phones pick a rate of their own if they can't record at the one asked for.
-    if (!(TALK_SAMPLE_RATES as readonly number[]).includes(stream.sampleRate)) {
+    const rates: readonly number[] = onPhone ? [SAMPLE_RATE] : TALK_SAMPLE_RATES;
+    if (!rates.includes(stream.sampleRate)) {
       stream.stop();
       return setProblem('microphone');
     }
     setProblem(null);
-    if (connection.current) connection.current.start(stream.sampleRate);
-    else stream.stop();
+    const { current } = connection;
+    if (!current) return stream.stop();
+    current.start(stream.sampleRate);
+    if (onPhone) {
+      listener.current = listenOnPhone(
+        (text, final) => current.words(text, final),
+        () => {
+          void stop();
+          setProblem('failed');
+        },
+      );
+    }
   };
-  const stop = () => connection.current?.stop();
 
   const { on } = view;
   useEffect(() => {
     if (!on) return undefined;
     return () => {
       stream.stop();
+      void listener.current?.finish();
+      listener.current = null;
       setLevels([]);
       // Gives music and other apps their sound back.
       void setIsAudioActiveAsync(false).catch(() => undefined);
@@ -159,10 +196,10 @@ export function useSpeakTalk(readerId: string) {
   // Phones take the microphone away from an app that isn't on screen.
   useEffect(() => {
     const change = AppState.addEventListener('change', (state) => {
-      if (state === 'background') connection.current?.stop();
+      if (state === 'background') void stop();
     });
     return () => change.remove();
-  }, []);
+  }, [stop]);
 
   const readerHere = view.talk?.readerHere === true;
   const begun = useRef(-1);
@@ -177,7 +214,8 @@ export function useSpeakTalk(readerId: string) {
     problem,
     levels,
     talk: () => void talk(),
-    stop,
+    stop: () => void stop(),
+    allowance: refused ?? view.talk?.allowance ?? null,
     retry: () => setAttempt((number) => number + 1),
   };
 }

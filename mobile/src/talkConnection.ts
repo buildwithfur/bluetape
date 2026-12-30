@@ -46,6 +46,8 @@ export function withLine(lines: TalkLine[], line: TalkLine): TalkLine[] {
   return known.rev >= line.rev ? lines : lines.map((other) => (other === known ? line : other));
 }
 
+type Words = Extract<TalkClientMessage, { type: 'words' }>;
+
 /** One phone's side of a talk. It reconnects by itself until the talk ends. */
 export class TalkConnection {
   private view: TalkView = { talk: null, connected: false, on: false, ended: false };
@@ -57,13 +59,15 @@ export class TalkConnection {
   private sampleRate = 0;
   private kept: ArrayBuffer[] = [];
   private keptBytes = 0;
+  /** The words heard while there is no connection: whole sentences, and one still spoken. */
+  private keptWords: Words[] = [];
 
   constructor(options: TalkConnectionOptions) {
     this.options = options;
     void this.connect();
   }
 
-  /** Turns the microphone's sound on. `sound` is ignored until then. */
+  /** Turns the microphone on. `sound` and `words` are ignored until then. */
   start(sampleRate: number): void {
     this.sampleRate = sampleRate;
     this.change({ on: true });
@@ -73,7 +77,7 @@ export class TalkConnection {
   stop(): void {
     if (!this.view.on) return;
     this.change({ on: false });
-    this.forgetSound();
+    this.forgetKept();
     this.say({ type: 'stop' });
   }
 
@@ -85,6 +89,14 @@ export class TalkConnection {
     while (this.keptBytes > this.sampleRate * BYTES_PER_SAMPLE * KEPT_SECONDS) {
       this.keptBytes -= this.kept.shift()?.byteLength ?? this.keptBytes;
     }
+  }
+
+  /** For a phone that listens by itself: the sentence so far, or all of it. */
+  words(text: string, final: boolean): void {
+    if (!this.view.on) return;
+    const words: Words = { type: 'words', text, final };
+    if (this.view.connected) return this.say(words);
+    this.keptWords = [...this.keptWords.filter((kept) => kept.final), words];
   }
 
   close(): void {
@@ -103,7 +115,8 @@ export class TalkConnection {
     if (this.view.connected) this.socket?.send(JSON.stringify(message));
   }
 
-  private forgetSound(): void {
+  private forgetKept(): void {
+    this.keptWords = [];
     this.kept = [];
     this.keptBytes = 0;
   }
@@ -144,7 +157,8 @@ export class TalkConnection {
         if (this.view.on) {
           this.say({ type: 'start', sampleRate: this.sampleRate });
           for (const sound of this.kept) this.socket?.send(sound);
-          this.forgetSound();
+          for (const words of this.keptWords) this.say(words);
+          this.forgetKept();
         }
         break;
       case 'line':

@@ -8,10 +8,8 @@ import { createDb, pingDb } from './db/client.js';
 import { runCron } from './cron.js';
 import { loadEnv } from './env.js';
 import { createR2StorageFromEnv } from './storage/r2.js';
-import { openScribe } from './talk/listener.js';
 import { dropDeadSockets, MAX_MESSAGE_BYTES } from './talk/sockets.js';
-import { Talks } from './talk/talks.js';
-import { translateLive } from './talk/translate.js';
+import { createTalks } from './services/talks.js';
 
 const env = loadEnv();
 const { pool, db } = createDb(env.DATABASE_URL);
@@ -34,7 +32,7 @@ try {
   console.warn('R2 storage is not configured; file routes are disabled');
 }
 
-const talks = new Talks({ openListener: openScribe, translate: translateLive });
+const talks = createTalks(db);
 const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
 dropDeadSockets(sockets);
 

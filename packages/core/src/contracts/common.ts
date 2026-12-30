@@ -72,6 +72,8 @@ export const API_ERROR_CODES = [
   'ai_consent_required',
   'not_found',
   'conflict',
+  /** The family has used what it gets this month. */
+  'allowance_used',
   'unprocessable_entity',
   'rate_limited',
   'not_implemented',

@@ -161,7 +161,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   // Owners and admins run the household; everyone else starts on their own day.
   const own = base.role === 'user';
   const { items: all, offer } = useReadDay(sync.data ? dayItems(sync.data) : []);
-  const { withAi, withVoice } = useAiPermission();
+  const { withAi, withTalk } = useAiPermission();
   const rules = useReadPages(sync.data?.pinnedRules ?? []);
   const nobodys = (item: WorkItem) =>
     !people.some((person) => person.userId === item.assigneeId);
@@ -212,7 +212,7 @@ function DayScreen({ base }: { base: SyncResponse }) {
   const talkTo = (person: Person | null) =>
     person && canTalkTo(base, person)
       ? () =>
-          withVoice(() =>
+          withTalk(() =>
             router.push({ pathname: '/talk/speak', params: { userId: person.userId } }),
           )
       : undefined;

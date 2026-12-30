@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { AI_CONSENT_VERSION, TEXT_CONSENT_VERSION } from '@bluetape/core/contracts';
+import { AI_CONSENT, talkConsent } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
 import { families, familyMembers, userProfiles, users } from '../db/schema.js';
 import type { FamilyRole, FamilyRoleWithOwner } from '../auth/context.js';
@@ -53,24 +53,21 @@ const allowed = ({ aiConsentAt, aiConsentVersion }: AiConsent, since: number): b
   aiConsentAt !== null && aiConsentVersion !== null && aiConsentVersion >= since;
 
 /** Whether the person allowed AI on a permission screen that still holds. */
-export const allowsAi = (consent: AiConsent): boolean => allowed(consent, TEXT_CONSENT_VERSION);
+export const allowsAi = (consent: AiConsent): boolean => allowed(consent, AI_CONSENT.text);
 
-/** Whether that screen also named their voice. */
-export const allowsVoice = (consent: AiConsent): boolean => allowed(consent, AI_CONSENT_VERSION);
-
-/** Call this before any person's text goes to an outside AI provider. */
-export function requireAiConsent(profile: AiConsent): void {
-  if (!allowsAi(profile)) {
+function requireConsent(profile: AiConsent, since: number): void {
+  if (!allowed(profile, since)) {
     throw new AppError(403, 'ai_consent_required', 'AI is not allowed for this account');
   }
 }
 
-/** Call this before anyone's voice goes to an outside AI provider. */
-export function requireVoiceConsent(profile: AiConsent): void {
-  if (!allowsVoice(profile)) {
-    throw new AppError(403, 'ai_consent_required', 'Voice is not allowed for this account');
-  }
-}
+/** Call this before any person's text goes to an outside AI provider. */
+export const requireAiConsent = (profile: AiConsent): void =>
+  requireConsent(profile, AI_CONSENT.text);
+
+/** Call this before what someone says goes there, as text or as sound. */
+export const requireTalkConsent = (profile: AiConsent, listensOnline: boolean): void =>
+  requireConsent(profile, talkConsent(listensOnline));
 
 /** A user's membership in a family, or null if not a member. */
 export async function getMembership(

@@ -300,7 +300,7 @@ export async function getSync(
     profile: toProfile(profile),
     family: { id: member.family.id, name: member.family.name },
     role: member.role,
-    features: featuresFor(userId),
+    features: featuresFor(userId, familyId),
     routines: dueRoutines,
     tasks: todayTasks,
     completions: dateCompletions.map((completion) => ({

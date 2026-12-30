@@ -85,6 +85,20 @@ describe('TalkConnection', () => {
     expect(newest().sent).toEqual(['{"type":"start","sampleRate":16000}', new ArrayBuffer(4)]);
   });
 
+  it('sends the words it heard while there was no connection', async () => {
+    connection.words('Too early.', true);
+    connection.start(16_000);
+    connection.words('Please', false);
+    newest().onclose?.();
+    for (const [text, final] of [['Please take', false], ['Please take this.', true], ['And', false], ['And that', false]] as const) {
+      connection.words(text, final);
+    }
+    await pass(600);
+    newest().get(snapshot());
+    const heard = sockets.map(({ sent }) => sent.map((data) => JSON.parse(data as string).text));
+    expect(heard).toEqual([[undefined, 'Please'], [undefined, 'Please take this.', 'And that']]);
+  });
+
   it('keeps only the last twenty seconds of sound', async () => {
     connection.start(16_000);
     newest().onclose?.();

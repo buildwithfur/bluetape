@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
+import { AI_CONSENT } from '@bluetape/core/contracts';
 import type {
   CreateRecipeImportResult,
   Recipe,
@@ -190,7 +190,7 @@ async function seedFamilies(): Promise<void> {
       displayName: 'Owner',
       locale: 'en',
       aiConsentAt: now,
-      aiConsentVersion: AI_CONSENT_VERSION,
+      aiConsentVersion: AI_CONSENT.voice,
       currentFamilyId: 'fam_a',
     },
     {
@@ -199,7 +199,7 @@ async function seedFamilies(): Promise<void> {
       displayName: 'Admin',
       locale: 'en',
       aiConsentAt: now,
-      aiConsentVersion: AI_CONSENT_VERSION,
+      aiConsentVersion: AI_CONSENT.voice,
       currentFamilyId: 'fam_a',
     },
     {
@@ -208,7 +208,7 @@ async function seedFamilies(): Promise<void> {
       displayName: 'Member',
       locale: 'en',
       aiConsentAt: now,
-      aiConsentVersion: AI_CONSENT_VERSION,
+      aiConsentVersion: AI_CONSENT.voice,
       currentFamilyId: 'fam_a',
     },
     {
@@ -217,7 +217,7 @@ async function seedFamilies(): Promise<void> {
       displayName: 'Other member',
       locale: 'en',
       aiConsentAt: now,
-      aiConsentVersion: AI_CONSENT_VERSION,
+      aiConsentVersion: AI_CONSENT.voice,
       currentFamilyId: 'fam_a',
     },
     {
@@ -226,7 +226,7 @@ async function seedFamilies(): Promise<void> {
       displayName: 'Other family',
       locale: 'en',
       aiConsentAt: now,
-      aiConsentVersion: AI_CONSENT_VERSION,
+      aiConsentVersion: AI_CONSENT.voice,
       currentFamilyId: 'fam_b',
     },
   ]);

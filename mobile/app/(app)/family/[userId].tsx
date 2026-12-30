@@ -39,7 +39,7 @@ function Member({
   const router = useRouter();
   const work = useAllWork(data.role);
   const setRole = useSetMemberRole(data.family.id);
-  const { withVoice } = useAiPermission();
+  const { withTalk } = useAiPermission();
   const remove = useRemoveMember(data.family.id);
   const { userId, displayName, username } = member;
   const isOwner = data.role === 'owner';
@@ -106,7 +106,7 @@ function Member({
           <ValueRow
             label={t('talk.title')}
             onPress={() =>
-              withVoice(() => router.push({ pathname: '/talk/speak', params: { userId } }))
+              withTalk(() => router.push({ pathname: '/talk/speak', params: { userId } }))
             }
           />
         ) : null}
