@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { idSchema, linkedTextSchema } from './common.js';
 import {
   calendarDateSchema,
+  reminderSchema,
   routineFrequencySchema,
   timeOfDaySchema,
 } from './today.js';
@@ -46,6 +47,8 @@ const routineCreateFields = {
   isActive: z.boolean().optional(),
   assigneeId: idSchema.nullable().optional(),
   timeOfDay: timeOfDaySchema.nullable().optional(),
+  /** Needs a time and a person; without them there is none. */
+  reminder: reminderSchema.nullable().optional(),
 };
 
 /**

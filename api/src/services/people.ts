@@ -13,6 +13,7 @@ import {
   type MemberContext,
   type MembershipRow,
 } from './permissions.js';
+import { whoCanRing } from './phones.js';
 
 /**
  * People a family has added by name who haven't joined. Each is a member with
@@ -77,7 +78,7 @@ export async function addPerson(
       .select()
       .from(familyMembers)
       .where(and(eq(familyMembers.familyId, familyId), eq(familyMembers.userId, userId)));
-    if (before) return toMember(caller, before, null);
+    if (before) return toMember(caller, before, null, false);
 
     await requireFreeName(tx, familyId, displayName);
     await ensureUserRow(tx, userId);
@@ -94,7 +95,7 @@ export async function addPerson(
         waiting: true,
       })
       .returning();
-    return toMember(caller, added!, null);
+    return toMember(caller, added!, null, false);
   });
 }
 
@@ -117,7 +118,7 @@ export async function renamePerson(
       .returning();
     if (!renamed) throw new AppError(409, 'conflict', 'That person has joined');
     const invited = (await invitedMembers(tx, familyId)).has(person.id);
-    return toMember(caller, renamed, null, invited);
+    return toMember(caller, renamed, null, false, invited);
   });
 }
 
@@ -232,6 +233,17 @@ async function requireJoined(
 }
 
 /** The member who came by the family's own link is someone the family was waiting for. */
+/** Someone who is here, as the family sees them. */
+async function joined(
+  db: Database,
+  caller: MemberContext,
+  member: MembershipRow,
+): Promise<FamilyMember> {
+  const { userId } = member;
+  const canRing = (await whoCanRing(db, [userId])).has(userId);
+  return toMember(caller, member, await getProfile(db, userId), canRing);
+}
+
 export async function mergePerson(
   db: Database,
   familyId: string,
@@ -251,7 +263,7 @@ export async function mergePerson(
     return still ? takePlace(tx, familyId, waitingUserId, userId) : null;
   });
   if (!merged) throw new AppError(409, 'conflict', 'One of them is no longer there');
-  return toMember(caller, merged, await getProfile(db, userId));
+  return joined(db, caller, merged);
 }
 
 /** The member is nobody the family was waiting for, so it isn't asked again. */
@@ -264,7 +276,7 @@ export async function settleMember(
   const caller = await requireAdmin(db, familyId, callerUserId);
   const member = await requireJoined(db, caller, userId);
   await db.update(familyMembers).set({ settled: true }).where(eq(familyMembers.id, member.id));
-  return toMember(caller, { ...member, settled: true }, await getProfile(db, userId));
+  return joined(db, caller, { ...member, settled: true });
 }
 
 /** Takes the made-up accounts of a family's waiting people with it. */

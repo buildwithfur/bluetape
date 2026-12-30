@@ -6,7 +6,7 @@ import {
   personInviteSchema,
   renamePersonSchema,
   resetPasswordSchema,
-  setMemberRoleSchema,
+  updateMemberSchema,
 } from '@bluetape/core/contracts';
 import type { ClerkLogins } from '../auth/clerkAdmin.js';
 import type { Database } from '../db/client.js';
@@ -16,7 +16,7 @@ import { parseJsonBody } from '../lib/validate.js';
 import {
   listMembers,
   removeMember,
-  setMemberRole,
+  updateMember,
 } from '../services/families.js';
 import { createLogin, resetPassword } from '../services/logins.js';
 import {
@@ -46,14 +46,14 @@ export function createMemberRoutes(db: Database, clerk?: ClerkLogins): Hono<AppE
 
   routes.patch('/:id/members/:userId', async (c) => {
     const callerUserId = requireUserId(c);
-    const input = await parseJsonBody(c, setMemberRoleSchema);
+    const input = await parseJsonBody(c, updateMemberSchema);
     return c.json(
-      await setMemberRole(
+      await updateMember(
         db,
         c.req.param('id'),
         callerUserId,
         c.req.param('userId'),
-        input.role,
+        input,
       ),
     );
   });

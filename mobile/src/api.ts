@@ -2,7 +2,6 @@ import { useAuth } from '@clerk/expo';
 import type { ImageSource } from 'expo-image';
 import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AppError, createApiClient, type ApiClient } from '@bluetape/core/api';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
 import type {
   DateRange,
   PlannedDish,
@@ -19,7 +18,6 @@ import type {
   FamilyContents,
   FamilyDetail,
   FamilyMember,
-  FamilyRole,
   FamilySummary,
   GroceryItem,
   InviteLookup,
@@ -32,6 +30,7 @@ import type {
   SearchResponse,
   SyncResponse,
   Task,
+  UpdateMemberInput,
   UploadedFile,
 } from '@bluetape/core/contracts';
 import type { SavePageInput, WikiTarget } from '@bluetape/core/contracts/pages';
@@ -53,6 +52,9 @@ import type { Schedule } from '@bluetape/core/schedule';
 import { wikiTargetKey, type LinkTarget } from '@bluetape/core/wiki';
 import { groceryCount, grocerySize, type NewGroceryItem } from '@bluetape/core/contracts/grocery';
 import type { PantryItem } from '@bluetape/core/contracts/pantry';
+import type { Alarm } from '@bluetape/core/contracts/alarms';
+import type { QuietHours } from '@bluetape/core/contracts/profile';
+import type { Reminder } from '@bluetape/core/contracts/today';
 import type { ItemPhoto, SaveItemPhotoInput } from '@bluetape/core/contracts/itemPhotos';
 import { todayInSingapore } from './dates';
 import { fieldKey } from './recipeLanguage';
@@ -459,11 +461,11 @@ export const useNewInviteCode = (familyId: string) =>
     apiClient.post<{ inviteToken: string }>(familyPath(familyId, '/invite-token')),
   );
 
-export const useSetMemberRole = (familyId: string) =>
-  useChangeFamily(({ userId, role }: { userId: string; role: FamilyRole }) =>
+export const useUpdateMember = (familyId: string) =>
+  useChangeFamily(({ userId, ...input }: UpdateMemberInput & { userId: string }) =>
     apiClient.patch<FamilyMember>(
       familyPath(familyId, `/members/${encodeURIComponent(userId)}`),
-      { role },
+      input,
     ),
   );
 
@@ -563,16 +565,29 @@ function patchSync(
 export function useSetAiConsent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (aiConsent: boolean) =>
-      apiClient.patch<Profile>('/api/v1/profile', {
-        aiConsent,
-        ...(aiConsent ? { aiConsentVersion: AI_CONSENT_VERSION } : {}),
-      }),
-    onSuccess: async ({ aiConsent }) => {
+    /** The screen a yes was given on (`AI_CONSENT`), or null for a no. */
+    mutationFn: (screen: number | null) =>
+      apiClient.patch<Profile>(
+        '/api/v1/profile',
+        screen === null ? { aiConsent: false } : { aiConsent: true, aiConsentVersion: screen },
+      ),
+    onSuccess: async ({ aiConsent, aiConsentVersion }) => {
       // An answer from before the change would put the old one back.
       await queryClient.cancelQueries({ queryKey: ['sync'] });
-      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent } }));
+      patchSync(queryClient, (sync) => ({ ...sync, profile: { ...sync.profile, aiConsent, aiConsentVersion } }));
     },
+  });
+}
+
+/** When alarms from others only show a notification on the person's phones. */
+export function useSetQuietHours() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // In order, so that the last of several quick taps wins.
+    scope: { id: 'quiet-hours' },
+    mutationFn: (quietHours: QuietHours | null) =>
+      apiClient.patch<Profile>('/api/v1/profile', { quietHours }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['sync'] }),
   });
 }
 
@@ -646,6 +661,27 @@ export function useWorkItem(kind: WorkKind, id: string | undefined) {
   });
 }
 
+/** The alarm of one piece of work on a day. Null when none is planned yet. */
+export function useWorkAlarm(kind: WorkKind, id: string, date: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: ['work', 'alarm', kind, id, date],
+    queryFn: ({ signal }) =>
+      apiClient.get<Alarm | null>('/api/v1/alarms', { signal, query: { kind, id, date } }),
+    refetchInterval: 5_000,
+  });
+}
+
+/** How one alarm went. */
+export function useAlarm(id: string) {
+  return useQuery({
+    queryKey: ['work', 'alarm', id],
+    queryFn: ({ signal }) =>
+      apiClient.get<Alarm>(`/api/v1/alarms/${encodeURIComponent(id)}`, { signal }),
+    refetchInterval: 5_000,
+  });
+}
+
 /** Unfinished tasks and every routine. Only admins and owners get paused ones. */
 export function useAllWork(role: SyncResponse['role'] | undefined) {
   return useQuery({
@@ -669,6 +705,7 @@ export interface WorkInput {
   note: string | null;
   assigneeId: string | null;
   timeOfDay: string | null;
+  reminder: Reminder | null;
   dueDate: string | null;
   /** Null for a one-off. */
   schedule: Schedule | null;
@@ -686,7 +723,7 @@ async function saveWork({
   existing?: { kind: WorkKind; id: string };
   input: WorkInput;
 }): Promise<WorkItem> {
-  const { title, note, assigneeId, timeOfDay, dueDate, schedule } = input;
+  const { title, note, assigneeId, timeOfDay, reminder, dueDate, schedule } = input;
   const kind: WorkKind = schedule ? 'routine' : 'task';
   const body = schedule
     ? {
@@ -694,11 +731,12 @@ async function saveWork({
         description: note,
         assigneeId,
         timeOfDay,
+        reminder,
         frequency: schedule.frequency,
         daysOfWeek: schedule.daysOfWeek,
         dayOfMonth: schedule.dayOfMonth,
       }
-    : { title, note, assigneeId, timeOfDay, dueDate };
+    : { title, note, assigneeId, timeOfDay, reminder, dueDate };
   const path = `/api/v1/${kind}s`;
   const saved =
     existing?.kind === kind

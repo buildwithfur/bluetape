@@ -10,6 +10,7 @@ import { useOnPhone } from '../onPhone/OnPhone';
 import { useScheduleText } from '../schedule';
 import { noteSummary } from '../text';
 import { colors, fonts, hairline, spacing, type } from '../theme';
+import { LineIcon } from './LineIcon';
 import { LitView, type Lit } from './Lit';
 import { NOBODY_TAPE, PLAIN_TAPE, type Person } from './people';
 import { Tape } from './Tape';
@@ -50,6 +51,17 @@ export function ClockTime({ time, done = false }: { time: string; done?: boolean
   );
 }
 
+/** Says that it rings out loud. */
+function RingsIcon({ item, color }: { item: WorkItem; color?: string }) {
+  const { t } = useTranslation();
+  if (!item.time || !item.reminder || item.reminder === 'notification') return null;
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={t('alarm.alarm')}>
+      <LineIcon name="alarm" size={18} color={color} />
+    </View>
+  );
+}
+
 /** One line of a day's list. */
 export function DayRow({
   item,
@@ -84,6 +96,7 @@ export function DayRow({
             </Text>
           ) : null}
         </View>
+        <RingsIcon item={item} />
         {item.time ? <ClockTime time={item.time} done={item.done} /> : null}
       </Pressable>
     </LitView>
@@ -96,12 +109,15 @@ export function PersonSection({
   aside,
   folded,
   onFold,
+  onTalk,
   children,
 }: {
   person: Person | null;
   aside: string;
   folded: boolean;
   onFold: () => void;
+  /** Set for someone who can be talked to live. */
+  onTalk?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -116,20 +132,33 @@ export function PersonSection({
         : person.name;
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: !folded }}
-        onPress={onFold}
-      >
-        <Tape color={tape.color} size="label">
+      <Tape color={tape.color} size="label">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !folded }}
+          onPress={onFold}
+          hitSlop={{ top: 8, bottom: 8, left: spacing.page }}
+          style={styles.fold}
+        >
           <Text numberOfLines={1} style={[styles.person, { color: tape.on }]}>
             {name}
           </Text>
           <Text maxFontSizeMultiplier={1.4} style={[styles.aside, { color: tape.on }]}>
             {person?.waiting ? `${t('family.notJoined')} · ${aside}` : aside}
           </Text>
-        </Tape>
-      </Pressable>
+        </Pressable>
+        {onTalk ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('talk.to', { name })}
+            onPress={onTalk}
+            hitSlop={{ top: 8, bottom: 8, right: spacing.page }}
+            style={styles.talk}
+          >
+            <LineIcon name="microphone" color={tape.on} />
+          </Pressable>
+        ) : null}
+      </Tape>
       {folded ? null : children}
     </View>
   );
@@ -181,6 +210,7 @@ export function TapeStrip({
               </Text>
             ) : null}
           </View>
+          <RingsIcon item={item} color={tape.on} />
         </Pressable>
         <CheckCircle {...toggle} color={tape.on} ring={tape.on} tick={tape.color} />
       </Tape>
@@ -210,6 +240,8 @@ const styles = StyleSheet.create({
   },
   /** The time on a line of its own. */
   stacked: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 0 },
+  fold: { flex: 1, minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  talk: { width: 44, height: 30, alignItems: 'center', justifyContent: 'center' },
   person: { flex: 1, fontFamily: fonts.display, fontSize: 21, lineHeight: 27 },
   aside: { fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
   strip: { paddingVertical: 4 },

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { TextInput } from './TextInput';
 import { Text } from './Text';
 import type { FamilyMember } from '@bluetape/core/contracts';
+import type { Reminder } from '@bluetape/core/contracts/today';
 import type { Schedule } from '@bluetape/core/schedule';
 import { useSaveWork } from '../api';
 import {
@@ -14,20 +15,21 @@ import {
   todayInSingapore,
   weekdayOf,
 } from '../dates';
-import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
+import { nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
 import { useDayView } from '../dayView';
 import { useLinkedText } from '../linkedText';
 import { useOnPhone } from '../onPhone/OnPhone';
 import { useScheduleText } from '../schedule';
 import { colors, fonts, spacing } from '../theme';
 import { MonthCalendar } from './Calendar';
-import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
+import { Choices, Group, StepRow, TimeSteps, WeekdayCircles } from './Choices';
 import { FormError, ModalHeader, PillButton } from './form';
 import { LinkPicker } from './LinkPicker';
 import { LineIcon } from './LineIcon';
 import { NameLine, useNewPerson } from './NameLine';
 import { NOBODY_TAPE, othersFirst, PLAIN_TAPE, RollAvatar, toPeople } from './people';
 import { PersonName } from './PersonName';
+import { Rows, SwitchRow, ValueRow } from './rows';
 import { ui } from './ui';
 import { KeyboardScreen } from './KeyboardScreen';
 import { FormScroll } from './FormScroll';
@@ -81,14 +83,26 @@ export function TaskForm({
   const [monthDay, setMonthDay] = useState(item?.schedule?.dayOfMonth ?? dayOfMonth(day));
   const [timed, setTimed] = useState(Boolean(item?.time));
   const [time, setTime] = useState(() => item?.time ?? nextHour());
+  const [remind, setRemind] = useState<Exclude<Reminder, 'urgent'> | 'none'>(
+    item?.reminder === 'urgent' ? 'alarm' : (item?.reminder ?? 'none'),
+  );
+  const [urgent, setUrgent] = useState(item?.reminder === 'urgent');
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const newPerson = useNewPerson(familyId, members);
   const { width } = useWindowDimensions();
 
   const people = othersFirst(toPeople(members));
-  const tape = people.find((person) => person.userId === assigneeId)?.tape ?? PLAIN_TAPE;
-  const clock = clockParts(time, i18n.language);
+  const assignee = people.find((person) => person.userId === assigneeId);
+  const tape = assignee?.tape ?? PLAIN_TAPE;
+  // Your own alarms ring at any hour anyway, and only admins may break into someone else's.
+  const canBeUrgent = runsFamily && Boolean(assignee) && !assignee?.you && !assignee?.alwaysRings;
+  const reminder =
+    onPhone || !timed || !assignee || remind === 'none'
+      ? null
+      : remind === 'alarm' && urgent && canBeUrgent
+        ? 'urgent'
+        : remind;
   const schedule: Schedule | null =
     repeat === 'once'
       ? null
@@ -130,6 +144,7 @@ export function TaskForm({
           note: note.stored() || null,
           assigneeId: added ? added.userId : assigneeId,
           timeOfDay: timed ? time : null,
+          reminder,
           dueDate: date,
           schedule,
         },
@@ -286,19 +301,41 @@ export function TaskForm({
                 ]}
               />
               {timed ? (
-                <StepRow
-                  less={t('task.earlier')}
-                  more={t('task.later')}
-                  onLess={() => setTime((value) => shiftTime(value, -15))}
-                  onMore={() => setTime((value) => shiftTime(value, 15))}
-                >
-                  <Text accessibilityLiveRegion="polite" style={styles.time}>
-                    {clock.clock}
-                    <Text style={styles.half}>{clock.half}</Text>
-                  </Text>
-                </StepRow>
+                <TimeSteps time={time} onChange={setTime} />
               ) : null}
             </Group>
+
+            {timed && assignee && !onPhone ? (
+              <Group label={t('alarm.reminder')}>
+                <Choices
+                  value={remind}
+                  onChange={setRemind}
+                  options={[
+                    { value: 'none', label: t('alarm.none') },
+                    { value: 'notification', label: t('alarm.notification') },
+                    { value: 'alarm', label: t('alarm.alarm') },
+                  ]}
+                />
+                {remind !== 'alarm' ? null : !assignee.you && !assignee.canRing ? (
+                  <View style={styles.off}>
+                    <LineIcon name="alert" size={20} />
+                    <Text style={styles.offText}>{t('alarm.offFor', { name: assignee.name })}</Text>
+                  </View>
+                ) : canBeUrgent ? (
+                  <Rows>
+                    <SwitchRow
+                      label={t('alarm.ringInQuiet')}
+                      value={urgent}
+                      onChange={setUrgent}
+                    />
+                  </Rows>
+                ) : assignee.alwaysRings ? (
+                  <Rows>
+                    <ValueRow label={t('alarm.always')} value={t('alarm.on')} />
+                  </Rows>
+                ) : null}
+              </Group>
+            ) : null}
           </>
         )}
 
@@ -365,15 +402,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   weekdays: { marginTop: 4 },
+  off: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: 4 },
+  offText: { flex: 1, fontFamily: fonts.sansSemiBold, fontSize: 16, lineHeight: 22, color: colors.ink },
   monthDay: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: colors.ink },
-  time: {
-    fontFamily: fonts.display,
-    fontSize: 46,
-    lineHeight: 52,
-    letterSpacing: -1.4,
-    color: colors.ink,
-  },
-  half: { fontSize: 20, letterSpacing: 0 },
   note: { minHeight: 94, paddingVertical: 12, fontSize: 16, lineHeight: 22 },
   footer: { gap: spacing.sm, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
 });

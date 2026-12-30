@@ -32,6 +32,7 @@ import {
   type ProfileRow,
 } from './permissions.js';
 import { toProfile } from './profile.js';
+import type { Talks } from '../talk/talks.js';
 
 export interface ActiveFamily {
   profile: ProfileRow;
@@ -77,6 +78,7 @@ export function toRoutineDto(row: typeof routines.$inferSelect): Routine {
     createdBy: row.createdBy,
     assigneeId: row.assigneeId,
     timeOfDay: row.timeOfDay,
+    reminder: row.reminder as Task['reminder'],
   };
 }
 
@@ -92,6 +94,7 @@ export function toTaskDto(row: typeof tasks.$inferSelect): Task {
     dueDate: row.dueDate,
     assigneeId: row.assigneeId,
     timeOfDay: row.timeOfDay,
+    reminder: row.reminder as Task['reminder'],
     createdBy: row.createdBy,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
@@ -139,7 +142,7 @@ export function toGroceryItemDto(
 }
 
 /** The columns are plain text and integers; the contract narrows them. */
-function scheduleOf(row: typeof routines.$inferSelect): Schedule {
+export function scheduleOf(row: typeof routines.$inferSelect): Schedule {
   return {
     frequency: row.frequency as Routine['frequency'],
     daysOfWeek: row.daysOfWeek,
@@ -158,6 +161,7 @@ export async function getSync(
   db: Database,
   userId: string,
   query: SyncQuery,
+  talks?: Talks,
 ): Promise<SyncResponse> {
   const { profile, familyId, member } = await requireActiveFamily(db, userId);
 
@@ -298,7 +302,7 @@ export async function getSync(
     profile: toProfile(profile),
     family: { id: member.family.id, name: member.family.name },
     role: member.role,
-    features: featuresFor(userId),
+    features: featuresFor(userId, familyId),
     routines: dueRoutines,
     tasks: todayTasks,
     completions: dateCompletions.map((completion) => ({
@@ -310,6 +314,7 @@ export async function getSync(
     })),
     pinnedRules: pinnedRules.map(toPageDto),
     shopping,
+    talk: talks?.invitationFor(familyId, userId) ?? null,
   };
 }
 

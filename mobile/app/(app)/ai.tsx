@@ -1,10 +1,11 @@
+import { talkConsent } from '@bluetape/core/contracts';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/components/Text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAiPermission } from '../../src/aiPermission';
-import { apiBaseUrl, useSetAiConsent } from '../../src/api';
+import { apiBaseUrl, useSetAiConsent, useSync } from '../../src/api';
 import { FormError, PillButton } from '../../src/components/form';
 import { ui } from '../../src/components/ui';
 import { colors, fonts, hairline, spacing, type } from '../../src/theme';
@@ -24,10 +25,11 @@ export default function AiPermissionScreen() {
   const router = useRouter();
   const { answer } = useAiPermission();
   const setConsent = useSetAiConsent();
+  const listensOnline = useSync().data?.features.includes('onlineListening') === true;
 
   const allow = async () => {
     try {
-      await setConsent.mutateAsync(true);
+      await setConsent.mutateAsync(talkConsent(listensOnline));
       router.back();
       answer(true);
     } catch {
@@ -45,12 +47,14 @@ export default function AiPermissionScreen() {
           {t('ai.sent')}
         </Text>
         <Fact title={t('ai.translation')} text={t('ai.consentTranslation')} />
+        <Fact title={t('talk.title')} text={t(listensOnline ? 'ai.consentVoice' : 'ai.consentWords')} />
         <Fact title={t('ai.mealPlans')} text={t('ai.consentMealPlans')} />
         <Fact title={t('ai.recipeImport')} text={t('ai.consentRecipeImport')} />
         <Text accessibilityRole="header" style={styles.section}>
           {t('ai.receivers')}
         </Text>
         <Fact title="OpenRouter" text={t('ai.consentReceivers')} />
+        {listensOnline ? <Fact title="ElevenLabs" text={t('ai.consentElevenLabs')} /> : null}
         <Pressable
           accessibilityRole="link"
           onPress={() => void Linking.openURL(`${apiBaseUrl}/privacy`)}

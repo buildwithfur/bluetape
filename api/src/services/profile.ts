@@ -26,8 +26,10 @@ export function toProfile(row: ProfileRow): Profile {
     currentFamilyId: row.currentFamilyId,
     autoTranslateEnabled: row.autoTranslateEnabled,
     aiConsent: allowsAi(row),
+    aiConsentVersion: row.aiConsentAt === null ? null : row.aiConsentVersion,
     ageConfirmed: row.ageConfirmedAt !== null,
     username: row.username,
+    quietHours: row.quietHours,
   };
 }
 
@@ -149,6 +151,9 @@ export async function updateProfile(
     patch.timezone = input.timezone.trim();
   }
 
+  if (input.quietHours !== undefined) {
+    patch.quietHours = input.quietHours;
+  }
   if (input.aiConsent !== undefined) {
     const version = input.aiConsent ? (input.aiConsentVersion ?? 1) : null;
     patch.aiConsentVersion = version;

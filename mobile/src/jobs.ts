@@ -41,6 +41,7 @@ export const jobWork = (id: JobId, title: string, assigneeId: string): WorkInput
   note: null,
   assigneeId,
   timeOfDay: JOBS[id].time,
+  reminder: null,
   dueDate: null,
   schedule: JOBS[id].schedule,
 });

@@ -9,6 +9,11 @@ import type { Database } from './db/client.js';
 import { AppError } from './lib/errors.js';
 import { limitPerUser } from './lib/rateLimit.js';
 import { createAccountRoutes } from './routes/account.js';
+import {
+  createAlarmRoutes,
+  createPhoneReportRoutes,
+  createPhoneRoutes,
+} from './routes/alarms.js';
 import { createApiKeyRoutes } from './routes/apiKeys.js';
 import { createBringRoutes } from './routes/bring.js';
 import { createClerkWebhookRoutes } from './routes/clerkWebhook.js';
@@ -39,7 +44,10 @@ import { createSearchRoutes } from './routes/search.js';
 import { createWikiRoutes } from './routes/wiki.js';
 import { createSyncRoutes, createTodayRoutes } from './routes/today.js';
 import { createTranslationRoutes } from './routes/translations.js';
+import { createTalkRoutes } from './routes/talks.js';
 import type { R2Storage } from './storage/r2.js';
+import { createTalks } from './services/talks.js';
+import type { Talks } from './talk/talks.js';
 import { APP_VERSION } from './version.js';
 
 /** Resolves when the database answers; rejects when it does not. */
@@ -50,6 +58,9 @@ const MEAL_PLAN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
 
 /** An import can download a video and pay for several AI calls. */
 const RECIPE_IMPORT_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
+
+/** Listening is paid for by the minute. */
+const TALK_LIMIT = { max: 30, windowMs: 60 * 60 * 1000 };
 
 /** Making logins could otherwise be used to look for taken usernames. */
 const LOGIN_LIMIT = { max: 20, windowMs: 60 * 60 * 1000 };
@@ -77,6 +88,8 @@ export interface AppOptions {
    * serves the SPA from the same origin; when omitted the app is API-only.
    */
   webRoot?: string;
+  /** The live talks; tests bring their own speech service. */
+  talks?: Talks;
   version?: string;
 }
 
@@ -154,6 +167,7 @@ export function createApp({
   clerkLogins,
   clerkWebhookSigningSecret,
   webRoot,
+  talks = createTalks(db),
   version = APP_VERSION,
 }: AppOptions) {
   const app = new Hono<AppEnv>();
@@ -200,6 +214,9 @@ export function createApp({
   // API-key surface: must bypass Clerk auth and resolve its own family.
   app.route('/api/v1/public', createPublicApiRoutes(db));
 
+  // Phones report on their alarms with their own key, while the app is closed.
+  app.route('/api/v1/phone', createPhoneReportRoutes(db));
+
   // Clerk calls this server-to-server. It verifies the Svix signature over the
   // raw body itself, so it must be mounted before the session middleware.
   app.route(
@@ -224,13 +241,15 @@ export function createApp({
   app.route('/api/v1/families', createMemberRoutes(db, clerkLogins));
   app.route('/api/v1/invites', createInviteRoutes(db));
   app.route('/api/v1', createApiKeyRoutes(db));
-  app.route('/api/v1', createSyncRoutes(db));
+  app.route('/api/v1', createSyncRoutes(db, talks));
   app.route('/api/v1/today', createTodayRoutes(db));
   app.route('/api/v1/pages', createPageRoutes(db));
   app.route('/api/v1/routines', createRoutineRoutes(db));
   app.route('/api/v1/routines', createRoutineCompletionRoutes(db));
   app.route('/api/v1/routine-completions', createCompletionRoutes(db));
   app.route('/api/v1/tasks', createTaskRoutes(db));
+  app.route('/api/v1/alarms', createAlarmRoutes(db));
+  app.route('/api/v1/phones', createPhoneRoutes(db));
   app.route('/api/v1/grocery-items', createGroceryRoutes(db));
   app.route('/api/v1/item-photos', createItemPhotoRoutes(db));
   app.route('/api/v1/pantry', createPantryRoutes(db));
@@ -247,6 +266,8 @@ export function createApp({
   );
   app.route('/api/v1', createRecipeRoutes(db));
   app.route('/api/v1/translations', createTranslationRoutes(db));
+  app.on('POST', '/api/v1/talks', limitPerUser(TALK_LIMIT));
+  app.route('/api/v1/talks', createTalkRoutes(db, talks));
   if (fileStorage) {
     app.route('/api/v1/files', createFileRoutes(db, { storage: fileStorage }));
     app.route(

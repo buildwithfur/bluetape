@@ -10,13 +10,20 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "io.indiego.bluetape",
+      "appleTeamId": "5VKBF75ZAZ",
       "usesAppleSignIn": true,
       "infoPlist": {
         "NSCameraUsageDescription": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
         "NSPhotoLibraryUsageDescription": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAlarmKitUsageDescription": "Your family can set alarms that ring on this phone."
       },
-      "buildNumber": "8"
+      "buildNumber": "8",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.io.indiego.bluetape"
+        ]
+      }
     },
     "android": {
       "package": "com.bluetape.app",
@@ -27,7 +34,6 @@
       },
       "versionCode": 8,
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
@@ -49,7 +55,14 @@
         {
           "photosPermission": "Bluetape uses your photo library to add photos to your family's notes and shopping items.",
           "cameraPermission": "Bluetape uses the camera to take photos for your family's notes and shopping items.",
-          "microphonePermission": false
+          "microphonePermission": "Bluetape uses the microphone to translate what you say for someone in your family."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bluetape uses the microphone to translate what you say for someone in your family.",
+          "enableBackgroundPlayback": false
         }
       ],
       [
@@ -61,10 +74,45 @@
         }
       ],
       "@clerk/expo-native-components",
-      "./plugins/withUploadKey"
+      "./plugins/withUploadKey",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              "../node_modules/@expo-google-fonts/familjen-grotesk/700Bold/FamiljenGrotesk_700Bold.ttf",
+              "../node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",
+              "../node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf",
+              "../node_modules/@expo-google-fonts/figtree/700Bold/Figtree_700Bold.ttf"
+            ]
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#1565E0"
+        }
+      ],
+      "@bacons/apple-targets",
+      "./plugins/withSpeechModel"
     ],
     "experiments": {
-      "typedRoutes": false
+      "typedRoutes": false,
+      "inlineModules": {
+        "watchedDirectories": [
+          "native/ios"
+        ]
+      }
     },
     "runtimeVersion": {
       "policy": "fingerprint"

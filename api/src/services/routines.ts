@@ -16,6 +16,7 @@ import {
   requireMember,
   requireProfile,
 } from './permissions.js';
+import { reminderColumns } from './reminders.js';
 import { toRoutineDto } from './today.js';
 
 type RoutineRow = typeof routines.$inferSelect;
@@ -161,6 +162,7 @@ export async function createRoutine(
   }
 
   const description = input.description ?? null;
+  const when = { assigneeId: input.assigneeId ?? null, timeOfDay: input.timeOfDay ?? null };
   const [created] = await db
     .insert(routines)
     .values({
@@ -176,8 +178,8 @@ export async function createRoutine(
       sortOrder,
       isActive: input.isActive ?? true,
       createdBy: userId,
-      assigneeId: input.assigneeId ?? null,
-      timeOfDay: input.timeOfDay ?? null,
+      ...when,
+      ...reminderColumns(userId, input.reminder ?? null, when),
     })
     .returning();
 
@@ -232,6 +234,15 @@ export async function updateRoutine(
   if (input.timeOfDay !== undefined) {
     patch.timeOfDay = input.timeOfDay;
   }
+  Object.assign(
+    patch,
+    reminderColumns(
+      userId,
+      input.reminder === undefined ? (existing.reminder as Routine['reminder']) : input.reminder,
+      { ...existing, ...patch },
+      existing,
+    ),
+  );
 
   const [updated] = await db
     .update(routines)

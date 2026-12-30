@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema, linkedTextSchema } from './common.js';
-import { calendarDateSchema, taskStatusSchema, timeOfDaySchema } from './today.js';
+import { calendarDateSchema, reminderSchema, taskStatusSchema, timeOfDaySchema } from './today.js';
 
 /**
  * One-off task request/response contracts. Task read models are shared with
@@ -38,6 +38,8 @@ export const createTaskSchema = z.object({
   dueDate: calendarDateSchema.nullable().optional(),
   assigneeId: idSchema.nullable().optional(),
   timeOfDay: timeOfDaySchema.nullable().optional(),
+  /** Needs a time and a person; without them there is none. */
+  reminder: reminderSchema.nullable().optional(),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
@@ -50,6 +52,7 @@ export const updateTaskDetailsSchema = z
     dueDate: calendarDateSchema.nullable().optional(),
     assigneeId: idSchema.nullable().optional(),
     timeOfDay: timeOfDaySchema.nullable().optional(),
+    reminder: reminderSchema.nullable().optional(),
   })
   .refine(
     (value) => Object.values(value).some((field) => field !== undefined),

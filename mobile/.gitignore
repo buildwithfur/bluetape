@@ -8,5 +8,9 @@ dist
 *.mobileprovision
 *.orig.*
 web-build
-ios
-android
+/ios
+/android
+google-services.json
+GoogleService-Info.plist
+/modules/on-phone-speech/model
+/modules/*/android/build

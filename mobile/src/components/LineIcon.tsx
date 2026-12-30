@@ -27,6 +27,12 @@ const SHAPES = {
       <Path d="M12 7.5v5.5M12 16.5v.01" />
     </>
   ),
+  alarm: (
+    <>
+      <Circle cx={12} cy={13} r={7} />
+      <Path d="M12 9v4l2.5 2M4 5l3-2M20 5l-3-2" />
+    </>
+  ),
   open: <Path d="M10 5H5v14h14v-5M14 4h6v6M20 4l-9 9" />,
   share: <Path d="M12 15V4M8 7.5L12 3.5l4 4M7 11H5v9h14v-9h-2" />,
   copy: <Path d="M9 9h11v11H9zM15 9V4H4v11h5" />,
@@ -47,6 +53,12 @@ const SHAPES = {
   ),
   refresh: <Path d="M19 12a7 7 0 1 1-2-5l2 2M19 4v5h-5" />,
   pin: <Path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7" />,
+  microphone: (
+    <>
+      <Rect x={9} y={3} width={6} height={11} rx={3} />
+      <Path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </>
+  ),
   camera: (
     <>
       <Path d="M4 8h4l1.5-3h5L16 8h4v11H4z" />

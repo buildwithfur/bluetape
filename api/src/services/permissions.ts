@@ -1,5 +1,5 @@
 import { and, eq } from 'drizzle-orm';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
+import { AI_CONSENT, talkConsent } from '@bluetape/core/contracts';
 import type { Database } from '../db/client.js';
 import { families, familyMembers, userProfiles, users } from '../db/schema.js';
 import type { FamilyRole, FamilyRoleWithOwner } from '../auth/context.js';
@@ -49,17 +49,25 @@ export async function requireProfile(
 
 export type AiConsent = Pick<ProfileRow, 'aiConsentAt' | 'aiConsentVersion'>;
 
-/** Whether the person allowed AI on the permission screen as it is now. */
-export function allowsAi({ aiConsentAt, aiConsentVersion }: AiConsent): boolean {
-  return aiConsentAt !== null && aiConsentVersion === AI_CONSENT_VERSION;
-}
+const allowed = ({ aiConsentAt, aiConsentVersion }: AiConsent, since: number): boolean =>
+  aiConsentAt !== null && aiConsentVersion !== null && aiConsentVersion >= since;
 
-/** Call this before any person's text goes to an outside AI provider. */
-export function requireAiConsent(profile: AiConsent): void {
-  if (!allowsAi(profile)) {
+/** Whether the person allowed AI on a permission screen that still holds. */
+export const allowsAi = (consent: AiConsent): boolean => allowed(consent, AI_CONSENT.text);
+
+function requireConsent(profile: AiConsent, since: number): void {
+  if (!allowed(profile, since)) {
     throw new AppError(403, 'ai_consent_required', 'AI is not allowed for this account');
   }
 }
+
+/** Call this before any person's text goes to an outside AI provider. */
+export const requireAiConsent = (profile: AiConsent): void =>
+  requireConsent(profile, AI_CONSENT.text);
+
+/** Call this before what someone says goes there, as text or as sound. */
+export const requireTalkConsent = (profile: AiConsent, listensOnline: boolean): void =>
+  requireConsent(profile, talkConsent(listensOnline));
 
 /** A user's membership in a family, or null if not a member. */
 export async function getMembership(
@@ -180,8 +188,8 @@ export async function requireOwner(
   return context;
 }
 
-/** The owner may reset anyone else's password; an admin only a plain member's. */
-export function canResetPassword(
+/** The owner looks after everyone else; an admin only plain members. */
+export function looksAfter(
   caller: FamilyRoleWithOwner,
   target: FamilyRoleWithOwner,
 ): boolean {

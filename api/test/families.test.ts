@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AI_CONSENT_VERSION } from '@bluetape/core/contracts';
+import { AI_CONSENT } from '@bluetape/core/contracts';
 import type {
   AcceptInviteResult,
   ApiKey,
@@ -159,7 +159,7 @@ describe('profile', () => {
     for (const aiConsent of [true, false]) {
       const response = await request('PATCH', '/api/v1/profile', 'user_a', {
         aiConsent,
-        aiConsentVersion: AI_CONSENT_VERSION,
+        aiConsentVersion: AI_CONSENT.voice,
       });
       expect(await response.json()).toMatchObject({ aiConsent });
     }
@@ -171,7 +171,7 @@ describe('profile', () => {
     expect(await old.json()).toMatchObject({ aiConsent: false });
     const now = await request('PATCH', '/api/v1/profile', 'user_a', {
       aiConsent: true,
-      aiConsentVersion: AI_CONSENT_VERSION,
+      aiConsentVersion: AI_CONSENT.voice,
     });
     expect(await now.json()).toMatchObject({ aiConsent: true });
   });

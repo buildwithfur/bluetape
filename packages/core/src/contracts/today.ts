@@ -7,6 +7,8 @@ import {
 } from './common.js';
 import { featureSchema } from './features.js';
 import { profileSchema } from './profile.js';
+import { timeOfDaySchema } from './time.js';
+import type { TalkInvitation } from './talk.js';
 
 /**
  * Read-only Today surface: the `/sync` aggregate, the "upcoming" list, and
@@ -19,11 +21,15 @@ import { profileSchema } from './profile.js';
 export const routineFrequencySchema = z.enum(['daily', 'weekdays', 'weekly', 'monthly']);
 export type RoutineFrequency = z.infer<typeof routineFrequencySchema>;
 
-/** A 24-hour `HH:MM` wall-clock time in the family's time zone. */
-export const timeOfDaySchema = z
-  .string()
-  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected a 24-hour HH:MM time');
-export type TimeOfDay = z.infer<typeof timeOfDaySchema>;
+export { timeOfDaySchema };
+export type { TimeOfDay } from './time.js';
+
+/**
+ * What happens at `timeOfDay` on the phone of the person who does it.
+ * `urgent` is an alarm that also rings in their quiet hours.
+ */
+export const reminderSchema = z.enum(['notification', 'alarm', 'urgent']);
+export type Reminder = z.infer<typeof reminderSchema>;
 
 export const taskStatusSchema = z.enum(['pending', 'done']);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
@@ -57,6 +63,8 @@ export const routineSchema = z.object({
   assigneeId: idSchema.nullable(),
   /** Null means any time that day. */
   timeOfDay: timeOfDaySchema.nullable(),
+  /** Null means none. */
+  reminder: reminderSchema.nullable(),
 });
 
 export type Routine = z.infer<typeof routineSchema>;
@@ -82,6 +90,8 @@ export const taskSchema = z.object({
   assigneeId: idSchema.nullable(),
   /** Null means any time that day. */
   timeOfDay: timeOfDaySchema.nullable(),
+  /** Null means none. */
+  reminder: reminderSchema.nullable(),
   createdBy: idSchema.nullable(),
   completedAt: unixMsSchema.nullable(),
   createdAt: unixMsSchema,
@@ -163,7 +173,10 @@ export const syncResponseSchema = z.object({
   shopping: z.array(groceryItemSchema),
 });
 
-export type SyncResponse = z.infer<typeof syncResponseSchema>;
+export type SyncResponse = z.infer<typeof syncResponseSchema> & {
+  /** Someone is talking to the caller live. */
+  talk: TalkInvitation | null;
+};
 
 const booleanQuerySchema = z
   .enum(['true', 'false', '1', '0'])
