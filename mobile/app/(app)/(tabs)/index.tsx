@@ -220,10 +220,20 @@ function DayScreen({ base }: { base: SyncResponse }) {
           onPress={() => setCalendarOpen(!calendarOpen)}
           style={styles.date}
         >
-          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.dayName}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.4}
+            style={styles.dayName}
+          >
             {greeting ? t('today.greeting', { name: base.profile.displayName }) : dayName}
           </Text>
-          <Text numberOfLines={1} style={styles.dateText}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.6}
+            style={styles.dateText}
+          >
             {greeting ? `${dayName}, ${date}` : date}
           </Text>
         </Pressable>
@@ -233,7 +243,12 @@ function DayScreen({ base }: { base: SyncResponse }) {
             onPress={() => pick(today)}
             style={[styles.pill, styles.todayPill]}
           >
-            <Text style={[styles.pillText, { color: colors.accent }]}>{t('nav.today')}</Text>
+            <Text
+              maxFontSizeMultiplier={1.4}
+              style={[styles.pillText, { color: colors.accent }]}
+            >
+              {t('nav.today')}
+            </Text>
           </Pressable>
         )}
         <Pressable
@@ -249,7 +264,9 @@ function DayScreen({ base }: { base: SyncResponse }) {
               size={44}
             />
           ) : (
-            <Text style={styles.pillText}>{t('family.title')}</Text>
+            <Text maxFontSizeMultiplier={1.4} style={styles.pillText}>
+              {t('family.title')}
+            </Text>
           )}
         </Pressable>
       </View>
@@ -378,7 +395,7 @@ const styles = StyleSheet.create({
   dayName: { ...type.largeTitle, fontSize: 32, lineHeight: 36, letterSpacing: -0.64 },
   dateText: { ...type.meta, fontFamily: fonts.sansSemiBold, fontSize: 15, lineHeight: 20 },
   pill: {
-    height: 44,
+    minHeight: 44,
     paddingHorizontal: 18,
     borderRadius: radius.full,
     backgroundColor: colors.backgroundAlt,
