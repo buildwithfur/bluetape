@@ -22,7 +22,7 @@ import { appVersion } from '@/lib/app-version'
 import { useOptionalSearchPalette } from './SearchContext'
 import { todayLabel } from '@/lib/date'
 import { useCurrentRole, useNavigationWarmup } from '@/data/hooks'
-import { useTranslationActivity } from '@/data/useLocalizedFields'
+import { useIsTranslating } from '@/data/useLocalizedFields'
 import { useAuthActions } from '@/auth/AuthProvider'
 
 /** Per PLAN.md §6.9: 5-tab bottom bar on mobile (Tasks · Notes · Recipes · Shopping · More),
@@ -299,17 +299,17 @@ export function AppShell({
 
 function TranslationStatus() {
   const { t } = useTranslation()
-  const activity = useTranslationActivity()
+  const translating = useIsTranslating()
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
-    if (!activity?.pending) {
+    if (!translating) {
       setVisible(false)
       return
     }
     const timer = window.setTimeout(() => setVisible(true), 300)
     return () => window.clearTimeout(timer)
-  }, [activity?.pending])
+  }, [translating])
 
   if (!visible) return null
   return (

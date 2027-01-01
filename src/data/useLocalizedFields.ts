@@ -1,5 +1,11 @@
-import { useEffect, useMemo } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  MAX_TRANSLATION_FIELDS,
+  TRANSLATION_BATCH,
+  type TranslationFieldRef,
+  type TranslationReadResponse,
+  type TranslationRequestResponse,
+} from '@bluetape/core/contracts'
 import type { Id } from '@/data/hooks'
 import { useCurrentProfile } from '@/data/hooks'
 import { apiClient } from '@/data/api'
@@ -16,151 +22,131 @@ export type LocalizedField =
 
 export type LocalizedTaskField = Extract<LocalizedField, { entityType: 'task' }>
 
-type TranslationRef = {
-  entityType: LocalizedField['entityType']
-  entityId: string
-  field: LocalizedField['field']
+/** What is known so far, and whether more is being translated. */
+interface Translations {
+  texts: ReadonlyMap<string, string>
+  translating: boolean
 }
 
-interface TranslationResult {
-  entityType: LocalizedField['entityType']
-  entityId: string
-  field: LocalizedField['field']
-  state: 'ready' | 'missing' | 'failed' | 'source_is_target'
-  translatedText?: string
-  retryAfter?: number
-}
-
-interface TranslationReadResponse {
-  enabled: boolean
-  results: TranslationResult[]
-}
-
-interface TranslationActivityResponse {
-  enabled: boolean
-  pending: boolean
-  counts: {
-    pending: number
-    ready: number
-    failed: number
-    sourceIsTarget: number
-  }
-}
+/** A new translation can take the server this long. */
+const SLOW_TIME_LIMIT_MS = 70_000
+/** How many batches of new translations are asked for at once. */
+const BATCHES_AT_ONCE = 3
+const TRANSLATIONS = ['translations'] as const
 
 function fieldKey(field: Pick<LocalizedField, 'entityType' | 'entityId' | 'field'>) {
   return `${field.entityType}:${field.entityId}:${field.field}`
 }
 
+function inGroups<T>(items: T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  )
+}
+
+/** Translations that already exist. Reading them never pays for new ones. */
+async function readTranslations(
+  refs: TranslationFieldRef[],
+  targetLocale: string,
+  signal: AbortSignal,
+) {
+  const pages = await Promise.all(
+    inGroups(refs, MAX_TRANSLATION_FIELDS).map((fields) =>
+      apiClient.post<TranslationReadResponse>(
+        '/api/v1/translations/read',
+        { fields, targetLocale },
+        { signal },
+      ),
+    ),
+  )
+  return pages.flatMap((page) => page.results)
+}
+
+/**
+ * The family's own words in the reader's language. What has no translation yet
+ * is translated only for someone who allows AI.
+ */
 export function useLocalizedFields(fields: LocalizedField[], targetLocale?: SupportedLocale) {
+  const queryClient = useQueryClient()
   const profile = useCurrentProfile()
+  const allowed = profile?.aiConsent === true
   const locale =
     targetLocale ??
     (profile?.locale && isSupportedLocale(profile.locale) ? profile.locale : undefined)
-  const enabled = profile?.autoTranslateEnabled === true && locale !== undefined
-  const stableKey = fields
-    .map((item) => `${fieldKey(item)}:${item.source}`)
-    .join('\u0000')
-  const refs = useMemo(
-    () =>
-      fields.map(({ entityType, entityId, field }) => ({
-        entityType,
-        entityId,
-        field,
-      })) as TranslationRef[],
-    // Source participates in identity so an edit immediately refreshes display.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stableKey],
-  )
+  const sources = fields.map((item) => `${fieldKey(item)}:${item.source}`)
+  const queryKey = [...TRANSLATIONS, locale, allowed, sources.join('\u0000')]
 
-  const query = useQuery({
-    queryKey: ['translations', 'read', locale, stableKey],
-    queryFn: () =>
-      apiClient.post<TranslationReadResponse>('/api/v1/translations/read', {
-        fields: refs,
-        targetLocale: locale,
-      }),
-    enabled: enabled && locale !== undefined && refs.length > 0,
-    staleTime: 15_000,
-  })
+  const { data } = useQuery({
+    queryKey,
+    queryFn: async ({ signal }): Promise<Translations> => {
+      const refs = fields.map(
+        ({ entityType, entityId, field }) => ({ entityType, entityId, field }) as TranslationFieldRef,
+      )
+      const texts = new Map<string, string>()
+      const read = async (wanted: TranslationFieldRef[]) => {
+        const results = await readTranslations(wanted, locale!, signal)
+        for (const result of results) {
+          if (result.state === 'ready' && result.translatedText) {
+            texts.set(fieldKey(result as TranslationFieldRef), result.translatedText)
+          }
+        }
+        const missing = new Set(
+          results
+            .filter(({ state }) => state === 'missing' || state === 'failed')
+            .map((result) => fieldKey(result as TranslationFieldRef)),
+        )
+        return wanted.filter((ref) => missing.has(fieldKey(ref)))
+      }
 
-  const request = useMutation({
-    mutationFn: () =>
-      apiClient.post<{ enabled: boolean; accepted: TranslationRef[] }>(
-        '/api/v1/translations/request',
-        { fields: refs, targetLocale: locale },
-      ),
-  })
-  const response = query.data
-  const hasMissingTranslation = response?.results.some(
-    (result) => result.state === 'missing',
-  )
-  const nextRetryAfter = response?.results.reduce<number | undefined>(
-    (earliest, result) => {
-      if (result.state !== 'failed' || !result.retryAfter) return earliest
-      return earliest === undefined
-        ? result.retryAfter
-        : Math.min(earliest, result.retryAfter)
+      const missing = await read(refs)
+      if (!allowed) return { texts, translating: false }
+      for (const batch of inGroups(inGroups(missing, TRANSLATION_BATCH), BATCHES_AT_ONCE)) {
+        // What is ready shows while the rest is on its way.
+        queryClient.setQueryData<Translations>(queryKey, {
+          texts: new Map(texts),
+          translating: true,
+        })
+        await Promise.all(
+          batch.map((group) =>
+            apiClient.post<TranslationRequestResponse>(
+              '/api/v1/translations/request',
+              { fields: group, targetLocale: locale, asked: true },
+              { signal, timeLimitMs: SLOW_TIME_LIMIT_MS },
+            ),
+          ),
+        )
+        await read(batch.flat())
+      }
+      return { texts, translating: false }
     },
-    undefined,
-  )
-
-  useEffect(() => {
-    if (!enabled || refs.length === 0) return
-    if (hasMissingTranslation) {
-      request.mutate()
-      return
-    }
-    if (!nextRetryAfter) return
-    const timeout = window.setTimeout(() => {
-      request.mutate()
-    }, Math.max(0, nextRetryAfter - Date.now()) + 50)
-    return () => window.clearTimeout(timeout)
-    // Mutation identity is stable per render; refs are captured by mutationFn.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, hasMissingTranslation, locale, nextRetryAfter, stableKey])
-
-  const results = new Map(
-    response?.results.map((result) => [fieldKey(result), result]),
-  )
+    enabled: locale !== undefined && fields.length > 0,
+    // An older text keeps its translation while a new one beside it gets its own.
+    placeholderData: keepPreviousData,
+    staleTime: 5 * 60_000,
+    retry: false,
+  })
 
   return {
-    enabled,
-    /** The cache is still loading, but source text is shown immediately. */
-    isLoading: enabled && refs.length > 0 && query.isPending,
-    textFor(field: LocalizedField) {
-      const result = results.get(fieldKey(field))
-      return result?.state === 'ready' && result.translatedText
-        ? result.translatedText
-        : field.source
-    },
-    hasTranslation(field: Omit<LocalizedField, 'source'>) {
-      return results.get(fieldKey(field))?.state === 'ready'
-    },
+    textFor: (field: LocalizedField) => data?.texts.get(fieldKey(field)) ?? field.source,
+    hasTranslation: (field: Omit<LocalizedField, 'source'>) =>
+      data?.texts.has(fieldKey(field)) === true,
   }
 }
 
-/** Observes existing work only; visible content is what creates jobs. */
-export function useTranslationActivity() {
-  const profile = useCurrentProfile()
-  const enabled = profile?.autoTranslateEnabled === true
-  const query = useQuery({
-    queryKey: ['translations', 'activity', profile?.locale],
-    queryFn: () =>
-      apiClient.get<TranslationActivityResponse>('/api/v1/translations/activity', {
-        query: { targetLocale: profile?.locale },
-      }),
-    enabled,
-    refetchInterval: 2000,
-    refetchIntervalInBackground: false,
-  })
-  return query.data
+/** Whether anything on screen is being translated right now. */
+export function useIsTranslating(): boolean {
+  return (
+    useIsFetching({
+      queryKey: TRANSLATIONS,
+      predicate: ({ state }) => (state.data as Translations | undefined)?.translating === true,
+    }) > 0
+  )
 }
 
 /** Compatibility wrapper for the task screens shipped before recipes. */
 export function useLocalizedTaskFields(fields: LocalizedTaskField[]) {
   const localized = useLocalizedFields(fields)
   return {
-    enabled: localized.enabled,
     textFor(entityId: Id<'tasks'>, field: 'title' | 'note', source: string) {
       return localized.textFor({ entityType: 'task', entityId, field, source })
     },

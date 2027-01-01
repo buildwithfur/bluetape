@@ -42,8 +42,10 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 })
 
+/** The browser's language, until the profile says otherwise. */
 function resolveInitialLocale(): SupportedLocale {
-  return 'en'
+  const wanted = navigator.languages.map((language) => language.split('-')[0]!)
+  return wanted.find(isSupportedLocale) ?? 'en'
 }
 
 export default i18n

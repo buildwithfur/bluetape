@@ -15,8 +15,10 @@ import {
   type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query'
+import { AI_CONSENT_VERSION } from '@bluetape/core/contracts'
 import type {
   ApiKey as ApiKeyDto,
+  EnsureProfileInput,
   FamilyDetail,
   FamilyMember,
   FamilySummary,
@@ -73,7 +75,10 @@ export interface ProfileDoc {
   locale: string
   timezone: string
   currentFamilyId?: Id<'families'>
-  autoTranslateEnabled: boolean
+  /** Whether their text may go to AI. */
+  aiConsent: boolean
+  /** Whether they, or whoever made their login, agreed to the age rule. */
+  ageConfirmed: boolean
   username?: string
 }
 
@@ -377,7 +382,8 @@ function mapProfile(dto: Profile): ProfileDoc {
     locale: dto.locale,
     timezone: dto.timezone,
     currentFamilyId: dto.currentFamilyId ? id<'families'>(dto.currentFamilyId) : undefined,
-    autoTranslateEnabled: dto.autoTranslateEnabled,
+    aiConsent: dto.aiConsent,
+    ageConfirmed: dto.ageConfirmed,
     username: dto.username ?? undefined,
   }
 }
@@ -2053,28 +2059,9 @@ export function useUpdateRoutineDetails() {
   }
 }
 
-export function useCreateProfile() {
-  const queryClient = useQueryClient()
-  return async (input: {
-    displayName: string
-    locale?: string
-    timezone?: string
-  }) => {
-    const profile = mapProfile(
-      await apiClient.post<Profile>('/api/v1/profile', input),
-    )
-    await queryClient.invalidateQueries({ queryKey: qk.profile })
-    return profile
-  }
-}
-
 export function useEnsureProfile() {
   const queryClient = useQueryClient()
-  return async (input: {
-    displayName?: string
-    locale?: string
-    timezone?: string
-  } = {}) => {
+  return async (input: EnsureProfileInput) => {
     const profile = mapProfile(
       await apiClient.post<Profile>('/api/v1/profile/ensure', input),
     )
@@ -2095,6 +2082,22 @@ export function useUpdateProfile() {
     )
     queryClient.setQueryData(qk.profile, profile)
     return profile
+  }
+}
+
+/** A yes counts only for the permission text it was given on. */
+export function useSetAiConsent() {
+  const queryClient = useQueryClient()
+  return async (aiConsent: boolean) => {
+    const profile = mapProfile(
+      await apiClient.patch<Profile>('/api/v1/profile', {
+        aiConsent,
+        ...(aiConsent ? { aiConsentVersion: AI_CONSENT_VERSION } : {}),
+      }),
+    )
+    // An answer from before the change would put the old one back.
+    await queryClient.cancelQueries({ queryKey: qk.profile })
+    queryClient.setQueryData(qk.profile, profile)
   }
 }
 

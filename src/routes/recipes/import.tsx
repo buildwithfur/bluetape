@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Check, Circle, SpinnerGap, Trash } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { TopBar } from '@/components/AppShell'
+import { useWithAi } from '@/components/AiPermission'
 import { RecipeEditor, type RecipeDraft } from '@/components/RecipeEditor'
 import { useDiscardRecipeImport, usePublishRecipe, useRecipeImport, useRetryRecipeImport } from '@/data/hooks'
 
@@ -16,6 +17,7 @@ export default function RecipeImport() {
   const data = useRecipeImport(id)
   const publish = usePublishRecipe()
   const retry = useRetryRecipeImport()
+  const withAi = useWithAi()
   const discard = useDiscardRecipeImport()
   const [saving, setSaving] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -95,10 +97,10 @@ export default function RecipeImport() {
             <button
               type="button"
               disabled={retrying || clearing}
-              onClick={async () => {
+              onClick={() => withAi(async () => {
                 setRetrying(true)
                 try { await retry(job._id) } finally { setRetrying(false) }
-              }}
+              })}
               className="min-h-12 rounded-xs bg-accent px-5 text-sm font-medium text-text-on-accent disabled:opacity-50"
             >
               {retrying ? t('recipe.import.retrying') : t('action.retry')}
