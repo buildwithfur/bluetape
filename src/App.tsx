@@ -1,10 +1,11 @@
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { AppShell } from '@/components/AppShell'
+import { AiPermissionProvider } from '@/components/AiPermission'
 import { SearchProvider, CreatePageProvider } from '@/components/SearchContext'
 import { SearchPalette } from '@/routes/search'
 import Login from '@/routes/login'
-import { ProfileBootstrap } from '@/routes/profile-bootstrap'
+import { SetUp } from '@/routes/set-up'
 import { FamilySetup } from '@/routes/family-setup'
 import { InviteAccept } from '@/routes/invite'
 import Tasks from '@/routes/tasks'
@@ -73,6 +74,7 @@ function ScrollToTop() {
 export default function App() {
   const { isLoading: authLoading, isAuthenticated } = useSession()
   const profile = useCurrentProfile()
+  const families = useMyFamilies()
 
   useEffect(() => {
     if (
@@ -87,47 +89,53 @@ export default function App() {
   if (authLoading) return <Splash />
   if (!isAuthenticated) return <Login />
   if (profile === undefined) return <Splash />
-  if (profile === null) return <ProfileBootstrap />
+  // Families from before the age line are not asked, as in the phone app.
+  if (profile && !profile.ageConfirmed && families === undefined) return <Splash />
+  if (!profile || (!profile.ageConfirmed && families?.length === 0)) {
+    return <SetUp profile={profile} />
+  }
 
   return (
-    <SearchProvider>
-      <CreatePageProvider>
-        <ScrollToTop />
-        <Routes>
-          {/* Family bootstrap + invite happen before the app shell. */}
-          <Route path="/invite/:token" element={<InviteAccept />} />
-          <Route path="/family/new" element={<FamilySetup />} />
-          <Route element={<AppShellGuard />}>
-            <Route path="/" element={<Tasks />} />
-            <Route path="/routines" element={<RoutinesIndex />} />
-            <Route path="/routines/:id" element={<RoutineView />} />
-            <Route path="/routines/:id/edit" element={<RoutineEdit />} />
-            <Route path="/tasks/:id" element={<TaskView />} />
-            <Route path="/recipes" element={<RecipesIndex />} />
-            <Route path="/recipes/import/:id" element={<RecipeImport />} />
-            <Route path="/recipes/:id" element={<RecipeView />} />
-            <Route path="/recipes/:id/edit" element={<RecipeEdit />} />
-            <Route path="/shopping" element={<Shopping />} />
-            <Route path="/shopping/:id" element={<ShoppingItemView />} />
-            <Route path="/notes" element={<Items />} />
-            <Route path="/more" element={<More />} />
-            <Route path="/more/rules" element={<Rules />} />
-            <Route path="/more/notes" element={<Navigate to="/notes" replace />} />
-            <Route path="/more/items" element={<Navigate to="/notes" replace />} />
-            <Route path="/family" element={<Family />} />
-            <Route path="/language" element={<Settings />} />
-            <Route path="/settings" element={<Navigate to="/language" replace />} />
-            <Route path="/p/:slug" element={<PageView />} />
-            <Route path="/notes/:id" element={<PageView recordType="item" />} />
-            <Route path="/items/:id" element={<PageView recordType="item" />} />
-            <Route path="/rules/:id" element={<PageView recordType="rule" />} />
-            <Route path="/p/new" element={<PageEdit />} />
-            <Route path="/p/:slug/edit" element={<PageEdit />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <SearchPalette />
-      </CreatePageProvider>
-    </SearchProvider>
+    <AiPermissionProvider>
+      <SearchProvider>
+        <CreatePageProvider>
+          <ScrollToTop />
+          <Routes>
+            {/* Family bootstrap + invite happen before the app shell. */}
+            <Route path="/invite/:token" element={<InviteAccept />} />
+            <Route path="/family/new" element={<FamilySetup />} />
+            <Route element={<AppShellGuard />}>
+              <Route path="/" element={<Tasks />} />
+              <Route path="/routines" element={<RoutinesIndex />} />
+              <Route path="/routines/:id" element={<RoutineView />} />
+              <Route path="/routines/:id/edit" element={<RoutineEdit />} />
+              <Route path="/tasks/:id" element={<TaskView />} />
+              <Route path="/recipes" element={<RecipesIndex />} />
+              <Route path="/recipes/import/:id" element={<RecipeImport />} />
+              <Route path="/recipes/:id" element={<RecipeView />} />
+              <Route path="/recipes/:id/edit" element={<RecipeEdit />} />
+              <Route path="/shopping" element={<Shopping />} />
+              <Route path="/shopping/:id" element={<ShoppingItemView />} />
+              <Route path="/notes" element={<Items />} />
+              <Route path="/more" element={<More />} />
+              <Route path="/more/rules" element={<Rules />} />
+              <Route path="/more/notes" element={<Navigate to="/notes" replace />} />
+              <Route path="/more/items" element={<Navigate to="/notes" replace />} />
+              <Route path="/family" element={<Family />} />
+              <Route path="/language" element={<Settings />} />
+              <Route path="/settings" element={<Navigate to="/language" replace />} />
+              <Route path="/p/:slug" element={<PageView />} />
+              <Route path="/notes/:id" element={<PageView recordType="item" />} />
+              <Route path="/items/:id" element={<PageView recordType="item" />} />
+              <Route path="/rules/:id" element={<PageView recordType="rule" />} />
+              <Route path="/p/new" element={<PageEdit />} />
+              <Route path="/p/:slug/edit" element={<PageEdit />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          <SearchPalette />
+        </CreatePageProvider>
+      </SearchProvider>
+    </AiPermissionProvider>
   )
 }

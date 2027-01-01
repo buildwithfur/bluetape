@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, CookingPot } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { TopBar } from '@/components/AppShell'
+import { useWithAi } from '@/components/AiPermission'
 import { useCreateRecipeImport, useRecipeImports, useRecipes } from '@/data/hooks'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
 import type { Doc } from '@/data/types'
@@ -13,6 +14,7 @@ export default function RecipesIndex() {
   const recipes = useRecipes()
   const imports = useRecipeImports()
   const createImport = useCreateRecipeImport()
+  const withAi = useWithAi()
   const [url, setUrl] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -23,9 +25,7 @@ export default function RecipesIndex() {
     source: recipe.title,
   })))
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault()
-    if (!url.trim()) return
+  async function startImport() {
     setSubmitting(true)
     setError(null)
     try {
@@ -46,7 +46,12 @@ export default function RecipesIndex() {
     <>
       <TopBar title={t('recipe.title')} />
       <div className="page-px pb-8 pt-5">
-        <form onSubmit={submit}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (url.trim()) withAi(() => void startImport())
+          }}
+        >
           <label htmlFor="recipe-url" className="label-caps text-text-tertiary">
             {t('recipe.import.label')}
           </label>

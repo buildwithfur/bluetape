@@ -1,4 +1,4 @@
-import { useAuth, useClerk } from '@clerk/clerk-react'
+import { useAuth, useClerk, useUser } from '@clerk/clerk-react'
 import { queryClient } from '@/data/queryClient'
 
 /**
@@ -8,9 +8,12 @@ import { queryClient } from '@/data/queryClient'
  */
 export function useSession() {
   const { isLoaded, isSignedIn } = useAuth()
+  const { user } = useUser()
   return {
     isLoading: !isLoaded,
     isAuthenticated: Boolean(isSignedIn),
+    /** From Google or Apple, for someone who signed up with them. */
+    firstName: user?.firstName ?? null,
   }
 }
 
