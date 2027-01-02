@@ -34,7 +34,7 @@ import {
   useCreateApiKey,
   useRevokeApiKey,
 } from '@/data/hooks'
-import type { Id } from '@convex/_generated/dataModel'
+import type { Id } from '@/data/types'
 
 export default function Family() {
   const { t } = useTranslation()
@@ -358,7 +358,7 @@ export default function Family() {
                       <>
                         <RoleMenu
                           name={m.displayName}
-                          role={m.role}
+                          role={m.role as 'admin' | 'user'}
                           onChange={async (nextRole) => {
                             setError(null)
                             try {

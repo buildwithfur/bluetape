@@ -28,6 +28,7 @@ class Settings:
     max_source_image_bytes: int
     max_visual_frames: int
     dataimpulse_proxy_url: str | None
+    watch_blocked_youtube: bool
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -36,10 +37,10 @@ class Settings:
             worker_secret=required("RECIPE_WORKER_SECRET"),
             openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", "").strip() or None,
             openrouter_model=os.environ.get(
-                "OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4-flash"
+                "OPENROUTER_RECIPE_MODEL", "deepseek/deepseek-v4.1-flash-1214"
             ).strip(),
             openrouter_vision_model=os.environ.get(
-                "OPENROUTER_VISION_MODEL", "google/gemini-2.5-flash"
+                "OPENROUTER_VISION_MODEL", "google/gemini-3.6-flash"
             ).strip(),
             transcription_provider=os.environ.get("TRANSCRIPTION_PROVIDER", "api").strip(),
             transcription_api_key=(
@@ -62,5 +63,8 @@ class Settings:
             max_visual_frames=int(os.environ.get("MAX_VISUAL_FRAMES", "12")),
             dataimpulse_proxy_url=(
                 os.environ.get("DATAIMPULSE_PROXY_URL", "").strip() or None
+            ),
+            watch_blocked_youtube=(
+                os.environ.get("WATCH_BLOCKED_YOUTUBE", "").strip().lower() != "off"
             ),
         )

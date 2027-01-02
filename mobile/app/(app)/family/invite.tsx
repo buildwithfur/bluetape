@@ -1,0 +1,98 @@
+import type { FamilyDetail } from '@bluetape/core/contracts';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Text';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { inviteLink, useFamily, useNewInviteCode, useSync } from '../../../src/api';
+import { DetailBar } from '../../../src/components/DetailBar';
+import { FormError, PillButton } from '../../../src/components/form';
+import { AskRow, Rows, ValueRow } from '../../../src/components/rows';
+import { Tape } from '../../../src/components/Tape';
+import { StateView, ui } from '../../../src/components/ui';
+import { useCopy } from '../../../src/useCopy';
+import { useShareInvite } from '../../../src/useShareInvite';
+import { colors, fonts, spacing, type } from '../../../src/theme';
+
+function Invite({ family, token }: { family: FamilyDetail; token: string }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const replace = useNewInviteCode(family.id);
+  const share = useShareInvite();
+  const { copied, copy } = useCopy();
+  const link = inviteLink(token);
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Tape color={colors.tapeBlue} size="label">
+        <View style={styles.strip}>
+          <Text style={styles.name}>{family.name}</Text>
+          <Text numberOfLines={1} style={styles.link}>
+            {link.replace(/^https?:\/\//, '')}
+          </Text>
+        </View>
+      </Tape>
+      <View style={styles.body}>
+        <View style={styles.buttons}>
+          <PillButton
+            tone="accent"
+            label={t('invite.share')}
+            onPress={() => void share(family.name, token)}
+          />
+          <PillButton
+            tone="outline"
+            label={t(copied ? 'invite.copied' : 'invite.copy')}
+            onPress={() => copy(link)}
+          />
+        </View>
+        <Rows>
+          <ValueRow label={t('invite.joinAs')} value={t('family.role.user')} />
+          <ValueRow label={t('login.make')} onPress={() => router.push('/family/login')} />
+          {family.role === 'owner' ? (
+            <AskRow
+              // Starts closed again once there is a new link.
+              key={token}
+              label={t('invite.replace')}
+              danger={false}
+              question={t('invite.replaceConfirm')}
+              detail={t('invite.replaceWarning')}
+              confirm={t('invite.replaceAction')}
+              busy={replace.isPending}
+              onConfirm={() => replace.mutate()}
+            />
+          ) : null}
+        </Rows>
+        <FormError message={replace.isError ? t('common.saveFailed') : null} />
+      </View>
+    </ScrollView>
+  );
+}
+
+export default function InviteScreen() {
+  const { t } = useTranslation();
+  const sync = useSync();
+  const family = useFamily(sync.data?.family.id);
+
+  return (
+    <SafeAreaView edges={['top']} style={ui.screen}>
+      <DetailBar title={t('invite.title')} />
+      {family.data?.inviteToken ? (
+        <Invite family={family.data} token={family.data.inviteToken} />
+      ) : (
+        <StateView
+          kind={family.isError || sync.isError ? 'error' : 'loading'}
+          onRetry={() => void Promise.all([sync.refetch(), family.refetch()])}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: spacing.page, paddingTop: 6, paddingBottom: spacing.lg },
+  strip: { flex: 1, gap: 4, paddingVertical: 14 },
+  name: { ...type.largeTitle, fontSize: 32, lineHeight: 36, color: colors.textOnAccent },
+  link: { fontFamily: fonts.sansMedium, fontSize: 16, lineHeight: 22, color: colors.textOnAccent },
+  body: { gap: spacing.page, paddingHorizontal: spacing.page },
+  buttons: { gap: 10 },
+});

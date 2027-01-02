@@ -4,11 +4,11 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { MagnifyingGlass, X } from '@phosphor-icons/react'
 import { useSearchPalette, useCreatePage } from '@/components/SearchContext'
-import { useSearch } from '@/data/hooks'
+import { useSearch, type SearchRecipeHit } from '@/data/hooks'
 import { formatInSG } from '@/lib/date'
 import { pagePath, recordPath } from '@/lib/record-route'
 import { wikiPlainText } from '@/lib/wiki'
-import type { Doc } from '@convex/_generated/dataModel'
+import type { Doc } from '@/data/types'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
 
 /** Modal command palette — searches notes, rules, recipes, and tasks (PLAN.md §6.7).
@@ -173,7 +173,7 @@ function SearchResults({
   query: string
   items: Doc<'pages'>[]
   rules: Doc<'pages'>[]
-  recipes: Doc<'recipes'>[]
+  recipes: SearchRecipeHit[]
   taskMatches: Doc<'tasks'>[]
   anyResults: boolean
   createItem: (title: string) => void

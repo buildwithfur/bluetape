@@ -16,7 +16,7 @@ import {
 } from '@/data/hooks'
 import { useLocalizedFields } from '@/data/useLocalizedFields'
 import { cn } from '@/lib/cn'
-import type { Doc } from '@convex/_generated/dataModel'
+import type { Doc } from '@/data/types'
 import { todayInSG, addDaysISO, dateLabel, weekdayShort, weekdayName } from '@/lib/date'
 import type { Frequency } from '@/types'
 import { recordPath } from '@/lib/record-route'
@@ -24,6 +24,7 @@ import type { TFunction } from 'i18next'
 
 function frequencyLabel(t: TFunction, freq: Frequency, dayOfWeek?: number, dayOfMonth?: number) {
   if (freq === 'daily') return t('routine.daily')
+  if (freq === 'weekdays') return t('routine.weekdays')
   if (freq === 'weekly') return t('routine.everyWeekday', { day: weekdayName(dayOfWeek ?? 1) })
   return t('routine.nthMonthly', { n: dayOfMonth ?? 1 })
 }
@@ -233,7 +234,7 @@ function UpcomingSection({
                         </span>
                         {it.kind === 'routine' && (
                           <span className="mono-sm text-text-tertiary whitespace-nowrap">
-                            {frequencyLabel(t, it.frequency, it.dayOfWeek, it.dayOfMonth)}
+                            {frequencyLabel(t, it.frequency, it.dayOfWeek ?? undefined, it.dayOfMonth ?? undefined)}
                           </span>
                         )}
                       </div>

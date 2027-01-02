@@ -3,6 +3,40 @@
   "plugins": ["react", "typescript", "oxc"],
   "rules": {
     "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "react/only-export-components": [
+      "warn",
+      {
+        "allowConstantExport": true
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": ["mobile/**/*.tsx"],
+      "excludeFiles": [
+        "mobile/src/components/Text.tsx",
+        "mobile/src/components/TextInput.tsx",
+        "mobile/src/components/FormScroll.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react-native",
+                "importNames": ["Text"],
+                "message": "Use mobile/src/components/Text, which gives Burmese its room."
+              },
+              {
+                "name": "react-native",
+                "importNames": ["TextInput"],
+                "message": "Use mobile/src/components/TextInput, which limits how far text grows."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

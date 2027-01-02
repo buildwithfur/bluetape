@@ -1,0 +1,314 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { TextInput } from './TextInput';
+import { Text } from './Text';
+import type { Schedule } from '@bluetape/core/schedule';
+import { useSaveWork } from '../api';
+import {
+  dayAndDate,
+  dayOfMonth,
+  formatTimeInSingapore,
+  todayInSingapore,
+  weekdayOf,
+} from '../dates';
+import { clockParts, nextDay, scheduleDays, shiftTime, type WorkItem } from '../day';
+import { useDayView } from '../dayView';
+import { useLinkedText } from '../linkedText';
+import { useScheduleText } from '../schedule';
+import { colors, fonts, spacing } from '../theme';
+import { MonthCalendar } from './Calendar';
+import { Choices, Group, StepRow, WeekdayCircles } from './Choices';
+import { FormError, ModalHeader, PillButton } from './form';
+import { LinkPicker } from './LinkPicker';
+import { NOBODY_TAPE, PLAIN_TAPE, RollAvatar, type Person } from './people';
+import { PersonName } from './PersonName';
+import { ui } from './ui';
+import { KeyboardScreen } from './KeyboardScreen';
+import { FormScroll } from './FormScroll';
+
+type Repeat = 'once' | 'daily' | 'weekly' | 'monthly';
+
+/** The next full hour, as a starting point for the time buttons. */
+function nextHour(): string {
+  return shiftTime(`${formatTimeInSingapore(Date.now()).slice(0, 2)}:00`, 60);
+}
+
+function repeatOf(schedule: Schedule | null): Repeat {
+  if (!schedule) return 'once';
+  return schedule.frequency === 'weekdays' ? 'weekly' : schedule.frequency;
+}
+
+/** Adds work, or changes `item`. Saving shows it on its own day. */
+export function TaskForm({
+  item,
+  people,
+  canRepeat,
+  day,
+  assigneeId: firstAssignee,
+}: {
+  item?: WorkItem;
+  people: Person[];
+  canRepeat: boolean;
+  /** The day a new task starts on. */
+  day: string;
+  assigneeId: string | null;
+}) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const view = useDayView();
+  const saveWork = useSaveWork();
+  const scheduleText = useScheduleText();
+  const today = todayInSingapore();
+
+  const title = useLinkedText(item?.storedTitle ?? '', 200);
+  const note = useLinkedText(item?.note ?? '', 4000);
+  const [assigneeId, setAssigneeId] = useState(item ? item.assigneeId : firstAssignee);
+  const [repeat, setRepeat] = useState<Repeat>(repeatOf(item?.schedule ?? null));
+  const [date, setDate] = useState(item ? item.dueDate : day);
+  const [weekdays, setWeekdays] = useState(
+    (item?.schedule && scheduleDays(item.schedule)) ?? [weekdayOf(day)],
+  );
+  const [monthDay, setMonthDay] = useState(item?.schedule?.dayOfMonth ?? dayOfMonth(day));
+  const [timed, setTimed] = useState(Boolean(item?.time));
+  const [time, setTime] = useState(() => item?.time ?? nextHour());
+  const [error, setError] = useState<string | null>(null);
+
+  const tape = people.find((person) => person.userId === assigneeId)?.tape ?? PLAIN_TAPE;
+  const clock = clockParts(time, i18n.language);
+  const schedule: Schedule | null =
+    repeat === 'once'
+      ? null
+      : {
+          frequency: repeat,
+          daysOfWeek: repeat === 'weekly' ? weekdays : null,
+          dayOfMonth: repeat === 'monthly' ? monthDay : null,
+        };
+
+  const toggleWeekday = (weekday: number) => {
+    const without = weekdays.filter((other) => other !== weekday);
+    if (without.length === weekdays.length) setWeekdays([...weekdays, weekday]);
+    else if (without.length > 0) setWeekdays(without);
+  };
+
+  const save = async () => {
+    if (saveWork.isPending) return;
+    setError(null);
+    try {
+      const saved = await saveWork.mutateAsync({
+        existing: item,
+        input: {
+          title: title.stored(),
+          note: note.stored() || null,
+          assigneeId,
+          timeOfDay: timed ? time : null,
+          dueDate: date,
+          schedule,
+        },
+      });
+      const lands = nextDay(saved, today);
+      view.land([saved.key], lands === today ? null : lands);
+      router.dismissTo('/');
+    } catch {
+      setError(t('task.saveFailed'));
+    }
+  };
+
+  // While something is being looked up, only its field and the matches show.
+  const asking = title.asking || note.asking;
+  const who = [
+    ...people.map((person) => ({
+      ...person,
+      name: person.you ? t('person.me') : person.name,
+      label: person.name,
+    })),
+    { userId: null, name: t('task.nobody'), label: '?', tape: NOBODY_TAPE },
+  ];
+
+  return (
+    <KeyboardScreen>
+      <ModalHeader title={t(item ? 'task.edit' : 'task.add')} onClose={() => router.back()} />
+
+      <FormScroll contentStyle={styles.form}>
+        {note.asking ? null : (
+          <Group label={t('task.title')}>
+            <TextInput
+              {...title.input}
+              accessibilityLabel={t('task.title')}
+              autoFocus={!item && !note.text}
+              returnKeyType="done"
+              style={[ui.input, styles.name]}
+            />
+            <LinkPicker field={title} />
+          </Group>
+        )}
+
+        {asking ? null : (
+          <>
+            <Group label={t('task.who')}>
+              <View style={styles.people}>
+                {who.map((person) => {
+                  const selected = person.userId === assigneeId;
+                  return (
+                    <Pressable
+                      key={person.userId ?? 'nobody'}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={person.name}
+                      onPress={() => setAssigneeId(person.userId)}
+                      style={[
+                        styles.person,
+                        { flexBasis: who.length === 5 ? '17%' : '22%' },
+                        selected && styles.personSelected,
+                      ]}
+                    >
+                      <RollAvatar label={person.label} tape={person.tape} size={42} />
+                      <PersonName name={person.name} shrink style={styles.personName} />
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </Group>
+
+            <Group
+              label={t('task.day')}
+              value={
+                schedule
+                  ? repeat === 'weekly'
+                    ? scheduleText(schedule)
+                    : undefined
+                  : date
+                    ? dayAndDate(date, i18n.language)
+                    : undefined
+              }
+            >
+              {canRepeat ? (
+                <Choices
+                  value={repeat}
+                  onChange={setRepeat}
+                  options={[
+                    { value: 'once', label: t('repeat.once') },
+                    { value: 'daily', label: t('repeat.daily') },
+                    { value: 'weekly', label: t('repeat.weekly') },
+                    { value: 'monthly', label: t('repeat.monthly') },
+                  ]}
+                />
+              ) : null}
+              {repeat === 'once' ? (
+                <MonthCalendar selected={date} today={today} from={today} onPick={setDate} />
+              ) : null}
+              {repeat === 'weekly' ? (
+                <View style={styles.weekdays}>
+                  <WeekdayCircles days={weekdays} tape={tape} size={44} onToggle={toggleWeekday} />
+                </View>
+              ) : null}
+              {repeat === 'monthly' ? (
+                <StepRow
+                  less={t('repeat.earlierDay')}
+                  more={t('repeat.laterDay')}
+                  onLess={() => setMonthDay(Math.max(1, monthDay - 1))}
+                  onMore={() => setMonthDay(Math.min(31, monthDay + 1))}
+                >
+                  <Text accessibilityLiveRegion="polite" style={styles.monthDay}>
+                    {t('repeat.dayNumber', { day: monthDay })}
+                  </Text>
+                </StepRow>
+              ) : null}
+            </Group>
+
+            <Group label={t('task.time')}>
+              <Choices
+                value={timed ? 'timed' : 'any'}
+                onChange={(value) => setTimed(value === 'timed')}
+                options={[
+                  { value: 'any', label: t('today.anyTime') },
+                  { value: 'timed', label: t('task.atTime') },
+                ]}
+              />
+              {timed ? (
+                <StepRow
+                  less={t('task.earlier')}
+                  more={t('task.later')}
+                  onLess={() => setTime((value) => shiftTime(value, -15))}
+                  onMore={() => setTime((value) => shiftTime(value, 15))}
+                >
+                  <Text accessibilityLiveRegion="polite" style={styles.time}>
+                    {clock.clock}
+                    <Text style={styles.half}>{clock.half}</Text>
+                  </Text>
+                </StepRow>
+              ) : null}
+            </Group>
+          </>
+        )}
+
+        {title.asking ? null : (
+          <Group label={t('task.note')}>
+            <TextInput
+              {...note.input}
+              accessibilityLabel={t('task.note')}
+              multiline
+              textAlignVertical="top"
+              style={[ui.input, styles.note]}
+            />
+            <LinkPicker field={note} />
+          </Group>
+        )}
+      </FormScroll>
+
+      {asking ? null : (
+        <View style={styles.footer}>
+          <FormError message={error} />
+          <PillButton
+            tone="accent"
+            label={t(item ? 'action.save' : 'action.add')}
+            busy={saveWork.isPending}
+            disabled={!title.text.trim()}
+            onPress={() => void save()}
+          />
+        </View>
+      )}
+    </KeyboardScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  form: { gap: 18, paddingHorizontal: spacing.page, paddingVertical: 12 },
+  name: { minHeight: 54, fontFamily: fonts.sansSemiBold, fontSize: 18 },
+  people: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  person: {
+    flexGrow: 1,
+    maxWidth: '25%',
+    minHeight: 84,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.border,
+    // From the top, so that the rolls line up when some names are taller.
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 2,
+    paddingVertical: 6,
+  },
+  personSelected: { borderColor: colors.ink },
+  personName: {
+    alignSelf: 'stretch',
+    fontFamily: fonts.sansSemiBold,
+    fontSize: 14,
+    lineHeight: 19,
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  weekdays: { marginTop: 4 },
+  monthDay: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: colors.ink },
+  time: {
+    fontFamily: fonts.display,
+    fontSize: 46,
+    lineHeight: 52,
+    letterSpacing: -1.4,
+    color: colors.ink,
+  },
+  half: { fontSize: 20, letterSpacing: 0 },
+  note: { minHeight: 94, paddingVertical: 12, fontSize: 16, lineHeight: 22 },
+  footer: { gap: spacing.sm, paddingHorizontal: spacing.page, paddingVertical: spacing.sm },
+});

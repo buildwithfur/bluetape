@@ -1,0 +1,3 @@
+{"_creationTime":1700000003000,"_id":"member_1","displayName":"Ada","familyId":"family_1","joinedAt":1700000003000,"role":"admin","userId":"convex_user_1"}
+{"_creationTime":1700000005000,"_id":"member_2","displayName":"Bo","familyId":"family_1","invitedBy":"convex_user_1","joinedAt":1700000005000,"role":"user","userId":"convex_user_2"}
+{"_creationTime":1700000004000,"_id":"member_3","displayName":"Cy","familyId":"family_2","joinedAt":1700000004000,"role":"admin","userId":"convex_user_3"}
