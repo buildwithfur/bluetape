@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.1](https://github.com/buildwithfur/bluetape/compare/v1.6.0...v1.6.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **mobile:** make the alarm prototype compile for iPhone ([32179db](https://github.com/buildwithfur/bluetape/commit/32179db0c76a2b19f510dc4153727ea5fe495280))
+* **recipes:** dispatch worker jobs on demand ([3183295](https://github.com/buildwithfur/bluetape/commit/318329568bab7e586c9ab5d670c8967fb28cdd32))
+
 ## [1.6.0](https://github.com/buildwithfur/bluetape/compare/v1.5.0...v1.6.0) (2026-08-06)
 
 
